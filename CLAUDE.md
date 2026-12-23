@@ -31,7 +31,7 @@ make B=/tmp/asan OPT="-O1 -g -fsanitize=address,undefined"
 ME_BINARY=/tmp/asan/me ASAN_OPTIONS=detect_leaks=0:log_path=/tmp/asan/log python3 tests/test_me.py
 ```
 
-`tests/dos_results.json` holds editing macros with the files the original DOS `ME.EXE` wrote for them; the Linux build must write the same, except for the few in `BETTER_THAN_DOS` in `test_me.py`, where the undo of DOS is wrong. `tests/medrive.py` types at the editor through a pseudo-terminal.
+`tests/dos_results.json` holds editing macros with the files the original DOS `ME.EXE` wrote for them; the Linux build must write the same, except for the few in `BETTER_THAN_DOS` in `test_me.py`, where the undo of DOS is wrong or takes back cursor movements. `tests/medrive.py` types at the editor through a pseudo-terminal.
 
 The build uses `-w` because K&R C gives thousands of harmless warnings, but mixing ints and pointers is an error. Functions which return a pointer or a `HANDLE` must be declared before use, or the value is cut to 32 bits.
 
