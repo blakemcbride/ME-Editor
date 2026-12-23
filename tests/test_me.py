@@ -331,6 +331,19 @@ edit('undo with a count', A, [INS, 'abc', '\x1b', '3', UNDO, 'X'], b'X' + A)
 edit('undo big cut', B, ['\x1b', '2500', CUT, UNDO, 'X'], b'X' + B[1:])
 edit('undo big replace', B, [SUBST, 'abc\r', 'X\r', 'n', UNDO, 'X'],
      b'X' + B[1:])
+TT = b'\ta\ta\tq\n\t\ta a\n'
+for n, old, new, answer, done in (
+        ('all', 'a', 'b', 'n', TT.replace(b'a', b'b')),
+        ('longer', 'a', 'xyz', 'n', TT.replace(b'a', b'xyz')),
+        ('asking', 'a', 'xyz', 'yyyny', b'\txyz\txyz\tq\n\t\ta xyz\n'),
+        ('nothing', 'a', '', 'n', TT.replace(b'a', b'')),
+        ('from tab', '\\t', '.', 'n', TT.replace(b'\t', b'.')),
+        ('to tab', 'a', '\\t', 'n', TT.replace(b'a', b'\t'))):
+    k = [SUBST, old + '\r', new + '\r'] + list(answer)
+    edit('tabs replace ' + n, TT, k, done)
+    edit('undo replace on lines with tabs, ' + n, TT,
+         ['X'] + k + [UNDO, alt('g'), '2\r', 'Y'],
+         b'Xa\ta\tq\nY\ta a\n')
 edit('undo big indent', B, [MARK, CTRL_PGDN, MARK, 'i' + RIGHT + '\r', UNDO, 'X'],
      b'X' + B[1:])
 Z = b''.join(b'%06d ' % i + b'z' * 90 + b'\n' for i in range(16000))

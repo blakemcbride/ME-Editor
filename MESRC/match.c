@@ -1190,7 +1190,7 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
   message(SearchingMsg, YES);   /* Let the user know what we're doing */
   bApproveGlobal = FALSE;
 
-  UndoGoto(CurrBuffer, currlinenum, pos + 1);
+  UndoGoto(CurrBuffer, currlinenum, linecol(currentline, pos));
 
   for (;;)
   {
@@ -1304,6 +1304,7 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
   COLNUMBER lastendcol, endcol;
   BOOLEAN bDidSub;
   int  c, iSubstLen, oldlen, matchwidth;
+  COLNUMBER scrcol;     /* undo wants screen columns, not positions */
   char *subchr;
 #ifndef UNIX
   char szSubstText[MAXSUBSTLEN+1];
@@ -1444,7 +1445,8 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
         MEM_DEREF(lin, p->text);  /* p->text may have been realloc()ed */
       }
 
-      UndoDelete(CurrBuffer, lnum, col + 1, lin+col, matchwidth);
+      scrcol = linecol(hLine, col);
+      UndoDelete(CurrBuffer, lnum, scrcol, lin+col, matchwidth);
       nNumReplaced++;
 
       /* Delete the matched text */
@@ -1452,9 +1454,11 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
       /* Insert the new text */
       if (iSubstLen)
       {
-        UndoInsert(CurrBuffer, lnum, col + 1, NULL, iSubstLen, YES);
+        UndoInsert(CurrBuffer, lnum, scrcol, NULL, iSubstLen, YES);
         byteins(lin + col, iSubstLen);
         memcpy(lin + col, pSubstText, iSubstLen);
+        if (memchr(pSubstText, '\t', iSubstLen))
+          SET_LINE_HAS_TABS(p);
       }
       /* Update the numchars field for line 'p' */
       p->numchars = strlen(lin);
