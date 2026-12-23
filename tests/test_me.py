@@ -783,6 +783,9 @@ for n, a, b, code in (
           b''.join((l[:1] + b'X' + l[1:] if i == a else
                     l[:2] + b'Y' + l[2:] if i == b else l)
                    for i, l in enumerate(A.splitlines(True), 1)))
+macro('define of nothing', '#define NONE\n#define BLANKS  \t \nint i;\n'
+      '#define TWO(2)\nt() { NONE i = NONE TWO BLANKS; insert(itoa(i)); NONE }\n'
+      '#define LAST', A, [], b'2' + A)
 macro('bookmark', 't() { down(); bookmark("a"); bookmark("B"); gobof(); '
       'goline("a"); insert("X"); }', A, ['Y'], b'one\nXY' + A[5:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],

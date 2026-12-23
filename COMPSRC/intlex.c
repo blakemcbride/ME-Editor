@@ -233,9 +233,10 @@ start:
     {
       char expansion[MAXCHARS];
 
-      get_alpha_token(buf);     /* get the macro token */
-      c = eat_whitespace();     /* and the expansion   */
-      for (p = expansion, *p++ = c;  (c = ngetc()) != '\n' && c != EOF;  )
+      nungetc(get_alpha_token(buf));     /* get the macro token */
+      /* and the expansion, which may be empty but is on the same line */
+      while ((c = ngetc()) != '\n' && c != EOF && isspace(c))  ;
+      for (p = expansion;  c != '\n' && c != EOF;  c = ngetc())
         if (p < expansion + MAXCHARS - 1)
           *p++ = c;
       *p = '\0';

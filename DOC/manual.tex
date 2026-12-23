@@ -1654,7 +1654,8 @@ Calls can be nested 1000 deep. A function that calls itself without end is stopp
 
 \begin{keys}
 \texttt{\#define NAME text} & Replaces the name by the rest of the line from here
-  on, but not within strings. Put parentheses around sums. It has no parameters. A name within its own
+  on, but not within strings. Put parentheses around sums. It has no parameters. Without a text the name is
+  left out. A name within its own
   text is not replaced again.\\
 \texttt{\#include file} & Reads another source file at this place. The name may also be
   in \texttt{"..."} or \texttt{<...>}, which means the same. The file is looked
