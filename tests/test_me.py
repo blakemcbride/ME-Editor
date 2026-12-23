@@ -297,6 +297,8 @@ CMDS = {
     'delete block': MARK + DOWN * 2 + RIGHT + MARK + 'd',
     'delete block marked upwards': MARK + UP + RIGHT + MARK + 'd',
     'delete rectangle': SH_F7 + DOWN + RIGHT * 2 + SH_F7 + 'dd',
+    'blank rectangle': SH_F7 + DOWN * 2 + RIGHT * 2 + SH_F7 + 'db',
+    'blank rectangle upwards': SH_F7 + UP + RIGHT * 6 + SH_F7 + 'db',
     'indent': MARK + DOWN + MARK + 'i' + RIGHT * 2 + '\r',
     'unindent': MARK + DOWN * 2 + MARK + 'i' + LEFT + '\r',
     'read file': SH_F10 + 'g\r', 'paste': SH_F9 + DOWN + PASTE,
@@ -324,6 +326,11 @@ for n, k in CMDS.items():
                       undo_test(k, line, col)))
 
 B = b''.join(b'%05d abc\n' % i for i in range(3000))
+V = b'abcdef\nabcd\nab\n\nlast\n'         # blank out columns 5-6 of 4 lines
+KV = [RIGHT * 4, SH_F7, DOWN * 3, RIGHT, SH_F7, 'd', 'b']
+edit('blank rectangle on short lines', V, KV, b'abcd  \nabcd  \nab\n\nlast\n')
+edit('undo blank rectangle on short lines', V, KV + [UNDO, HOME, 'X'],
+     b'X' + V[1:])
 edit('undo cut then older change', A, [DOWN, DOWN, 'Z', UP, UP, HOME, CUT, UNDO],
      A.replace(b'thr', b'Zhr'))
 edit('undo cuts one by one', A, [CUT, CUT, CUT, UNDO], A[8:])

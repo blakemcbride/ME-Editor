@@ -534,7 +534,14 @@ pascal range_del_char(line, cln, scol, ecol, blank_it)
 
   if (blank_it)
   {
-    UndoInsert(CurrBuffer, cln, col, pText+scol-1, ecol-scol+1, NO);
+    if (scol > n + 1)    /* the line ends before the area: nothing to blank */
+      return;
+    /* The old text ends with the line. The blanks after that are new. */
+    if (scol <= n)
+      UndoInsert(CurrBuffer, cln, col, pText+scol-1, min(ecol,n)-scol+1, NO);
+    if (ecol > n)
+      UndoInsert(CurrBuffer, cln, linecol(line, n), NULL,
+                                             ecol - max(n, scol-1), YES);
     fill_with_char(pLine, pText + scol - 1, pText + ecol - 1, ' ');
     MEM_DEREF(pText, pLine->text);      /* in case we realloc()ed */
   }
