@@ -107,6 +107,13 @@ extern int      linectr;
 extern char     *yytext;
 extern char     yylinebuf[256];
 
+/* yyplace - prints the place in the source, before a message */
+yyplace()
+{
+  if (CurrFileInfo)
+    printf("%s(%d) : ", CurrFileInfo->filename, linectr);
+}
+
 /* 
    A header line should look like this :
      source.c, line 10 near "badsymbol":

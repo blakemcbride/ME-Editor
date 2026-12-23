@@ -95,6 +95,7 @@ typedef struct defines
   struct defines *next;
   char   *definition;
   char   *expansion;
+  int    base;                  /* where getbuf[] ended before the expansion */
 } DEFSYM;
 
 typedef struct switchstmt

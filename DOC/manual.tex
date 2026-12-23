@@ -1653,8 +1653,8 @@ Calls can be nested 1000 deep. A function that calls itself without end is stopp
 
 \begin{keys}
 \texttt{\#define NAME text} & Replaces the name by the rest of the line from here
-  on, but not within strings. Put parentheses around sums. It has no parameters, and the text may
-  not contain the name itself.\\
+  on, but not within strings. Put parentheses around sums. It has no parameters. A name within its own
+  text is not replaced again.\\
 \texttt{\#include file} & Reads another source file at this place. The name may also be
   in \texttt{"..."} or \texttt{<...>}, which means the same. The file is looked
   for in the current directory, in that of the including file, and in the directories
@@ -1820,6 +1820,7 @@ Keyboards saved with \texttt{keyboard\_push} & 8\\
 \scr{missing quote in line n} & A string must end on its line.\\
 \scr{Undefined label x} & A \texttt{goto} to a label that is not in the function.\\
 \scr{Label multiply defined} & \\
+\scr{\#include files are nested too deep} & More than 16 deep; usually a file includes itself.\\
 \scr{Can't open file x} & The \texttt{\#include} file was not found.\\
 \scr{Unexpected EOF encountered} & Usually a missing \texttt{\}}.\\
 \scr{MAXIMUM NESTING OF FUNCTIONS EXCEEDED} & Too many calls inside calls; use a variable.\\

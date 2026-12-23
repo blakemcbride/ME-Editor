@@ -32,10 +32,26 @@ define_install(definition, expansion)
   d = (DEFSYM *) emalloc(sizeof(DEFSYM));
   d->definition = strsave(definition);
   d->expansion  = strsave(expansion);
+  d->base = -1;                         /* not being expanded */
   d->next = DefSymtab;
   DefSymtab = d;
 }
 
+
+/* define_done - forgets the expansions which have been read to their end; */
+/*               'pos' is where the first character of a token was         */
+define_done(pos)
+  int pos;
+{
+  register DEFSYM *d;
+
+  for (d = DefSymtab;  d;  d = d->next)
+    if (pos <= d->base)
+      d->base = -1;
+}
+
+
+#define MAXINCLUDES  16                 /* a file may include itself */
 
 typedef struct fileinfo         /* nested file info for the compiler */
 {
@@ -155,7 +171,12 @@ push_file(filename, fp)
   FILE *fp;
 {
   FILEINFO *fi;
-  
+  int  depth = 0;
+
+  for (fi = CurrFileInfo;  fi;  fi = fi->prevfile)
+    if (++depth > MAXINCLUDES)
+      execerror("#include files are nested too deep", NULL);
+
   fi = (FILEINFO *) emalloc(sizeof(FILEINFO));
   fi->filename = strsave(filename);
   fi->fp = fp;

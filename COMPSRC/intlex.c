@@ -216,11 +216,15 @@ yylex()
   int  sym;
   LABELINFO *lbl, *LabelLookup();
   unsigned xtoi();
+  extern int bp;
+  int  tokpos;          /* the place of the token in the put-back buffer */
 
 start:
   /* span whitespace && non ascii characters */
   if ((c = eat_whitespace()) == EOF)
     return (0);
+  tokpos = bp + 1;
+  define_done(tokpos);
 
   if (c == PreprocChar)
   {
@@ -322,8 +326,10 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
     c = get_alpha_token(buf);
     nungetc(c);
 
-    if ((defsym = check_define(buf)) != NULL)
+    /* Do not expand a name within its own expansion, which would never end */
+    if ((defsym = check_define(buf)) != NULL && defsym->base < 0)
     {
+      defsym->base = bp;
       nungets(defsym->expansion);
       goto start;
     }

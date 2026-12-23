@@ -503,6 +503,27 @@ def no_file_test(call):
     return f
 
 
+def compiler(name, source, message, rc, files={}):
+    """What maccomp says, and whether it leaves a file"""
+    def f(d):
+        for n, s in dict(files, T=source).items():
+            open(d + '/' + n, 'w').write(s)
+        r = subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
+                           capture_output=True, text=True, timeout=10)
+        equal([r.returncode, r.stdout], [rc, message + '\n'])
+        equal(os.path.exists(d + '/T.exm'), rc == 0)
+    TESTS.append(('maccomp ' + name, f))
+
+
+compiler('includes itself', '#include T\n',
+         'T(1) : #include files are nested too deep', 1)
+compiler('includes in a circle', '#include U\n',
+         'T(1) : #include files are nested too deep', 1,
+         {'U': '#include T\n'})
+compiler('error leaves no file', 't()\n{\n  goto x;\n}\n',
+         'T(4) : Undefined label x', 1)
+
+
 def macro(name, source, text, keys, want, message=''):
     """F11 runs t() of the macro, then the keys follow"""
     def f(d):
@@ -522,6 +543,17 @@ def macro(name, source, text, keys, want, message=''):
 
 macro('writes over a file without asking',
       't() { writefile("g"); writefile("g"); insert("Q"); }', A, [], b'Q' + A)
+macro('define of a name as itself',
+      '#define AA AA\nt() { AA = 4; insert(itoa(AA)); insert(itoa(AA+1)); }',
+      A, [], b'45' + A)
+macro('defines in a circle',
+      '#define AA BB\n#define BB (AA)\n#define ONE 1\n#define TWO (ONE+ONE)\n'
+      'int x;\nt() { insert(itoa(AA + BB + TWO)); insert(itoa(TWO * TWO)); }',
+      A, [], b'24' + A)
+macro('define used again at its end',
+      '#define LAST n\nint n;\n#define SUM LAST + LAST\n'
+      't() { n = 3; insert(itoa(SUM+LAST)); insert(itoa(LAST)); }',
+      A, [], b'93' + A)
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

@@ -23,6 +23,7 @@ int  ProgMaxSpace;
 
 FILE *ifd;
 int  outfd;
+char *OutName = NULL;           /* the output file, once it is open */
 
 extern PROGRAM *Programs;
 extern int     LastProg;
@@ -96,6 +97,7 @@ main(argc, argv)
   if ((outfd = open(fname, O_RAW|O_CREAT|O_TRUNC|O_WRONLY, 0666)) < 0)
 #endif
     execerror("Can't open output file", NULL);
+  OutName = fname;
 
   init_getbuf();
   init_prog();
@@ -137,7 +139,15 @@ code(p)
 execerror(msg, s)
   char *msg, *s;
 {
-  fprintf(stderr, "%s\n", msg);
+  if (OutName)                  /* say where it was in the source */
+  {
+    yyplace();
+    printf("%s\n", msg);
+    close(outfd);
+    unlink(OutName);            /* don't leave an unfinished .exm file */
+  }
+  else
+    fprintf(stderr, "%s\n", msg);
   exit(1);
 }
 
