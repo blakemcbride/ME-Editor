@@ -69,7 +69,15 @@ BETTER_THAN_DOS = {
     'mark(); command(136); insert("|");': 'one\nt\n|[3,2,7]' + R,
     'goline(2); command(194); command(195); command(195); command(136); '
     'insert("|"); command(136); command(136); insert("^");':
-        'one\n^[2,2,6]' + R}
+        'one\n^[2,2,6]' + R,
+    # These undo a movement of the cursor in DOS, and only changes here
+    'goline(2); insert("abc"); command(136); command(136); insert("|");':
+        'one\n|[2,2,7]two\n' + R,
+    'goline(2); command(136); insert("|");': 'one\n|[2,2,7]two\n' + R,
+    'goline(4); setcol(6); insert("\\n"); command(136); insert("|");':
+        'one\ntwo\n' + R.replace('four ', 'four |[4,7,7]'),
+    'goline(2); command(187); down(); command(187); command(136); '
+    'command(136); insert("|");': 'one\n|[2,2,7]two\n' + R}
 
 
 def dos_test(t):
@@ -334,6 +342,16 @@ def undo_test(keys, line, col):
         m.p.wait()
         equal(open(d + '/f', 'rb').read(), U)
     return f
+
+
+for n, keys, want in (
+        ('skips movements', ['X', DOWN, DOWN, RIGHT, UNDO], b''),
+        ('at the start', ['X', UNDO, DOWN, UP, UNDO, ' '], b''),
+        ('of what is typed at two times', ['X', LEFT, RIGHT, 'Y', UNDO], b'X'),
+        ('twice', ['X', DOWN, UP, 'Y', UP, DOWN, UNDO, DOWN, UNDO], b''),
+        ('after many movements', ['X'] + [DOWN + UP] * 40 + [UNDO], b'')):
+    edit('undo ' + n, U, [INS] + keys, want + U,
+         env={'ME': ROOT, 'MEFLAGS': '-uc20'})
 
 
 for n, k in CMDS.items():

@@ -618,11 +618,11 @@ of the line before it.\index{indenting}
 
 \section{Undo}\index{undo}
 
-\key{Ctrl-/} or \key{Ctrl-\_} takes back the last command, a change of the text or a movement of the cursor.
+\key{Ctrl-/} or \key{Ctrl-\_} takes back the last change of the text. Movements of the cursor do not count.
 Press it again to go further back. A run of the same simple edits, such as typing
 a word, counts as one. Each buffer has its own history. There is no redo.
 
-The history holds 1024 commands and one megabyte of text per buffer unless
+The history holds 1024 changes and one megabyte of text per buffer unless
 \opt{uc} and \opt{ul} say otherwise. The option \opt{un} turns undo off.
 
 \key{Alt-U} is an older and different command. It inserts the lines last deleted

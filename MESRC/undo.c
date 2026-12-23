@@ -19,6 +19,9 @@ extern UNDOREC *UndoCurrRecord();
 extern UNDOREC *UndoNewRecord();
 #ifdef UNDO
 static UndoGrowStack(), UndoSaveText();
+#ifdef UNIX
+static UndoDropMoves();
+#endif
 #endif
 
 BOOLEAN  IsUndoing = NO;
@@ -258,6 +261,14 @@ UndoGoto(buffer, linenum, col)
   COLNUMBER  col;
 {
 #ifdef UNDO
+#ifdef UNIX
+  /* A movement by itself is not undone; it only ends the last change. In a */
+  /* command which goes on to change the text, it says where to return to.  */
+  if (UndoEnable && !IsUndoing && buffer && buffer->undo_info &&
+                                           !IS_DEFINING_CMD(buffer))
+    UndoSeal(buffer);
+  else
+#endif
   if (UndoEnable && !IsUndoing)
     UndoNewRecord(buffer, U_GOTO, linenum, col, 0);
 #endif /* UNDO */
@@ -351,6 +362,33 @@ UndoStartCommand(buffer)
 #endif /* UNDO */
 }
 
+#ifdef UNIX
+/* UndoDropMoves - forgets the current command if it only moved the cursor. */
+/*   An undo should take back a change, and movements would soon push the   */
+/*   changes out of the history.                                            */
+static UndoDropMoves(buffer)
+  BUFINFO *buffer;
+{
+  UNDOINFO *uinfo = buffer->undo_info;
+  int      i, n = uinfo->cmd_records;
+
+  if (n == 0 || n >= uinfo->undo_max)
+    return;
+  for (i = 0;  i < n;  i++)
+    if ((uinfo->undo_stack[(uinfo->undo_index - i + uinfo->undo_max)
+                  % uinfo->undo_max].undo_cmd & ~DEFINING_CMD) != U_GOTO)
+      return;
+  for (i = 0;  i < n;  i++)
+  {
+    uinfo->undo_stack[uinfo->undo_index].undo_cmd = NO_CMD;
+    if (--uinfo->undo_index < 0)
+      uinfo->undo_index = uinfo->undo_max - 1;
+  }
+  uinfo->cmd_records = 0;
+  UndoSeal(buffer);
+}
+#endif
+
 UndoEndCommand(buffer)
   BUFINFO *buffer;
 {
@@ -359,6 +397,9 @@ UndoEndCommand(buffer)
 
   if (buffer && buffer->undo_info)
   {
+#ifdef UNIX
+    UndoDropMoves(buffer);
+#endif
     CLR_DEFINING_CMD(buffer);
     if ((urec = UndoCurrRecord(buffer)) != NULL && urec->undo_cmd != NO_CMD)
       urec->undo_cmd &= ~DEFINING_CMD;
