@@ -1,0 +1,1423 @@
+/**********************************************************************/
+/* mmatch.c - handles pattern matching and substitution and merging   */
+/*                                                                    */
+/* (C) Copyright 1984  Marc Adler     All Rights Reserved             */
+/**********************************************************************/
+
+#include <stdio.h>
+#include <ctype.h>
+#include "defs.h"
+
+#define NEWGREP
+#define BRACES
+
+#ifdef NEWGREP
+#define CHARinsert(startpos,endpos,cnt)    SlideRight(startpos, endpos, cnt)
+extern unsigned char *getccl();
+extern unsigned char *CompileTerm(), *CompileExpr();
+extern unsigned char *DumpPat();
+#else
+#define CHARinsert(pos,cnt)        byteins(pos, cnt)
+#endif
+
+#define AGAIN   0          /* modes for getpat to return */
+#define NEWPAT  1
+#define BACKWARDS 0
+#define FORWARD 1
+
+#define STOP_SUB   -2
+
+#define EOS     '\0'       /* chars used to represent meta-characters */
+#define ALT     '|'
+#define ANY     '?'
+#define BOL     '^'
+#define CCL     '\0133'
+#define CHAR    127
+#define CLOSURE '*'
+#define SETCURSOR ('c' & 037)
+#define PLUS    '+'
+#undef  EOL
+#define EOL     '$'
+#define NCCL    ('n' & 037)
+#define DITTO   '\007'
+
+static int ip;       /* current focus of interest in the source pattern */
+
+char   Pattern[256];           /* internal repr of most recent pattern  */
+char   last_pattern[MAXCHARS]; /* visual representation of last pattern */
+char   last_replacement[MAXCHARS]; /* visual repr of last replacement   */
+int    MatchedCursorPos;
+
+HANDLE hEndingLine;
+
+
+#define STARTBRACE '('
+#define ENDBRACE   ')'
+#define BRACEREF   '\006'
+#define MAXBRACES  9
+char   brace_stack[MAXBRACES];
+int    braslist[MAXBRACES];
+int    braelist[MAXBRACES];
+
+#ifndef NEWGREP
+#define MAXALTS 9
+char   AltIndex;
+char   *Alternatives[MAXALTS+1];
+#endif
+
+char   search_prompt = NO;     /* getarg() needs special handling if ON */
+char   case_ignored  = NO;     /* YES if last_pattern had case ignored  */
+char   case_prompt   = NO;     /* YES if getpat should prompt for case  */
+
+char *strndx();
+char PatHasMetachars;
+char *SearchingMsg = "Searching...";
+BOOLEAN bApproveGlobal;
+unsigned char bittable[] = {0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80};
+
+#define PREDEF_ABBREV_CHAR   ':'
+
+typedef struct predef_pattern
+{
+  char *szPattern;
+  int  chAbbrev;
+} PREDEF_PATTERN;
+
+PREDEF_PATTERN PreDefinedPatterns[] =
+{
+  "[a-zA-Z0-9]",  'a',            /* :a => alphanumeric */
+  "[ \t]+",       'b',            /* :b => whitespace */
+  "[a-zA-Z]",     'c',            /* :c => alpha      */
+  "[0-9]",        'd',            /* :d => any digit  */
+  "[^\\[\\]\\:<>|=+;,]+", 'f',    /* :f => filename   */
+  "[0-9a-fA-F]+", 'h',            /* :h => hex number */
+  "[0-9]+",       'i',            /* :i => integer    */
+  "[a-zA-Z_][a-zA-Z_0-9]+", 'l',  /* :l => valid C identifier */
+  "{[a-zA-Z]\:|}{\\|}{:f{:f|}\\}*:f{.:f|}", 'p',  /* :p => pathname */
+  "[a-zA-Z]+",    'w',            /* :w => word */
+  NULL,           '\0'
+};
+extern char *GetPredefPattern();
+
+
+/**********************************************************************/
+/*                  SEARCH & PATTERN MAKING MODULES                   */
+/**********************************************************************/
+
+pascal SearchForward()
+{
+  search(1);
+}
+
+pascal SearchBackward()
+{
+  search(0);
+}
+
+
+/* search - the main driver for the <+-SEARCH> commands */
+pascal search(dir)
+  int dir;  /* direction of search - 1 = forwards, 0 = backwards */
+ {
+  int pos = lineidx(currentline,scr_col); /* index of place to start search  */
+  int mode;            /* set to AGAIN if user searches for previous pattern */
+
+  if ((mode = getpat(Pattern)) == ERR)  goto a;
+  if (mode == AGAIN/*|| !dir*/)    /* don't get stuck at old matched pattern */
+    pos += (dir) ? 1 : -1;
+
+  UndoGoto(CurrBuffer, currlinenum, scr_col);
+
+  message(SearchingMsg, YES);
+
+  if ((pos = matchaline(currentline, pos, Pattern, dir)) >= 0) /* found a match  */
+  {
+    matchprint(pos, NO);           /* move the cursor to the matched column  */
+    gen_int_return(pos+1);
+  }
+  else
+a:  gen_int_return(NO);
+
+  Show_All_Status_Lines();
+}
+
+
+/* matchaline - attempts to find a match starting at 'line' column 'pos' */
+int pascal matchaline(line, pos, pat, dir)
+  char *pat;
+  int  pos, dir;
+#ifdef VM
+  HANDLE   line;
+#else
+  register LINE *line;
+#endif
+{
+  LINENUMBER cnt = 0;           /* counter for # of lines moved up or down */
+  int  end;                     /* records the column AFTER the match      */
+  int  nchars;
+  char *pText;
+  LINE *pLine;
+
+  MEM_DEREF_LINE(pLine, hEndingLine = line);
+  nchars = pLine->numchars;
+
+  /* If the cursor is in free space, or we're searching backwards and the  */
+  /*   cursor is just past the last char, then move the cursor to eol - 1. */
+  if (pos && (pos > nchars || !dir && pos == nchars))
+    pos = nchars - 1;
+
+#ifdef VM
+  MEM_DEREF(pText, pLine->text);
+  while (pLine && (pos = match_one_line(pText, pos, &end, pat, dir)) < 0)
+#else
+  while (line && (pos = match_one_line(line->text, pos, &end, pat, dir)) < 0)
+#endif /* VM */
+  {
+    if (dir)    /* Forward */
+    {
+#ifdef VM
+      MEM_DEREF_LINE(pLine, line = pLine->next);
+      if (pLine)
+        MEM_DEREF(pText, pLine->text);
+#else
+      line = line->next;
+#endif /* VM */
+      cnt++;
+      pos = 0;
+    }
+    else
+    {
+#ifdef VM
+      MEM_DEREF_LINE(pLine, line = pLine->prev);
+      if (pLine)
+        MEM_DEREF(pText, pLine->text);
+#else
+      line = line->prev;
+#endif /* VM */
+      cnt--;
+#ifdef VM
+      if (pLine)
+        pos = max(pLine->numchars - 1, 0);
+#else
+      if (line)
+        pos = max(line->numchars - 1, 0);
+#endif /* VM */
+    }
+    hEndingLine = line;
+  }
+
+  /* Print an error message if the pattern wasn't found */
+  if (line == NULL) {
+    err("no matches");
+    return(ERR);
+  }
+
+  currentline = line;
+  currlinenum += cnt;
+  return(pos);
+} /* match_a_line */
+
+
+/* match_one_line - tries to find at match just in one line starting at col */
+int pascal match_one_line(lin, col, endcol, pat, dir)
+  register char *lin, *pat;
+  register int  col;
+  int *endcol;          /* records the column AFTER the match */
+  int dir;              /* 1 for FORWARD, 0 for BACKWARDS     */
+{
+  int  result;
+  int  delta;           /* incr to move column pointer */
+
+  if (col < 0)
+    return ERR;
+
+  *endcol = ERR;        /* set default to no match */
+
+  if (!PatHasMetachars)
+  {
+    char *start = lin + col;
+    char *match;
+    int  matchcol;
+    int  slen = strlen(start);
+    int  plen = strlen(pat);
+    char *strrndx();
+
+    if (dir)
+      match = strndx(start, slen, pat, plen);
+    else
+      match = strrndx(start, col+1, pat+plen-1, plen);
+    matchcol = match - lin;
+    *endcol = matchcol + plen;
+    return (match) ? matchcol : ERR;
+  }
+
+  for (delta = (dir) ? 1 : -1;  col >= 0 && lin[col];  col += delta)
+  {
+#ifdef NEWGREP
+    if ((result = amatch(lin, col, pat, 0)) >= 0)
+#else
+    AltIndex = 0;
+    while (Alternatives[AltIndex])
+      if ((result = amatch(lin, col, Alternatives[AltIndex++], 0)) >= 0)
+#endif
+      {
+        *endcol = result;
+        return(col);
+      }
+  }
+
+  /* A bug in the software tools implementation is the inability to */
+  /* recognize the pattern '^$' (a line with nothing on it). Fix it!*/
+  if (*pat == '$')
+    return(*endcol = col);
+  if (col == 0 && *pat == '^' && *(pat+1) == '$')
+    return(*endcol = 0);
+  return(ERR);
+}
+
+
+int pascal amatch(lin, i, pat, j)
+  register char *lin, *pat;
+  register int i, j;
+{
+  register int k, m;
+  HANDLE hStartLine = hEndingLine;
+
+  for ( ;  pat[j];  j += patsize(pat + j))
+    if (pat[j] == '*')
+    {
+      int  p;
+
+      j++;  k = i;
+      /* Find the longest substring matched by the closure */
+      while ((m = omatch(lin, k, pat, j)) >= 0)   k = m;
+      /* Call amatch() recursively on the right half of the pattern,    */
+      /* decreasing the matched substring until the right half matches. */
+      for (p = j+patsize(pat+j);  k >= i;  k--)
+        if ((m = amatch(lin, k, pat, j + patsize(pat + j))) >= 0)
+          return(m);
+      return(ERR);
+
+    }
+    else if ((i = omatch(lin, i, pat, j)) < 0)
+    {
+      return(ERR);
+    }
+    else if (i == 0 && hEndingLine != hStartLine)
+    {
+      MEM_DEREF_LINE(LINE *pLine, hStartLine = hEndingLine);
+      MEM_DEREF(lin, pLine->text);
+    }
+
+  return(i);        /* returns the column AFTER the match (0-based) */
+}
+
+
+int pascal omatch(lin, i, pat, j)
+  register char *lin, *pat;
+  register int  i, j;
+{
+  register int  c, bump;
+  int next_patc, patc;
+  int cnt, start;
+
+  bump = -1;
+  patc = pat[j];
+
+#ifdef NEWGREP
+  c = lin[i];
+#else
+  if ((c = lin[i]) == '\0')
+    /* An ending brace is passive, so we shouldn't quit on the EOL just yet! */
+    if (patc != ENDBRACE)
+      return (patc == '$') ? i : ERR;
+#endif
+
+  if (c == '\0' && pat[j+1] == '\n')
+  {
+    hEndingLine = getnext(hEndingLine, 1);
+    return 0;
+  }
+
+
+  if (case_ignored)
+    c = toupper(c);
+  next_patc = pat[j+1];
+
+  switch (patc)
+  {
+    case CHAR : if (c == next_patc) bump = 1;  break;
+    case '^'  : return((i == 0) ? 0 : ERR);
+#ifdef NEWGREP
+    case '$'  : return((c == '\0') ? i : ERR);
+    case '?'  : if (c) bump = 1;               break;
+#else
+    case '?'  : bump = 1;                      break;
+#endif
+    case '['  :
+#ifdef NEWGREP
+                if (pat[j + 1 + (c >> 3)] & bittable[c & 0x07])
+                  bump = 1;
+                else
+                  bump = -1;
+                break;
+#else
+                if (memchr(&pat[j+2],  c, pat[j+1]))  bump = 1;
+                break;
+    case NCCL : if (!memchr(&pat[j+2], c, pat[j+1]))  bump = 1;
+                break;
+#endif
+    case STARTBRACE :
+                braslist[next_patc] = i;
+                bump = 0;
+                break;
+    case ENDBRACE :
+                braelist[next_patc] = i;
+                bump = 0;
+                break;
+    case BRACEREF :
+                start = braslist[next_patc];
+                cnt = braelist[next_patc] - start;
+                bump = (!strncmp(lin+i, lin+start, cnt)) ? cnt : -1;
+                break;
+    case SETCURSOR:
+                MatchedCursorPos = i;
+                bump = 0;
+                break;
+
+#ifdef NEWGREP
+    case '|' :
+    {
+      int pos;     /* use 'pos' so we don't destroy 'i' for the 2nd call */
+
+      if ((pos = amatch(lin, i, pat, j+3)) < 0)
+      { /* try the false branch */
+        if ((pos = amatch(lin, i, pat, j+pat[j+2])) < 0)
+        {
+          bump = ERR;
+          break;
+        }
+      }
+      bump = pos - i;
+    }	
+      break;
+
+    case '{' :
+    {
+      int pos;     /* use 'pos' so we don't destroy 'i' for the 2nd call */
+
+      if ((pos = amatch(lin, i, pat, j+2)) < 0)
+        bump = ERR;
+      else
+        bump = pos - i;
+    }
+      break;
+#endif
+
+
+    default   : if (patc == c)  bump = 1;
+                break;
+  }
+  if (bump < 0)
+    return(ERR);
+  return(i + bump);
+}
+
+
+int pascal patsize(pat)
+  char *pat;
+{
+  register char c = *pat;
+
+  if (c == CHAR)                return(2);
+#ifdef NEWGREP
+  if (c == '[')                 return(33);
+  if (c == '{')                 return(*(pat+1));
+  if (c == '|')                 return(*(pat+1));
+#else
+  if (c == '[' || c == NCCL)    return(*(pat+1) + 2);
+#endif
+  if (strchr("^$?*", c))        return(1);
+  if (c == STARTBRACE || c == ENDBRACE || c == BRACEREF)
+    return(2);
+  return (1);
+}
+
+pascal matchprint(pos, flag)
+  int pos, flag;        /* pos is 0-based */
+{
+  register WINDOW *w = CurrBuffer->window;
+
+  scr_col = linecol(currentline, (MatchedCursorPos > 0) ? MatchedCursorPos:pos);
+  if (w && w->win_visible)
+  {
+    (flag) ? print(currentline, scr_row - 1, CurrWindow) : refresh();
+    CursorMsg_and_Restore();
+  }
+}
+
+
+/* chg_case_flag - toggles the case-ignored flag */
+pascal chg_case_flag()
+{
+  char buf[50];
+
+  if (Is_Interpreting)
+  {
+    /* do_edfunc() pushed the numeric string param onto the input stack.   */
+    /* We use getarg() to fetch the value of the parameter (0 or non-zero).*/
+    getarg(buf, "", 50);
+    case_ignored = (*buf != '0');
+  }
+  else
+  {
+    case_ignored = !case_ignored;
+    sprintf(buf, "Ignore-case is %s", (case_ignored) ? "ON" : "OFF");
+    err(buf);
+  }
+}
+
+
+/**********************************************************************/
+/*                  PATTERN MAKING ROUTINES                           */
+/**********************************************************************/
+
+/* getpat - reads a pattern into 'pat' */
+int pascal getpat(pat)
+  char *pat;          /* Buffer of the pattern in the internal format */
+{
+  char msg[MAXCHARS], pat2[MAXCHARS];
+  int  status;
+
+  MatchedCursorPos = ERR;
+
+  /* Prompt the user for the pattern to search for */
+  sprintf(msg, "search for : %s%c", last_pattern, (case_ignored) ? '!' : ' ');
+  search_prompt = YES;
+  if (!(status = getarg(last_pattern, msg, -MAXCHARS)))
+  {
+    last_pattern[0] = '\0';
+    case_ignored = search_prompt = NO;
+    return(ERR);
+  }
+  search_prompt = NO;
+
+  if (status != GETARG_USEOLD)   /* the user typed in a new pattern */
+  {
+    char *s;
+    if (case_prompt)
+      case_ignored = choice("ignore case? (y/n)");
+    /* See if pattern has metacharacters. If not, we can do a fast match.*/
+    for (s = last_pattern;  *s && !strchr("?+*^$[|\\:", *s);  s++)  ;
+    if (PatHasMetachars = (*s != '\0' || case_ignored != NO))
+    {
+#ifdef NEWGREP
+      char *pLine = last_pattern;
+      memset(Pattern, '\0', sizeof(Pattern));
+      if (CompileExpr(&pLine, Pattern) == NULL)
+#else
+      if ((ip = makpat(last_pattern, pat, MAXCHARS)) == ERR)
+#endif
+      {
+        err("illegal pattern");
+        return(ERR);
+      }
+    }
+    else
+      strcpy(pat, last_pattern);
+    return(NEWPAT);
+  }
+  return(AGAIN);          /* we're searching for old pattern */
+} /* getpat */
+
+#ifdef NEWGREP
+
+unsigned char *CompileExpr(startArg, pat)
+  char **startArg, *pat;
+{
+  unsigned char *lastPat = pat;
+
+  if ((pat = CompileTerm(startArg, pat, MAXCHARS)) == NULL)
+    return NULL;
+
+  while (*startArg[0] == '|')
+  {
+    *pat++ = '\0';                  /* close off the LHS of the OR */
+    SlideRight(lastPat, pat-1, 3);  /* insert an OR node before the pat */
+    pat += 3;
+    lastPat[0] = '|';
+    lastPat[2] = pat - lastPat;
+    (*startArg)++;                  /* span the '|' */
+    pat = CompileTerm(startArg, pat, MAXCHARS);
+    if (!*startArg[0] ||            /* if we ended the pattern here */
+         *startArg[0] == '}')
+      *pat++ = '\0';                /* close off the RHS */
+    lastPat[1] = pat - lastPat;
+  }
+  return pat;
+}
+
+
+/* CompileTerm - takes text from arg and transforms it into pattern in pat */
+unsigned char *CompileTerm(startArg, pat, size)
+  char **startArg, *pat;
+  int  size;
+{
+  char *arg = *startArg;
+  int  c;
+  char *lastpp, *pps;
+  int  closed = 0;
+  int  numbraces = 0;
+  char *brstack = brace_stack;
+  char *s;
+
+
+  for (  ;  *arg;  arg++)
+  {
+    pps = pat;
+    switch (*arg)
+    {
+      case '?'  :
+        *pat++ = ANY;
+        break;
+
+      case '^'  :
+        *pat++ = BOL;
+        break;
+
+      case '$'  :
+        if (arg[1] == '\0' || arg[1] == '}' || arg[1] == '|')
+          *pat++ = EOL;
+        else               /* then '$' is a regular character */
+          goto a;
+        break;
+
+      case '\\' :
+        if ((c = *++arg) == '(')
+        {
+          if (numbraces >= MAXBRACES)
+             goto err;
+          *pat++ = STARTBRACE;
+          *pat++ = numbraces;
+          *brstack++ = numbraces++;
+        }
+        else if (c == ')')
+        {
+          if (brstack <= brace_stack)
+             goto err;
+          *pat++ = ENDBRACE;
+          *pat++ = *--brstack;
+          closed++;
+        }
+        else if (c >= '1' && c <= '9')
+        {
+          if ((c -= '1') >= closed)
+             goto err;
+          *pat++ = BRACEREF;
+          *pat++ = c;
+        }
+        else if (c == 'c')
+        {
+          *pat++ = SETCURSOR;
+        }
+        else
+        {
+          *pat++ = CHAR;
+          *pat++ = (c) ? esc(c) : '\\';
+          if (!c)  arg--;
+        }
+        break;
+
+      case '['  :
+        pat = getccl(&arg, pat);
+        break;
+
+      case '+'  :
+      case '*'  : 
+        if (arg == *startArg)
+          goto a;
+        c = *(pps = lastpp);
+        if (pps == pat || c==BOL || c==EOL || c==CLOSURE)
+          goto a;
+        else
+        {
+          *pat++ = 0;
+          CHARinsert(pps, pat-1, 1);
+          if (*arg == PLUS)
+          {
+            /* 1) shift the old pat (incl '*') rightwards
+               2) copy the old pat (minus the '*') to old pos
+               3) advance pat to point past new pattern
+             */
+            int n = pat-pps-1;  /* # of chars in old pat minus '*' */
+            /* Since memcpy does not copy overlapping areas right,
+               we must save the char at position pat-1 (this is the
+               last char of the pattern). We append this to the
+               shifted pattern after the memcpy.
+            */
+            BYTE savec = pat[-1];
+            memcpy(pat-1, pps, n+1);
+            pat[n-1] = savec;
+            memcpy(pps, pat, n);
+            pat += n;
+            pps += n;
+          }
+          *pps = CLOSURE;
+        }
+        break;
+
+     case ALT   :
+       if (arg == *startArg)
+         goto a;
+       *startArg = arg;
+       return pat;
+
+     case '{'  :
+     {
+       char *gotoLoc;
+       *pat++ = '{';
+       gotoLoc = pat;
+       *pat++ = 0;
+       arg++;
+       if ((pat = CompileExpr(&arg, pat)) == NULL)
+         return NULL;
+       *pat++ = '\0';
+       *gotoLoc = pat - gotoLoc + 1;  /* # of bytes to jump */
+       break;
+     }
+
+     case '}'  :
+       *startArg = arg;
+       return pat;
+
+    case PREDEF_ABBREV_CHAR :
+      if ((s = GetPredefPattern(*++arg)) != NULL)
+        pat = CompileTerm(&s, pat, MAXCHARS);
+      else
+        goto a;
+      break;
+
+     default   :
+a:     *pat++ = CHAR;
+       *pat++ = case_ignored ? toupper(*arg) : *arg;
+       break;
+    } /*switch*/
+
+    lastpp = pps;
+  } /*for*/
+
+  *pat = '\0';
+  *startArg = arg;
+  return pat;
+err:
+  return NULL;
+}
+
+
+
+/* getccl - takes care of character-class regular expressions ([...]) */
+/* Internally, [A-C] is represented as "[ 3 CHAR A CHAR B CHAR C"     */
+unsigned char *getccl(arg, pat)
+  register unsigned char **arg, *pat;
+{
+  int  negate = NO;
+  int  patchar;
+  unsigned char *szArg, *start;
+
+  szArg = ++(*arg);
+
+  if (*szArg == '^') {             /* all chars outside of the class */
+    szArg++;
+    negate = YES;
+  }
+  *pat++ = '[';
+
+  memset(pat, 0, 32);
+
+  for (start = szArg;  (patchar = *szArg) && patchar != ']';  szArg++)
+  {
+    if (patchar == '-')
+      if (szArg == start || !*(szArg+1) || *(szArg+1) == ']')
+        pat['-' >> 3] |= bittable['-' & 0x07];
+      else
+      {
+        int c1, c2;
+        c1 = *(szArg-1);
+        c2 = (*++szArg == '\\') ? esc(*++szArg) : *szArg;
+        for (  ;  c1 <= c2;  c1++)
+          pat[c1 >> 3] |= bittable[c1 & 0x07];
+      }
+    else
+    {
+      if (patchar == '\\')
+        patchar = esc(*++szArg);
+      pat[patchar >> 3] |= bittable[patchar & 0x07];
+    }
+  }
+
+  if (negate)
+  {
+    int i;
+    for (i = 0;  i < 32;  i++)
+      pat[i] ^= 0xFF;
+	}
+
+  *arg = szArg;
+  return(pat+32);
+}
+
+char *GetPredefPattern(c)
+{
+  PREDEF_PATTERN *p;
+
+  for (p = PreDefinedPatterns;  p->chAbbrev && p->chAbbrev != c;  p++)  ;
+  return p->szPattern;
+}
+
+
+SlideRight(startpos, endpos, count)
+  char *startpos, *endpos;  int count;
+{
+  register char *begin, *end;
+
+  begin = endpos;
+  end = begin + count;
+  while (begin >= startpos)
+    (*end--) = (*begin--);
+}
+
+
+#ifdef DEBUG
+unsigned char *DumpPat(pat)
+  char *pat;
+{
+  int  c;
+  int  len;
+  int  numgroups = 0;
+  static int level = 0;
+
+  while ((c = *pat++) || numgroups > 0)
+  {
+    printf("%2d) ", pat - Pattern - 1);
+    switch (c)
+    {
+      case ANY :
+      case BOL :
+      case CLOSURE :
+      case PLUS:
+      case EOL :
+        for (len = level;  len;  len--)
+          printf("\t");
+        printf("[%c]", c);
+        break;
+
+      case '[' :
+      case NCCL:
+        for (len = level;  len;  len--)
+          printf("\t");
+        printf("[%s ", (c == '[') ? "CCL" : "NCCL");
+        for (len = 0;  len < 32;  len++)
+          printf(" %02x", *pat++);
+        printf("]");
+        break;
+
+      case STARTBRACE :
+      case ENDBRACE   :
+      case BRACEREF   :
+        for (len = level;  len;  len--)
+          printf("\t");
+        printf("[%c (%d)]", (c == BRACEREF) ? '@' : c, *pat++);
+        break;
+
+      case CHAR :
+        for (len = level;  len;  len--)
+          printf("\t");
+        printf("[CHAR %c]", *pat++);
+        break;
+
+      case '{' :
+        for (len = level;  len;  len--)
+          printf("\t");
+        numgroups++;
+        printf("[GROUP - GOTO .+%d]", *pat++);
+        level++;
+        break;
+
+      case '|' :
+        for (len = level;  len;  len--)
+          printf("\t");
+        printf("[OR - true GOTO .+%d false GOTO .+%d]", pat[0], pat[1]);
+        pat += 2;
+        printf("\n");
+        level++;
+        pat = DumpPat(pat);
+        pat = DumpPat(pat);
+        level--;
+        break;
+
+      case 0   :
+        level--;
+        for (len = level;  len;  len--)
+          printf("\t");
+        printf("[ENDGROUP]");
+        numgroups--;
+        break;
+    }
+    printf("\n");
+  }
+  printf("\n");
+  return pat;
+}
+#endif /* DEBUG */
+
+
+#else  /* !NEWGREP */
+/* makpat - takes text from arg and transforms it into pattern in pat */
+int pascal makpat(arg, pat, size)
+  register char *arg, *pat;
+  int  size;
+{
+  int  c;
+  char *lastpp, *pps;
+  int  closed = 0;
+  int  numbraces = 0;
+  char *brstack = brace_stack;
+
+  Alternatives[AltIndex = 0] = pat;
+
+  for (ip = 0;  arg[ip];  ip++) {
+    pps = pat;
+    switch (arg[ip]) {
+      case '?'  : *pat++ = ANY;
+                  break;
+      case '^'  : *pat++ = BOL;
+                  break;
+      case '$'  : if (arg[ip+1] == '\0')
+                    *pat++ = EOL;
+                  else               /* then '$' is a regular character */
+                    goto a;
+                  break;
+      case '\\' :
+                  if ((c = arg[++ip]) == '(')
+                  {
+                    if (numbraces >= MAXBRACES)
+                       goto err;
+                    *pat++ = STARTBRACE;
+                    *pat++ = numbraces;
+                    *brstack++ = numbraces++;
+                  }
+                  else if (c == ')')
+                  {
+                    if (brstack <= brace_stack)
+                       goto err;
+                    *pat++ = ENDBRACE;
+                    *pat++ = *--brstack;
+                    closed++;
+                  }
+                  else if (c >= '1' && c <= '9')
+                  {
+                    if ((c -= '1') >= closed)
+                       goto err;
+                    *pat++ = BRACEREF;
+                    *pat++ = c;
+                  }
+                  else if (c == 'c')
+                  {
+                    *pat++ = SETCURSOR;
+                  }
+                  else
+                  {
+                    *pat++ = CHAR;
+                    *pat++ = (c) ? esc(c) : '\\';
+                    if (!c)  ip--;
+                  }
+                  break;
+      case '['  : pat = getccl(arg, pat);
+                  break;
+      case '+'  :
+      case '*'  : 
+                  if (!ip)
+                    goto a;
+                  c = *(pps = lastpp);
+                  if (pps == pat || c==BOL || c==EOL || c==CLOSURE)
+                    goto a;
+                  else
+                  {
+                    *pat++ = 0;
+                    CHARinsert(pps, 1);
+                    if (arg[ip] == PLUS)
+                    {
+                      /* 1) shift the old pat (incl '*') rightwards
+                         2) copy the old pat (minus the '*') to old pos
+                         3) advance pat to point past new pattern
+                       */
+                      int n = pat-pps-1;  /* # of chars in old pat minus '*' */
+                      /* Since memcpy does not copy overlapping areas right,
+                         we must save the char at position pat-1 (this is the
+                         last char of the pattern). We append this to the
+                         shifted pattern after the memcpy.
+                      */
+                      BYTE savec = pat[-1];
+                      memcpy(pat-1, pps, n+1);
+                      pat[n-1] = savec;
+                      memcpy(pps, pat, n);
+                      pat += n;
+                      pps += n;
+
+                    }
+                    *pps = CLOSURE;
+                  }
+                  break;
+     case ALT   :
+                  if (ip == 0)
+                    goto a;
+                  if (AltIndex < MAXALTS)
+                  {
+                    *pat++ = '\0';
+                    Alternatives[++AltIndex] = pat;
+                  }
+                  break;
+      default   :
+a:                *pat++ = CHAR;
+                  *pat++ = case_ignored ? toupper(arg[ip]) : arg[ip];
+                  break;
+    } /*switch*/
+
+    lastpp = pps;
+  } /*for*/
+
+  *pat = '\0';
+  Alternatives[++AltIndex] = NULL;
+  return(ip);
+err:
+  return(ERR);
+}
+
+
+/* getccl - takes care of character-class regular expressions ([...]) */
+/* Internally, [A-C] is represented as "[ 3 CHAR A CHAR B CHAR C"     */
+unsigned char *pascal getccl(arg, pat)
+  register unsigned char *arg, *pat;
+{
+  char *start;
+
+  if (arg[++ip] == '^') {             /* all chars outside of the class */
+    ip++;                             /* move past the '^'              */
+    *pat++ = NCCL;
+  }
+  else
+    *pat++ = '[';
+  start = pat;
+  *pat++ = 0;
+
+  ip += filset(arg + ip, pat);
+  while (*pat) pat++;                 /* count the # of chars in the class */
+  *start = pat - start - 1;           /* put the count after the CCL metach*/
+  return(pat);
+}
+
+
+/* filset - processes a character class specification */
+int pascal filset(lin, set)
+  char *lin, *set;
+{
+  register char *pat;
+  int  c1, c2;
+  int  patchar;
+
+  for (pat = lin;  (patchar = *pat) && patchar != ']';  pat++) {
+    if (patchar == '-')
+      if (pat == lin || !*(pat+1) || *(pat+1) == ']')
+        *set++ = '-';      /* use '-' literally */
+      else {               /* fill set with chars from c1 to c2 */
+        c1 = *(set-1);
+        c2 = (*++pat == '\\') ? esc(*++pat) : *pat;
+        for (c1++;  c1 <= c2;  *set++ = c1++)  ;
+      }
+    else
+      *set++ = (patchar == '\\') ? esc(*++pat) : patchar;
+  }
+
+  *set = '\0';
+  return((int) (pat - lin));
+}
+
+#endif /* NEWGREP */
+
+
+/**********************************************************************/
+/*                  SUBSTITUTION ROUTINES                             */
+/**********************************************************************/
+
+int nNumReplaced = 0;
+
+
+pascal SubstForward()
+{
+  substitute(1);
+}
+
+pascal SubstBackward()
+{
+  substitute(0);
+}
+
+
+/* substitute - driver for the <+SUBST> and <-SUBST> commands */
+pascal substitute(dir)
+  int  dir;        /* 1 for forwards, 0 for backwards search       */
+{
+  char sub[MAXCHARS];
+  int  approval = YES;   /* YES if the user wants to approve each change */
+  WINDOW *w;
+  int  save_showprompts = ShowPrompts;
+  BOOLEAN bHasMetas;
+
+  nNumReplaced = 0;
+
+  /* Use sub temporarily to hold formatted message for getarg() */
+  sprintf(sub, "replace it with : %s", last_replacement);
+
+#ifdef NEWGREP
+  if (getpat(Pattern) == ERR  ||
+#else
+  if (getpat(pat) == ERR  ||
+#endif
+                !getarg(last_replacement, sub, -MAXCHARS))
+    return;
+    
+  /* Create the internal representation of the replacement text */
+  bHasMetas = maksub(last_replacement, sub);
+
+  if (Is_Interpreting)  /* tricky code here */
+  {
+    char buf[5];
+    /* do_edfunc() pushed the numeric string param onto the input stack.   */
+    /* We use getarg() to fetch the value of the parameter (0 or non-zero).*/
+    getarg(buf, "", 5);
+    ShowPrompts = approval = (*buf != '0');
+  }
+  else
+    approval = choice("approve each change (y/n)");
+
+#ifdef NEWGREP
+  do_sub(dir, lineidx(currentline,scr_col), Pattern, sub, approval, bHasMetas);
+#else
+  do_sub(dir, lineidx(currentline,scr_col), pat, sub, approval, bHasMetas);
+#endif
+
+  /* Redraw the whole screen after a global substitution */
+  w = CurrBuffer->window;
+  if ((bApproveGlobal || !approval) && w && w->win_visible)
+  {
+    set_image_bad(w, w->top_corner.row, w->bot_corner.row);
+    refresh();
+  }
+  ShowPrompts = save_showprompts;
+  Show_All_Status_Lines();
+  gen_int_return(nNumReplaced);
+}
+
+
+/* do_sub - the driver for the substitution procedure */
+pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
+  char *pat, *sub;
+  int  approval, dir, pos;
+  BOOLEAN bHasMetas;
+{
+  LINE *p;
+  LINENUMBER  savecln = currlinenum;
+  int oldpos = 0;
+  int  delta = (dir) ? 1 : -1;
+  char *pText;
+
+#ifdef VM
+  HANDLE hLine;
+  MEM_DEREF_LINE(p, hLine = currentline);
+#else
+  p = currentline;
+#endif /* VM */
+
+  message(SearchingMsg, YES);   /* Let the user know what we're doing */
+  bApproveGlobal = FALSE;
+
+  UndoGoto(CurrBuffer, currlinenum, pos + 1);
+
+  for (;;)
+  {
+    /* Try and search-and-substitute on line P starting at index POS.*/
+    /* If the search was successful, then the return value is the    */
+    /*  index AFTER the match (if dir is FORWARD), or the starting   */
+    /*  index (if the direction was BACKWARDS).                      */
+#ifdef VM
+    pos = sublin(hLine, p, pos, pat, sub, bHasMetas, approval, savecln, dir);
+#else
+    pos = sublin(p, pos, pat, sub, new, 512, approval, savecln, dir);
+#endif /* VM */
+
+    /* See if the user switched to global approve */
+    if (bApproveGlobal)
+      approval = FALSE;
+
+    if (pos >= 0)           /* a substitution was made */
+    {
+      if (approval)     /* if the user wants to approve each subst, show the */
+      {                 /* matched text and prompt the user for an action    */
+#ifdef VM
+        MakePageDirty(currentline = hLine);
+#else
+        currentline = p;
+#endif /* VM */
+        currlinenum = savecln;
+        matchprint(pos, YES);
+        message(SearchingMsg, YES);
+      }
+      CurrBuffer->buf_modified = YES;
+      if (!dir)  pos--; /* if subbing backwards, move back a column */
+    }
+
+    /* If user wants to stop or if there are no more lines left, quit */
+#ifdef VM
+    else if (pos == STOP_SUB || (hLine = (dir) ? p->next : p->prev) == NULL)
+#else
+    else if (pos == STOP_SUB || (p = (dir) ? p->next : p->prev) == NULL)
+#endif /* VM */
+      break;
+
+    else    /* subbed is NO and more lines to search. */
+    {
+      savecln += delta;
+#ifdef VM
+      MEM_DEREF_LINE(p, hLine);
+#endif /* VM */
+      pos = (dir) ? 0 : p->numchars - 1;
+    }
+
+    oldpos = pos;
+  } /* for (;;) */
+
+  if (!approval && oldpos != ERR)   /* Global sub should leave column alone */
+    scr_col = linecol(currentline, oldpos);
+  RESTORE_CURSOR;
+  if (!approval)
+    matchprint(lineidx(currentline, scr_col), NO);
+}
+
+
+
+#define MAXSUBSTLEN  512
+
+#ifdef VM
+int pascal sublin(hLine, p, col, pat, sub, bSubstHasMetas, approval, lnum, dir)
+  HANDLE hLine;
+#else
+int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
+#endif /* VM */
+  /* p - the text we're trying to match                 */
+  /* newtext - contains the new text after the substitution */
+  LINE *p;
+  char   *pat, *sub;
+  int    approval, col;
+  LINENUMBER lnum;
+  int    dir;
+  BOOLEAN   bSubstHasMetas;
+{
+  /* endcol - points to the next character after the matched text  */
+  COLNUMBER lastendcol, endcol;
+  BOOLEAN bDidSub;
+  int  c, iSubstLen, oldlen, matchwidth;
+  char *subchr;
+  char szSubstText[MAXSUBSTLEN+1];
+  char *pSubstText;
+
+  MEM_DEREF(char *lin, p->text);
+
+  if (col < 0)          /* guard against a negative starting position */
+    return ERR;
+
+  lastendcol = -1;
+  bDidSub = FALSE;
+
+  if (!bSubstHasMetas)
+  {
+    pSubstText = sub;
+    iSubstLen = strlen(sub);
+  }
+
+  /*
+     Search the line LIN starting at COL for a match. If we get a match,
+     then COL will be the 0-based index of the match and ENDCOL will be
+     the 0-based index of the character *after* the match.
+  */
+  while ((col = match_one_line(lin, col, &endcol, pat, dir)) >= 0)
+  {
+#ifdef DOS
+    /* If user hit a key during the subst routine, halt & ask user to exit */
+    if (kb() && choice("Stop substututing? (y/n)"))
+      return(STOP_SUB);
+#endif
+      
+    if (lastendcol != endcol) /* replace matched text */
+    {
+      if (approval)          /* The user wants to approve each change */
+      {
+#ifdef VM
+        currentline = hLine;
+#else
+        currentline = p;     /* Set currentline to matched line */
+#endif /* VM */
+        currlinenum = lnum;
+        scr_col = linecol(currentline,col); /* and scr_col to matched column */
+        matchprint(col, NO); /* col is 0-based */
+/*      if (ShowPrompts) */
+        {
+          message("substitute this? (y/n/q/g)", YES);
+          OnStatusLine++;
+          c = raw_ngetc();   /* NOTE - don't combine with tolower() below */
+          OnStatusLine--;
+          if ((c = tolower(c)) == 'q')
+            return(STOP_SUB);
+          if (c == 'g')      /* change method of prompting to "global" */
+          {
+            approval = FALSE;
+            bApproveGlobal = TRUE;
+          }
+          else if (c != 'y') /* we don't want to substitute this occurence */
+            goto a;
+        }
+      } /* if (approval) */
+
+      /* Now perform the substitution */
+      bDidSub = TRUE;
+      if (lastendcol == -1)  lastendcol = 0;
+
+      if (bSubstHasMetas)
+      {
+        iSubstLen = 0;
+
+        for (pSubstText = szSubstText, subchr = sub;  (c = *subchr);  subchr++)
+        {
+          int n;
+
+          if (c == DITTO)
+          {
+            strncpy(pSubstText+iSubstLen, lin+col, 
+                              n = min(endcol - col, MAXSUBSTLEN - iSubstLen));
+            iSubstLen += n;
+          }
+          else if (c == BRACEREF)         /* take care of \1, \2, etc */
+          {
+            char *beg, *end;
+            beg = lin + braslist[*++subchr];
+            end = lin + braelist[*subchr];
+            strncpy(pSubstText+iSubstLen, beg,
+                              n = min(end - beg, MAXSUBSTLEN - iSubstLen));
+            iSubstLen += n;
+          }
+          else
+            pSubstText[iSubstLen++] = c;
+        }
+        pSubstText[iSubstLen] = '\0';
+      } /* end if bSubstHasMetas */
+
+      /*
+        We are ready to insert the substitute text (pointed to by pSubstText)
+        into the current line (pointed to by p). We first must determine if
+        we have to extend the memory allocated for the line's text buffer.
+        We do this only if the length of the replacement text is greater
+        than the length of the text being removed.
+      */
+      oldlen = p->numchars;
+      matchwidth = endcol - col;
+      if (iSubstLen > matchwidth)
+      {
+        text_extend(p, iSubstLen - matchwidth);
+        MEM_DEREF(lin, p->text);  /* p->text may have been realloc()ed */
+      }
+
+      UndoDelete(CurrBuffer, lnum, col + 1, lin+col, matchwidth);
+      nNumReplaced++;
+
+      /* Delete the matched text */
+      shift_left(lin+col, matchwidth, 0);
+      /* Insert the new text */
+      if (iSubstLen)
+      {
+        UndoInsert(CurrBuffer, lnum, col + 1, NULL, iSubstLen, YES);
+        byteins(lin + col, iSubstLen);
+        memcpy(lin + col, pSubstText, iSubstLen);
+      }
+      /* Update the numchars field for line 'p' */
+      p->numchars = strlen(lin);
+      /* Get rid of  the old chars past the terminator */
+      if (p->numchars < oldlen)
+        memset(lin + p->numchars, '\0', oldlen - p->numchars);
+      CurrBuffer->buf_modified = YES;
+
+      if (approval || !dir)            /* If user wants to approve, then   */
+      {                                /* return after the first substitue.*/
+        return (dir) ? col + iSubstLen : col;
+      }
+    } /* endif (lastendcol != endcol) */
+
+    /* Record the 0-based index of the new position to start at */
+    lastendcol = endcol = col + iSubstLen;
+a:
+    /* Figure out the column to start the next match at */
+    col = endcol + (endcol == col); /* col is the position AFTER the match */
+    if (col < 0 || !lin[col]) break;
+  } /* while */
+
+  /* 
+     We get here when we have performed all the substitutions on this line.
+     We only get here if the subst direction was FORWARDS.
+  */
+#ifdef VM
+  if (bDidSub)             /* If we did a global sub & we did a substitution */
+    MakePageDirty(p->text);
+#endif
+
+  /*
+    If we did a global sub, return ERR so that do_sub() will go on to the
+    next line.
+  */
+  return (bDidSub && approval) ? lastendcol : ERR;
+}
+
+
+/* maksub - constructs the internal representation of a substitution string.*/
+/*          Returns YES if the pattern has metachars in it.                 */
+int pascal maksub(arg, sub)
+  char *arg, *sub;
+{
+  register int c;                        /* use this to reduce code size */
+  BOOLEAN bHasMetas = FALSE;
+
+  for ( ;  (c = *arg);  arg++)
+  {
+    if (c == '&')                        /* DITTO ('&') character */
+    {
+      c = DITTO;
+      bHasMetas = TRUE;
+    }
+    else if (c == '\\' && *(arg+1))      /* escaped character     */
+    {
+      if ((c = *++arg))
+        if (c >= '1' && c <= '9')
+        {
+          c -= '1';
+          *sub++ = BRACEREF;
+          bHasMetas = TRUE;
+        }
+        else           /* regular escape character */
+          c = esc(c);
+      else             /* '\\' was the last char in the sub string */
+        arg--;
+    }
+    *sub++ = c;
+  }
+  *sub = '\0';
+
+  return bHasMetas;
+}
+

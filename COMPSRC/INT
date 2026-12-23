@@ -1,0 +1,49 @@
+############################################################################
+#                                                                          #
+#  MAKEFILE for the ME macro compiler,                                     #
+#                                                                          #
+############################################################################
+
+# Compiler is M for Microsoft, T for Borland Turbo C
+COMPILER = M
+# Model is M for Medium, L for Large, S for Small
+MODEL = S
+
+# Microsoft C macros
+CC = cl
+DEBUG = /Zi /Od /DINTDIAGS
+OPT = /Oait /Gs
+CFLAGS = /c /A$(MODEL) $(OPT) /J /DMSC /Id:\me2
+
+# Borland Turbo C macros
+#CC = tcc
+# Optimization : -G favors speed over size, -O improves jumps & loops
+#DEBUG = -v -DINTDIAGS
+#OPT = -G -O
+#CFLAGS = -c -d -f- -k -N -K -m$(MODEL) -DTC -w-aus -w-par -w-pia -w-stu -w-rvl
+
+.c.obj :
+	$(CC) $(CFLAGS) $*.c
+
+.y.c   :
+  yacc -ld $*.y
+
+ytab.c:         int.y
+
+idefine.obj:    idefine.c int.h  
+
+intdiags.obj:   intdiags.c int.h  
+
+intlex.obj:     intlex.c int.h  
+
+intprog.obj:    intprog.c int.h  
+
+intsym.obj:     intsym.c int.h  
+
+ytab.obj:       ytab.c int.h  ytoken.h yaccpar
+
+yyerror.obj:    yyerror.c int.h ytoken.h 
+
+int.exe:        idefine.obj intlex.obj intprog.obj \
+                intsym.obj ytab.obj yyerror.obj
+  link $**,int.exe;

@@ -1,0 +1,688 @@
+/****************************************************************************\
+ * INTLEX.C - lexical analyzer for the macro language                       *
+ *                                                                          *
+ * (C) Copyright 1986   Marc Adler    All Rights Reserved                   *
+ *                                                                          *
+ *                                                                          *
+\****************************************************************************/
+
+#include "int.h"
+#include "ytab.h"
+
+#ifdef NEWINT
+#define YYLVAL   yylval.stmt
+#else
+#define YYLVAL   yylval
+#endif
+
+
+KEYWORD ed_functions[] =
+{
+"append_line",  _APPLINE,
+"assn_keymac",  _ASSNKEYMAC,
+"backspace",    DELETE,
+"bookmark",     _BOOKMARK,
+"bottom",       _BOTTOM,
+"brace_match",  _BRACEMATCH,
+"capture",      _DEFNMACRO,
+"capture_dos",  _DOSTRAP,
+"change_color", _CHG_COLOR,
+"change_filename",_CHG_BUFNAME,
+"change_window_size", _GROW_WIN,
+"chg_picknum",  _CHGPICKNUM,
+"clear_mark",   _INITMARK,
+"close_window", _CLWINDOW,
+"colmark",      _RMARK,
+"copy",         _COPY,
+"ctags",        0x00, 
+"cut",          _PICK_CLEAR,
+"cut_append",   _PICK_NOCLE,
+"delchar",      _DELCHAR,
+"deleol",       _DELEOL,
+"delline",      _DELLINE,
+"delword",      _DELWORD,
+"domacro",      _PROGRAM,
+"down",         _DOWN,
+"duplicate",    _DUPLINE,
+"exit",         CTRL_D,
+"explode_window",_EXPLODE,
+"fsearch",      _FSEARCH,
+"fsubst",       _FSUBST,
+"gen_macro",    _GENMACRO,
+"gobof",        _GOFIRSTLINE,
+"gobol",        _GOBLINE,
+"goeof",        _GOLASTLINE,
+"goeol",        _GOELINE,
+"goline",       _GOLINE,
+"help",         _HELP,
+"home",         _HOME,
+"ignore_case",  _CHG_CASE,
+"insert",       _INSCHAR,
+"insline",      _INSLINE,
+"left",         _LEFT,
+"loadmacro",    _PROGRAM,
+"mark",         _MARK,
+"markgroup",    _MARKLRANGE,
+"markline",     _MARKLINE,
+"nextpara",     _NEXTPARA,
+"nextscreen",   _NEXTSCREEN,
+"nextwindow",   _GOWINDOW,
+"nextword",     _NEXTWORD,
+"open_vertical",_SPLITV,
+"open_window",  _SPLIT,
+"options",      _OPTIONS,
+"os_command",   _UNIX,
+"paste",        _PUT,
+"play_macro",   _PLAYMACRO,
+"prevpara",     _PREVPARA,
+"prevscreen",   _PREVSCREEN,
+"prevwindow",   _GOPREVWIN,
+"prevword",     _PREVWORD,
+"quote",        _QUOTE,
+"readfile",     _READ,
+"reedit",       _REEDIT,
+"refresh",      _REFRESH,
+"right",        _RIGHT,
+"right_margin", _RMARGIN,
+"rsearch",      _RSEARCH,
+"rsubst",       _RSUBST,
+"set_tabs",     _SETTABS,
+"show_binding", _KEYTOFUNC,
+"show_memory",  _PR_MEMORY,
+"test_keys",    _TESTKEYS,
+"toggle_7_bit", _SEVENBIT,
+"toggle_ega",   _EGASWITCH,
+"undo",         _UNDO,
+"unexplode_window", _UNXPLODE,
+"up",           _UP,
+"version",      _VERSION,
+"wordwrap",     _WORDWRAP,
+"writefile",    _WRITE,
+"writepick",    _WRITEBUF
+};
+
+char *primitives[] =
+{
+  "assign_key",
+  "atoi",
+  "attach_window",
+  "bell",
+  "block_command",
+  "buffer_modified",
+  "change_option",
+  "chr",
+  "clear_positions",
+  "column_command",
+  "command",
+  "create_buffer",
+  "create_window",
+  "currbuf",
+  "currchar",
+  "currcol",
+  "currline",
+  "currlinenum",
+  "date",
+  "delete_buffer",
+  "delete_file",
+  "filename",
+  "find_buffer",
+  "get_buffer_modified",
+  "get_key_assignment",
+  "get_raw_char",
+  "get_tty_char",
+  "get_tty_str",
+  "get_window_size",
+  "getbufnum",
+  "getenv",
+  "index",
+  "is_bof",
+  "is_bol",
+  "is_eof",
+  "is_eol",
+  "is_linemarked",
+  "itoa",
+  "keyboard_defaults",
+  "keyboard_id",
+  "keyboard_pop",
+  "keyboard_push",
+  "keyboard_set",
+  "lastlinenum",
+  "ltrim",
+  "marked_col",
+  "marked_line",
+  "message",
+  "next_buffer",
+  "next_filespec",
+  "repstr",
+  "restore_position",
+  "rtrim",
+  "save_position",
+  "search_string",
+  "set_buffer_modified",
+  "set_filespec",
+  "set_window_color",
+  "set_window_size",
+  "setbufnum",
+  "setcol",
+  "setcount",
+  "setcurrbuf",
+  "setprompt",
+  "show_buffer",
+  "sprintf",
+  "strcat",
+  "strlen",
+  "substr",
+  "tabs",
+  "time",
+  "tonum",
+  "ungetc",
+};
+
+KEYWORD Reserved[] =
+{
+  "break",    BREAK,
+  "case",     CASE,
+  "continue", CONTINUE,
+  "default",  DEFAULT,
+  "else",     ELSE,
+  "for",      FOR,
+  "goto",     GOTO,
+  "if",       IF,
+  "int",      INT,
+  "long",     LONG,
+  "return",   RETURN,
+  "string",   STR,
+#ifdef STRUCT
+  "struct",   STRUCT,
+#endif
+  "switch",   SWITCH,
+  "unsigned", UNSIGNED,
+  "while",    WHILE
+};
+
+#define EDFUNCSIZE   (sizeof(ed_functions) / sizeof(KEYWORD))
+#define RESSIZE      (sizeof(Reserved) / sizeof(KEYWORD))
+#define NUM_PRIMITIVES  (sizeof(primitives) / sizeof(char *))
+
+char PreprocChar = '#';
+char *BadEOFMsg  = "Fatal Error - Unexpected EOF encountered";
+
+/* yylex - lexical analyzer used by yyparse(). */
+yylex()
+{
+  int  c;
+  int  num;
+  char buf[MAXCHARS], lowbuf[MAXCHARS], *p;
+  int  sym;
+  LABELINFO *lbl, *LabelLookup();
+  unsigned xtoi();
+
+start:
+  /* span whitespace && non ascii characters */
+  if ((c = eat_whitespace()) == EOF)
+    return (0);
+
+  if (c == PreprocChar)
+  {
+    get_alpha_token(buf);
+    if (!strcmp(buf, "define"))
+    {
+      char expansion[MAXCHARS];
+
+      get_alpha_token(buf);     /* get the macro token */
+      c = eat_whitespace();     /* and the expansion   */
+      for (p = expansion, *p++ = c;  (c = ngetc()) != '\n';  *p++ = c) ;
+      *p = '\0';
+      define_install(buf, expansion);    /* install it */
+    }
+    else if (!strcmp(buf, "include"))
+    {
+      get_token(buf);          /* get the macro token */
+      include_file(buf);
+    }
+    goto start;
+  }
+
+  /* check for a numerical constant */
+  if (isdigit(c))
+  {
+    int ishex = NO;
+
+    if (c == '0')
+      if ((c = ngetc()) == 'x' || c == 'X')
+      {
+        ishex = YES;
+        goto getnum;
+      }
+
+    nungetc(c);
+getnum:
+    for (p = buf;  p < buf + MAXCHARS;  *p++ = c)
+    {
+      c = ngetc();
+      if (ishex && !isxdigit(c) || !ishex && !isdigit(c))
+        break;
+    }
+    *p = '\0';
+    nungetc(c);
+    num = (ishex) ? xtoi(buf) : atoi(buf);
+
+n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
+      YYLVAL = install(NULL, NUMBER, num, NULL);
+    else
+      YYLVAL = sym;
+    return(NUMBER);
+  }
+
+  if (c == '\'')
+  {
+    num = ngetc();    /* get the character     */
+    if (num == '\\')  /* escaped character     */
+      num = esc(ngetc());
+    ngetc();          /* get the closing quote */
+    goto n;           /* install it as a number*/
+  }
+
+  /* check for a string constant */
+  if (c == '"') {
+    for (p = buf;  p < buf+MAXCHARS && (c = ngetc()) != '"';  *p++ = c)
+    {
+      if (c == '\n' || c == EOF) {
+        printf("missing quote in line %d\n", linectr);
+        return(NO);
+      }
+      if (c == '\\')
+        if (isdigit(c = ngetc()))         /* we have '\nnn' */
+        {
+          int i, sum;
+          for (i = 3, sum = 0;  i-- && isdigit(c=ngetc());  )
+            sum = sum * 10 + c - '0';
+          if (i > 0) nungetc(c);          /* put back the non-digit */
+          c = sum;
+        }
+        else               /* may have '\b', '\n', or '\t' */
+          c = esc(c);
+    } /* for */
+    *p = '\0';
+    if ((sym = litlookup(STRING, 0, buf)) == 0)
+      YYLVAL = install(NULL, STRING, 0, strsave(buf));
+    else
+      YYLVAL = sym;
+    return (STRING);
+  }
+
+  /* check for a variable name or reserved word */
+  if (iscsym(c))
+  {
+    DEFSYM *defsym, *check_define();
+
+    nungetc(c);
+    c = get_alpha_token(buf);
+    nungetc(c);
+
+    if ((defsym = check_define(buf)) != NULL)
+    {
+      nungets(defsym->expansion);
+      goto start;
+    }
+
+    /* See if we have a label. If we do, process it. */
+    if ((c = eat_whitespace()) == ':' && strcmp(buf, "default"))
+    {
+      extern LABELINFO *LabelInstall(), *LabelLookup();
+      if ((lbl = LabelLookup(buf)) == NULL)     /* first instance */
+        lbl = LabelInstall(buf, Prog_sp);       /* add it to label list */
+      else if (lbl->addr == (-1))               /* Undefined so far */
+        lbl->addr = Prog_sp;                    /* We got the address */
+      else                                      /* Defined already */
+        execerror("Label multiply defined");
+      LabelResolveGotos(lbl, Prog_sp);
+      goto start;
+    }
+#ifdef STRUCT
+    else if (c == '.')                  /* we have a structure member "x.y" */
+    {
+      char *s;
+      s = buf + strlen(buf);
+      *s++ = '.';                       /* append the "." */
+      c = get_alpha_token(s);           /* get the member name */
+      nungetc(c);
+      
+      if ((YYLVAL = member_lookup(buf)) > 0)
+        return (Symtab[YYLVAL].type);
+      else
+        return(0);
+    }
+#endif /* STRUCT */
+    else                /* Next symbol not ':' - not a label */
+      nungetc(c);
+
+    /* Ugh!!! Should we translate ALL alphanumeric strings to lower and */
+    /* let the user not worry about case sensitivity? Let's just do it  */
+    /* on pre-defined symbols (reserved words, primitive, ed functions) */
+    strcpy(lowbuf, buf);    strlower(lowbuf);
+
+    if ((c = check_reserved_word(lowbuf, Reserved, RESSIZE)) >= 0)
+      return(Reserved[c].val);
+    if ((c = check_reserved_word(lowbuf, ed_functions, EDFUNCSIZE)) >= 0)
+    {
+      YYLVAL = ed_functions[c].val;       /* we have an editor function */
+      return(EDFUNCTION);
+    }
+    if ((c = find_primitive(lowbuf)))     /* do we have an editor primitive? */
+    {
+      YYLVAL = c;
+      return(PRIMITIVE);
+    }
+    if ((sym = ylookup(buf)) == 0)        /* assume we have a variable */
+      YYLVAL = install(buf, NVAR, 0, NULL);   /* declare it as an NVAR */
+    else
+      YYLVAL = sym;          /* already declared - return ptr to symtab */
+    return (Symtab[YYLVAL].type);
+  }
+
+  /* check for an operator, or other character */
+  switch (c) {
+    case '>' :  return (follow2('=', GE, '>', RSHIFT, GT));
+    case '<' :  return (follow2('=', LE, '<', LSHIFT, LT));
+    case '=' :  return (follow('=', EQ, '='));
+    case '!' :  return (follow('=', NE, NOT));
+    case '|' :  return (follow('|', OR, BITOR));
+    case '&' :  return (follow('&', AND,'&'));
+    case '/' :  if ((c = ngetc()) == '*')
+                {
+                  eat_comment();
+                  goto start;
+                }
+                else if (c == '=')
+                  return(DIV_ASSN);
+                else
+                {
+                  nungetc(c);
+                  return('/');
+                }
+    case '+' :  return(follow('=', ADD_ASSN, '+'));
+    case '-' :  return(follow('=', SUB_ASSN, '-'));
+    case '*' :  return(follow('=', MUL_ASSN, '*'));
+    case '%' :  return(follow('=', MOD_ASSN, '%'));
+    case '~' :  return (BITNOT);
+    case '^' :  return (BITXOR);
+    default  :  return (c);
+  }
+}
+
+get_token(buf)
+  char *buf;
+{
+  register char *s, *limit;
+  register int  c;
+
+  nungetc(eat_whitespace());
+
+  limit = buf + MAXCHARS;
+  for (s = buf;  s < limit && (c=ngetc()) != EOF && !isspace(c);  *s++ = c) ;
+  *s = '\0';
+
+  if (c == EOF)
+    yyerror(BadEOFMsg);
+  return(c);
+}
+
+get_alpha_token(buf)
+  char *buf;
+{
+  register char *s, *limit;
+  register int  c;
+
+  nungetc(eat_whitespace());
+
+  limit = buf + MAXCHARS;
+  for (s = buf;  s < limit && (c=ngetc()) != EOF && iscsym(c);  *s++ = c) ;
+  *s = '\0';
+
+  if (c == EOF)
+    yyerror(BadEOFMsg);
+  return(c);
+}
+
+/* eat_whitespace - reads the input file while blanks, tabs & newlines */
+/*                  Returns the next non-white character.              */
+int eat_whitespace()
+{
+  register int c;
+
+  /* span whitespace && non ascii characters */
+  while (isspace(c = ngetc()) && c != EOF)  ;
+  return(c);
+}
+
+/* xtoi - converts a hex string to an unsigned integer */
+unsigned xtoi(xstr)
+  char *xstr;
+{
+  unsigned sum = 0;
+  register c;
+  
+  while ((c = *xstr++) && isxdigit(c))
+  {
+    c = (isalpha(c)) ? (toupper(c) - 'A' + 10) : (c - '0');
+    sum = (sum << 4) + c;
+  }
+  return sum;
+}
+
+/* strlower - makes a string all lower case */
+strlower(str)
+  char *str;
+{
+  register char *s;
+
+  for (s = str;  *s;  s++)
+    *s = tolower(*s);
+}
+
+/* eat_comment - gobbles up a C style comment */
+eat_comment()
+{
+  register int c;
+
+  while ((c = ngetc()) != EOF)
+    if (c == '*')
+      if ((c = ngetc()) == '/')   /* we got the end of comment */
+        break;
+      else
+        nungetc(c);
+}
+
+/* esc - returns the actual value of an escaped character */
+esc(c)
+  register int c;
+{
+  switch (c) {
+    case 'b' : return('\b');
+    case 'n' : return('\n');
+    case 'r' : return('\r');
+    case 't' : return('\t');
+    case 'f' : return('\f');
+    case 'E' : return(ESC);
+    default  : return(c);
+  }
+}
+
+/* follow - returns YES if the next character on the input stream is 'yesc' */
+follow(c, yesc, noc)
+  int c, yesc, noc;
+{
+  int c2 = ngetc();
+
+  if (c2 == c)
+    return(yesc);
+
+  /* Special case for "++" and "--" */
+  if (noc == '+' && c2 == '+')
+    return(INC);
+  if (noc == '-' && c2 == '-')
+    return(DEC);
+
+  nungetc(c2);      /* put the 'bad' character back on the input stream */
+  return(noc);
+}
+
+/* follow2 - returns YES if the next character on the input stream is 'yesc' */
+follow2(c1, c1token, c2, c2token, noc)
+{
+  int ch = ngetc();
+
+  if (ch == c1)
+    return(c1token);
+  if (ch == c2)
+    return(c2token);
+
+  nungetc(ch);      /* put the 'bad' character back on the input stream */
+  return(noc);
+}
+
+
+/* check_reserved_word - does a fast binary search on a KEYWORD table */
+check_reserved_word(word, tab, tablesize)
+  char    *word;
+  KEYWORD tab[];
+  int     tablesize;
+{
+  int low, mid, high, cond;
+
+  low = 0;                     /* set the limits */
+  high = tablesize - 1;
+
+  while (low <= high)
+  {
+    mid = (low+high) / 2;
+    if ((cond = strcmp(word, tab[mid].name)) < 0)
+      high = mid - 1;
+    else  if (cond > 0)
+      low = mid + 1;
+    else
+      return(mid);
+  }
+
+  return(-1);                 /* FAILURE */
+}
+
+/* find_primitive - does a linear search through the primitive list */
+int find_primitive(name)
+  char *name;
+{
+  register int i;
+
+  for (i = 0;  i < NUM_PRIMITIVES;  i++)
+    if (!strcmp(primitives[i], name))
+      return(i+1);          /* add 1 so we can't return 0 on success */
+  return(0);
+}
+
+
+/**************************************************************************/
+
+#define GETBUFSIZE 100
+char *getbuf;    /* for putting back chars on the input stack */
+int  MAXBP;      /* max memory allocated to getbuf */
+int  bp = -1;    /* current position in getbuf     */
+
+char yylinebuf[256];
+char *yytext;
+
+char *RE_ALLOC();
+
+
+/* init_getbuf - alloc's an area to receive push-backed characters */
+init_getbuf()
+{
+  getbuf = emalloc(MAXBP = GETBUFSIZE);
+}
+
+/* nungetc - pushes on char onto the input stack */
+nungetc(c)
+  int  c;
+{
+  if (++bp >= MAXBP)                    /* out of stack space  */
+    getbuf = RE_ALLOC(getbuf, &MAXBP);  /* get some more space */
+  getbuf[bp] = c;                       /* and push the char   */
+}
+
+
+/* nungets - pushes a string back onto the input stack */
+nungets(s)
+  register char *s;
+{
+  register char *t;
+
+  for (t = s + strlen(s) - 1;  t >= s;  nungetc(*t--))  ;
+}
+
+/* ngetc - this is the main routine which reads in characters */
+ngetc()
+{
+  register c;
+  static   int firsttime = 1;
+  static   int last_c = 0;
+  extern   int dumptext;
+
+  if (firsttime)
+  {
+    if (!fgets(yytext = yylinebuf, sizeof(yylinebuf), ifd))
+      goto got_eof;
+    firsttime = 0;
+    if (dumptext)
+    {
+      yywhere();
+      printf("%s", yylinebuf);
+    }
+  }
+
+  if (bp >= 0)
+    c = getbuf[bp--];
+  else if ((c = *yytext++) == '\n')
+  {
+    if (!fgets(yytext = yylinebuf, sizeof(yylinebuf), ifd))
+      goto got_eof;
+    linectr++;
+    if (dumptext)
+    {
+      yywhere();
+      printf("%s", yylinebuf);
+    }
+  }
+
+  if (c == EOF)
+  {
+got_eof:
+    firsttime = 1;
+    /*
+      If the file ended without a terminating linefeed, then put one there!
+    */
+    if (last_c != '\n')
+    {
+      c = '\n';
+      linectr++;
+    }
+    else
+      c = pop_file() ? ngetc() : EOF;
+  }
+  return last_c = c;
+}
+
+/* RE_ALLOC - allocates more space for a character array. The  */
+/*            new max size of the array, which is old max * 2. */
+char *RE_ALLOC(oldbuf, newmax)
+  char *oldbuf;
+  int  *newmax;
+{
+  char *newbuf;
+  int newsize;
+
+  newbuf = emalloc(newsize = (*newmax) << 1);
+  strncpy(newbuf, oldbuf, *newmax);
+  free(oldbuf);
+  *newmax = newsize;
+  return (newbuf);
+}

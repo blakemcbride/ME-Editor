@@ -1,0 +1,15 @@
+MENU help_menu 12, 10, 24, 30  COLOR 23
+{
+   Keystrokes           ->show_file \me\help\mehelp.1
+   Block Cmds           ->show_file \me\help\mehelp.2
+ Character Cmds         ->show_file \me\help\mehelp.3
+ Cursor Movement        ->show_file \me\help\mehelp.4
+  File Commands         ->show_file \me\help\mehelp.5
+  Line Commands         ->show_file \me\help\mehelp.6
+ Keyboard Macros        ->show_file \me\help\mehelp.7
+  Miscellaneous         ->show_file \me\help\mehelp.8
+     Options            ->show_file \me\help\mehelp.9
+Search & Substitute     ->show_file \me\help\mehelp.10
+     Windows            ->show_file \me\help\mehelp.11
+}
+

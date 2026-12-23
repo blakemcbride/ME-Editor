@@ -1,0 +1,51 @@
+            WINDOW COMMANDS
+
+ME allows you to have 24 horizontal win-
+dows on the screen at the same time.
+Each window can have a separate file, or
+the same file. 
+
+Since the 10 "pick" buffers are common
+to both windows, you can cut and paste
+text between windows. You can copy or
+pick text into a buffer,move to the
+other window, then use the <PUT> command
+to transfer the text from the pick buf-
+fer into the window. 
+
+<SPLIT WINDOW> (the ALT 2 key) opens up
+another window. You are prompted for the
+name of the file to be in the bottom
+window. Type the file name, or press
+<RETURN> if you want the same file in
+the new window. 
+
+<GOTO NEXT WINDOW> (the GREY * key)
+moves the cursor to its previous posi-
+tion in the next window. <GOTO PREV
+WINDOW> (the CTRL GREY * key) moves to
+the previous window. 
+
+<CLOSE WINDOW> (CTRL D or ALT 1 key)
+closes the current window and makes file
+in the next window the current file. You
+are prompted to save the file in the
+closed window. 
+
+<EXPLODE> (the ALT + key) enlarges the
+current window to be the size of the
+screen. Pressing <UNEXPLODE> (the ALT -
+key) will restore the other windows. 
+
+<GROW WINDOW> (the ALT 9 key) will en-
+large the current window by one line.
+The <SHRINK WINDOW> command (the ALT 0
+key) shrinks the current window by one
+line. 
+
+<CHG WINDOW COLOR> (the ALT C key)
+changes the color of the current window.
+Press 'B' to change the background color
+and press 'F' to change the foreground
+color. Pressing '+' and '-' toggles
+through the color chain. 

@@ -1,0 +1,213 @@
+/************************************************************************/
+/* input.c  -  routines to get input from the keyboard (or input file)  */
+/*             and routines to make periodic backups of keystrokes.     */
+/*                                                                      */
+/* (C) Copyright 1986  Marc Adler    All Rights Reserved                */
+/*                                                                      */
+/************************************************************************/
+
+#include <stdio.h>
+#include <fcntl.h>
+#ifndef TC
+#include <sys\types.h>
+#endif
+#include <sys\stat.h>
+#include "defs.h"
+#include "keys.h"
+
+int  keycnt = 0;
+int  savelength = 1000; /* after how many keystrokes should we save */
+
+#define GETBUFSIZE 100
+char *getbuf;    /* for putting back chars on the input stack */
+int  MAXBP;      /* max memory allocated to getbuf */
+int  bp = -1;    /* current position in getbuf     */
+
+int  LastKeyPressed;
+char GetRawInput = NO;
+
+extern char CAPTURING;    /* TRUE if capture keystrokes for a macro */
+char CAPTURING = NO;
+char BrkFound  = NO;
+char IdleKbdLoop = YES;
+
+/* init_getbuf - alloc's an area to receive push-backed characters */
+pascal init_getbuf()
+{
+  getbuf = emalloc(MAXBP = GETBUFSIZE);
+}
+
+/* nungetc - pushes on char onto the input stack */
+pascal nungetc(c)
+  int  c;
+{
+  if (++bp >= MAXBP)                    /* out of stack space  */
+    getbuf = RE_ALLOC(getbuf, &MAXBP, sizeof(char)); /* get some more space */
+  getbuf[bp] = c;                       /* and push the char   */
+}
+
+/* nungets - pushes a string back onto the input stack */
+pascal nungets(s)
+  register unsigned char *s;
+{
+  register unsigned char *t;
+
+  for (t = s + strlen(s) - 1;  t >= s;  nungetc(*t--))  ;
+}
+
+/* ngetc - this is the main routine which reads in characters */
+pascal ngetc()
+{
+  int  c;
+  extern char KeyTable[];
+  extern char OnStatusLine;
+
+  /* See if there are characters in the internal character buffer   */
+  if (bp >= 0)
+    c = getbuf[bp--];
+
+  /* Nothing in the push-back buffer - wait till a key is pressed!  */
+  else
+  {
+    while (!(c = kb()))        /* wait until a char is ready        */
+      print_shift_status(FALSE);
+
+    LastKeyPressed = c;        /* Record the actual keystroke the   */
+                               /* user pressed before we decode it. */
+
+    /* The GetRawInput flag is ON while the editor is prompting a   */
+    /* user on the status line. In this case, we must return the    */
+    /* actual key that was pressed. Otherwise, decode the sucker!   */
+
+    /* Do auto-backup only if we're not in the middle of a prompt   */
+    if (!OnStatusLine && ++keycnt > savelength)
+    {
+      do_auto_backup();
+      keycnt = 0;
+    }
+
+    if (CAPTURING)             /* are we defining a macro now?      */
+    {
+      capture(c);
+      if (c == KEYMACRO)  capture(LastKeyPressed);
+    }
+  }
+  return(c);
+}
+
+GetLastKey()
+{
+  return LastKeyPressed;
+}
+
+pascal raw_ngetc()
+{
+  int c;
+
+  GetRawInput++;
+  c = ngetc();
+  GetRawInput--;
+  return c;
+}
+
+/* flush_savebuf - called at exit - removes the .BK2 file */
+pascal flush_savebuf()
+{
+  char fname[MAXCHARS];
+
+  if (auto_backup && currfile)                /* get rid of the .bk2 file */
+  {
+    strcpy(fname, currfile);
+    drop_extension(fname);
+    strcat(fname, ".bk2");
+    unlink(fname);
+  }
+}
+
+
+#ifndef OS2
+/* do_auto_backup - writes file out to a bk2 file */
+pascal do_auto_backup()
+{
+  if (!CurrBuffer->buf_modified || !auto_backup)
+    return;
+
+  message("doing auto backup", NO);
+  MakeBK2file(CurrBuffer);
+  CursorMsg_and_Restore();
+}
+
+pascal MakeBK2file(b)
+  BUFINFO *b;
+{
+  char fname[MAXCHARS];
+  int  fd;
+
+  strcpy(fname, b->filename);
+  drop_extension(fname);
+  strcat(fname, ".bk2");
+
+  if ((fd = open(fname, O_WRONLY | O_CREAT | O_TRUNC | O_BINARY,
+                        S_IREAD | S_IWRITE)) >= 0)
+  {
+    file_write(fd, b->firstline);
+    close(fd);
+  }
+}
+#endif /* OS2 */
+
+
+/* test_keyboard - executed when user presses <ALT> <F10>. This routine */
+/*                 reads a character and echos its numeric value.       */
+pascal test_keyboard()
+{
+   int  c;
+   char buf[50];
+
+   message("Testing keystrokes - press <ESC> to exit", NO);
+   do
+   {
+     while ((c = kb()) == 0) ;
+     sprintf(buf, "The keystroke value is %d", c);
+     message(buf, NO);
+   } while (c != ESC);
+   fix_cursor();
+   CursorMsg_and_Restore();
+}
+
+#define CAPS_SHIFT      0x40
+#define NUM_SHIFT       0x20
+#define SCROLL_SHIFT    0x10
+#define DELAY           300
+
+pascal print_shift_status(bMust)
+{
+  int  status = getshift();
+  char statbuf[4];
+  char save_high;
+  static unsigned delay = DELAY;
+  static char currstatus[4];
+  
+  if (bMust)
+  {
+    delay = 0;
+  }
+
+  if (--delay <= 0)
+  {
+    statbuf[0] = (status & CAPS_SHIFT)   ? 'C' : ' ';
+    statbuf[1] = (status & SCROLL_SHIFT) ? 'S' : ' ';
+    statbuf[2] = (status & NUM_SHIFT)    ? 'N' : ' ';
+    statbuf[3] = '\0';
+    if (bMust || strcmp(currstatus, statbuf))
+    {
+      strcpy(currstatus, statbuf);
+      save_high = Highlite;
+      REV_VIDEO;
+      strdisp(screen.length, 77, 79, Color, statbuf);
+      Highlite = save_high;
+    }
+    delay = DELAY;
+  }
+}
+

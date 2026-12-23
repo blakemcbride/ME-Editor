@@ -1,0 +1,198 @@
+/*===========================================================================*/
+/*                                                                           */
+/* File    : COLOR                                                           */
+/*                                                                           */
+/* Purpose : Nice way to change the color of the current window.             */
+/*           This program uses the built-in fast video display primitives    */
+/*           which is implemented via the external C function interface      */
+/*           into the macro language.                                        */
+/*                                                                           */
+/* History :                                                                 */
+/*                                                                           */
+/* (C) Copyright 1989 Marc Adler/Magma Systems     All Rights Reserved       */
+/*===========================================================================*/
+
+
+#define FALSE     0
+#define TRUE      1
+
+#define MODE_FG   0
+#define MODE_BG   1
+
+#define HORIZ     1
+#define VERT      2
+#define TOP_LEFT  3
+#define TOP_RIGHT 4
+#define BOT_LEFT  5
+#define BOT_RIGHT 6
+
+#define TAB       9
+#define ESC      27
+#define ALT_C   174
+#define DOWN    208
+#define UP      200
+
+string BoxChars[12];
+int    CurrFG, CurrBG;
+
+
+init()
+{
+  assign_key("ColorMenu", ALT_C);
+
+  BoxChars[HORIZ+0]     = "Ä";
+  BoxChars[VERT+0]      = "³";
+  BoxChars[TOP_LEFT+0]  = "Ú";
+  BoxChars[TOP_RIGHT+0] = "¿";
+  BoxChars[BOT_LEFT+0]  = "À";
+  BoxChars[BOT_RIGHT+0] = "Ù";
+
+  BoxChars[HORIZ+6]     = "Í";
+  BoxChars[VERT+6]      = "º";
+  BoxChars[TOP_LEFT+6]  = "É";
+  BoxChars[TOP_RIGHT+6] = "»";
+  BoxChars[BOT_LEFT+6]  = "È";
+  BoxChars[BOT_RIGHT+6] = "¼";
+  
+}
+
+
+ColorMenu()
+{
+  OrigFG = CurrFG = (color = get_window_color()) % 16;
+  OrigBG = CurrBG = (color / 16);
+  mode = MODE_FG;
+  
+  DrawColorBox();
+  PrintDirections();
+
+  while ((c = get_tty_char()) != ESC && c != '\r')
+  {
+    display(6 + CurrFG, 8,   9, OrigBG * 16 + OrigFG, "  ");
+    display(6 + CurrBG, 23, 24, OrigBG * 16 + OrigFG, "  ");
+
+    switch (c)
+    {
+      case UP :
+        if (mode == MODE_FG)
+        {
+          CurrFG--;
+          if (CurrFG < 0)
+            CurrFG = 15;
+        }
+        else
+        {
+          CurrBG--;
+          if (CurrBG < 0)
+            CurrBG = 15;
+        }
+        break;
+
+      case DOWN :
+        if (mode == MODE_FG)
+        {
+          CurrFG++;
+          if (CurrFG >= 16)
+            CurrFG = 0;
+        }
+        else
+        {
+          CurrBG++;
+          if (CurrBG >= 16)
+            CurrBG = 0;
+        }
+        break;
+
+      case TAB :
+        mode = 1 - mode;
+        DrawBox(5,  10, 22, 16, 0x07, mode == MODE_FG);
+        DrawBox(5,  25, 22, 31, 0x07, mode == MODE_BG);
+        break;
+    }
+
+    display(6 + CurrFG, 8,   9, 0x07, "->");
+    display(6 + CurrBG, 23, 24, 0x07, "->");
+    
+    PrintSampleLines();
+    PrintDirections();
+
+  } /* end while */
+  
+  message("Save these settings? (Y/n)");
+  if ((c = get_tty_char()) == '\r' || c == 'Y' || c == 'y')
+  {
+    set_window_color(CurrBG * 16 + CurrFG);
+    change_option("fg", CurrFG);
+    change_option("bg", CurrBG);
+  }
+  else
+    set_window_color(OrigBG * 16 + OrigFG);
+}
+
+
+
+DrawColorBox()
+{
+  clear_screen();
+  display(2, 30, 79, CurrBG * 16 + CurrFG, "Set the Window Color");
+  DrawBox(5,  10, 22, 16, 0x07, TRUE);
+  DrawBox(5,  25, 22, 31, 0x07, FALSE);
+  
+  color = 0;
+  display(4, 9, 18, 0x07, "Foreground");
+  for (i = 0;  i < 16;  i++)
+  {
+    display(6+i, 11, 16, i * 16 + color, "     ");
+  }
+
+  color = 0;
+  display(4, 24, 33, 0x07, "Background");
+  for (i = 0;  i < 16;  i++)
+  {
+    display(6+i, 26, 31, i * 16 + color, "     ");
+  }
+
+  display(6 + CurrFG, 8,   9, 0x07, "->");
+  display(6 + CurrBG, 23, 24, 0x07, "->");
+  PrintSampleLines();
+}
+
+
+DrawBox(row1, col1, row2, col2, color, has_focus)
+{
+  if (has_focus)
+    has_focus = 6;
+
+  start_row = row1;
+  start_col = col1;
+  end_row   = row2;
+  end_col   = col2;
+
+  width = col2 - col1 + 1;
+  horiz_line = repstr(BoxChars[HORIZ+has_focus], width - 2);
+  blank_line = repstr(" ", width - 2);
+
+  display(row1, col1 + 1, col1 + width - 1,  color, horiz_line);
+  display(row2, col1 + 1, col1 + width - 1,  color, horiz_line);
+  for (r = row1+1;  r < row2;  r++)
+  {
+    display(r, col1, col1, color, BoxChars[VERT+has_focus]);
+    display(r, col2, col2, color, BoxChars[VERT+has_focus]);
+  }
+  display(row1, col1, col1,  color, BoxChars[TOP_LEFT+has_focus]);
+  display(row1, col2, col2,  color, BoxChars[TOP_RIGHT+has_focus]);
+  display(row2, col1, col1,  color, BoxChars[BOT_LEFT+has_focus]);
+  display(row2, col2, col2,  color, BoxChars[BOT_RIGHT+has_focus]);
+}
+
+PrintSampleLines()
+{
+  display(10, 40, 79, CurrBG * 16 + CurrFG, "This is a line in normal video.");
+  display(12, 40, 79, CurrFG * 16 + CurrBG, "This is a line in reverse video.");
+}
+
+PrintDirections()
+{
+  message(
+"Press UP and DOWN arrows to change color, TAB to switch mode, ESC to exit");
+}

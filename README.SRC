@@ -1,0 +1,54 @@
+                        MAGMA SOFTWARE SYSTEMS
+                         15 Bodwell Terrace
+                       Millburn, New Jersey 07041
+                           (201) 912 - 0192
+
+
+Dear ME user,
+
+    On this diskette, you will find the complete source code to the ME text
+editor and the ME macro compiler. You may NOT distribute this source code
+under any circumstance. The editor and its source code can NOT be
+redistributed in any shape or form. However, you may modify this code for
+your own needs. Please contact us if you have any questions concerning site
+licenses or redistribution of the editor. 
+
+    To dearchive the editor source, type "ARCE MESRC21" at the DOS prompt.
+The compiler souce, COMPSRC.ARC, has the source to the macro compiler and
+should be dearchived in a separate subdirectory.
+
+    The editor has been compiled with the Microsoft C compiler, version
+5.1. There is a MAKEFILE in both archives which is used to compile both the
+editor and the macro compiler. As you can see from the compiler switches,
+we use large model and unsigned characters. Make sure that the symbol MSC
+is defined, plus all characters are unsigned. The modules are linked with
+the Microsoft linker, and there is a file called LNK used to automate the
+linking process. The editor was also put through the EXEPACK utility that
+comes with the Microsoft compiler. 
+
+    There is a file in the macro compiler archive called INT.Y. This file
+contains the grammar for the macro language, and should be processed by the
+YACC compiler-compiler. We do not distribute this utility, but you can find
+YACC on many bulletin boards. There is also a version of YACC distributed
+by DECUS, and distributed by several organizations. Project GNU has a YACC
+look-alike called BISON. You can also find this on many bulletin boards, in
+addition to distributors like Austin Code Works. 
+
+    We are interested in any ports of the editor to other C compilers. If
+you need any assistance, please don't hesitate to call. I have a feeling
+that the code size will be reduced by using certain compilers. If you use a
+compiler that has the basic string functions (strlen, strcat, etc) written
+in assembly language, then you may want to drop our version of those
+routines. Likewise, rewritting some parts in assembly language may speed up
+the editor considerably. 
+
+    If you have any improvements or algorithms that you think would improve
+the editor, please let us know. We would like to combine all of the best
+changes into future versions, and hopefully, make ME the top editor for PC
+programmers. 
+
+                                                Sincerely,
+
+
+                                                Marc Adler
+

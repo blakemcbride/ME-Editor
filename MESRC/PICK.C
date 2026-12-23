@@ -1,0 +1,710 @@
+/*****************************************************************/
+/* pick.c - moving text to and from the buffers and highlighting */
+/*           and other marked operations (write, delete, copy)   */
+/*                                                               */
+/* (C) Copyright  1986   Marc Adler   All Rights Reserved        */
+/*****************************************************************/
+
+#include <stdio.h>
+#include <ctype.h>
+#include "defs.h"
+#include "keys.h"
+
+#define DEFAULT_PK     0        /* the number of the default pick buffer */
+
+#define NORMAL         0        /* type of pick operations */
+#define RECT           1
+#define PUSH           2
+
+BUFINFO *PickBuffer[MAXPICKBUF];/* The Pick Buffers !!!    */
+
+HANDLE     m_begin, m_end;
+COLNUMBER  bcol, ecol;          /* and the columns they start & end */
+LINENUMBER m_begin_ln;
+char mark_type[MAXPICKBUF];
+BOOLEAN putting = NO;
+
+BOOLEAN DoMarkHighlight = YES;
+BOOLEAN DoMarkCmd = YES;
+
+extern BOOLEAN AskForPutChoice; /* Prompt the user on a normal put? */
+
+
+pascal Cut()
+{
+  if (CurrBuffer->linemark.linesmarked)
+    block_op(_PICK_CLEAR);
+  else
+    pickline(currentline, GlobalCount, YES, NO, CurrPickNum);
+}
+
+pascal CutAndAppend()
+{
+  if (CurrBuffer->linemark.linesmarked)
+    block_op(_PICK_NOCLE);
+  else
+    pickline(currentline, GlobalCount, NO, NO, CurrPickNum);
+}
+
+pascal Copy()
+{
+  if (CurrBuffer->linemark.linesmarked)
+    block_op(_COPY);
+  else
+    pickline(currentline, GlobalCount, YES, YES, CurrPickNum);
+}
+
+pascal DuplLine()
+{
+  Copy();
+  Paste();
+  down();
+}
+
+pascal Paste()
+{
+  put(CurrPickNum, GlobalCount);
+}
+
+pascal WritePickbuf()
+{
+  if (CurrBuffer->linemark.linesmarked)
+    block_op(_WRITEBUF);
+  else
+    write_file(NO, PickBuffer[CurrPickNum]->firstline);
+}
+
+
+
+/* pickline - puts 'count' lines into the pick buffer - clears the buffer */
+/*            beforehand if dflag is YES - deletes the picked lines if    */
+/*            copyflag is NO, leaves them alone otherwise                 */
+pascal pickline(line, count, dflag, copyflag, which)
+  HANDLE line;
+  int dflag, count, copyflag, which;
+{
+  HANDLE           cl = line;
+  LINENUMBER       cln = currlinenum;
+
+  /* Clear any old lines out of the pick buffer if we <PICK & CLEAR> */
+  clear_pickbuf(which, dflag);
+
+  while ((count--) > 0 && cl != NULL)
+  {
+    MEM_DEREF_LINE(LINE *pLine, cl);
+    pickchars(which, cl, 1, pLine->numchars);
+    if (copyflag)
+      cl = pLine->next;
+    else
+    {
+      /* If we're deleting the last (or only) line, decr the currlinenum */
+      if (cl == lastline && cl != firstline)
+        cln--;
+      cl = del_line(cl);
+    }
+  }
+
+  if (!copyflag)
+  {
+    END_OF_WIN_BAD();
+    set_new_cl(currentline = cl, cln, (COLNUMBER) 1, YES);
+  }
+  mark_type[which] = NORMAL;
+}
+
+
+/* chg_picknum - prompts the user to change the default pick buffer */
+pascal chg_picknum()
+{
+  char n;
+
+  CurrPickNum =
+   (!getarg(&n, "Which buffer 0-9 (default 0) ?", 1) || !n) ? 0 : n - '0';
+  if (CurrPickNum < 0 || CurrPickNum > 9)  CurrPickNum = 0;
+}
+
+/* clear_pickbuf - frees previous contents of pick buffer */
+pascal clear_pickbuf(which, dflag)
+  int which, dflag;
+{
+  register BUFINFO *pb;
+
+  if (dflag) {           /* clear pickbuf[which] before use */
+    pb = PickBuffer[which];
+    free_buf(pb->firstline);
+    pb->firstline = pb->lastline = NULL;
+    pb->lastlnum = 0;
+  }
+}
+
+#ifdef PALMER
+#define DETABBED    4
+#endif
+
+/**********************************************/
+/* put - insert the pick buffer into the file */
+/*     - added different kinds of putting     */
+/*       1) insert buffer before currentline  */
+/*       2) overlay buffer on top of currline */
+/*       3) push existing text rightwards     */
+/**********************************************/
+pascal put(which, count)
+  int which;  int count;
+{
+  HANDLE  p;
+  LINE    *pLine;
+  LINE *pCL;
+  char *s, put_type, normal_push;
+  COLNUMBER  old_scrcol = scr_col;
+  LINENUMBER savecln = currlinenum;
+  int  mk_type = mark_type[which];
+  int  first_bad_row;
+
+  if (!AskForPutChoice && mk_type != RECT)
+  {
+    put_type = (mk_type == NORMAL) ? 'i' : 'p';
+    goto i;
+  }
+
+  if (!getarg(&put_type, "insert above(i), overlay(o) or push(p) : ", 1))
+    return;
+
+  if ((put_type = tolower(put_type)))
+  {
+    if (!strchr("ipo", put_type)) {
+      err("illegal choice");            /* user typed a bad option    */
+      return;
+    }
+  }
+  else
+    put_type = 'i';                     /* a <CR> defaults to insert  */
+i:
+  first_bad_row = scr_row;
+  putting = YES;                      /* let system know we're putting */
+  normal_push = (put_type == 'p' && mk_type != RECT);
+
+  while (count-- > 0)
+    for (p = PickBuffer[which]->firstline;  p;  p = pLine->next)
+    {
+      MEM_DEREF_LINE(pLine, p);
+      if (put_type == 'i')        /* inserting */
+      {
+        UndoInsLine(CurrBuffer, currlinenum, 1, U_INSLINE);
+        currentline = init_insert(init_line(pLine->numtext)); /* fix pointers */
+        MEM_DEREF_LINE(pCL, currentline);
+        MEM_DEREF(s, pCL->text);
+        MakePageDirty(currentline);
+        MakePageDirty(pCL->text);
+        fill_with_char(pCL, s+pCL->numchars, s+scr_col-2, ' ');
+        MEM_DEREF(s, pLine->text);
+        BufPuts(currentline, scr_col, s, NO);
+        lastlnum++;
+        currentline = pCL->next;
+      }
+      else                      /* overlay or pushing */
+      {
+        MEM_DEREF(s, pLine->text);
+        InsertString(s, put_type == 'p'); /* insert if put_type is 'p' */
+        if (!normal_push)
+          if (currentline == lastline)
+            split_line(currentline);
+          else
+          {
+            MEM_DEREF_LINE(pCL, currentline);
+            currentline = pCL->next;
+          }
+      } /* else */
+      if (!normal_push)   scr_col = old_scrcol;
+    } /* for */
+
+  /* update the screen to reflect the changes */
+  putting = NO;
+  p = getnext(firstline, savecln-1);
+  set_new_cl(p, savecln, lineidx(p,old_scrcol)+1, NO);
+
+  set_image_bad(CurrWindow, first_bad_row, CurrWindow->bot_corner.row);
+  refresh();
+  CurrBuffer->buf_modified = YES;
+}
+
+
+/**************** marker routines *******************/
+
+pascal MarkStream()
+{
+  put_marker(NO);
+}
+
+pascal MarkRect()
+{
+  put_marker(YES);
+}
+
+
+#define MARKERCHAR   0xB0
+
+pascal Block_Cmd(cmd, rect)
+  int  cmd;
+  int  rect;
+{
+  register MARK *m   = &CurrBuffer->mark;
+
+  m->marktype = (rect) ? RECT : NORMAL;
+
+  if (m->nummarks)                   /* this is the 2nd mark              */
+  {
+    sort_marker();                   /* make sure region is defined right */
+    nungetc(cmd);
+    call_marked_cmd();
+  }
+}
+
+pascal init_marker()
+{
+  MARK *m;
+
+  if (!CurrBuffer)  return;
+
+  m = &CurrBuffer->mark;
+  if (m->nummarks)
+  {
+#ifdef PALMER
+    /*
+      Go thru the marked lines and entab all lines which were detabbed
+    */
+    HANDLE line;
+    LINE   *pLine;
+    for (line = m_begin;  line;  MEM_DEREF_LINE(pLine,line), line=pLine->next)
+    {
+      MEM_DEREF_LINE(pLine, line);
+      if (pLine->flags & DETABBED)
+      {
+        entab_line(line);
+        pLine->flags &= ~DETABBED;
+      }
+      if (line == m_end) break;
+    }
+#endif /* PALMER */
+
+    m->nummarks = 0;    /* do this so DrawAllWindows() will drop the */
+    DrawAllWindows();       /*   highlighting from the marked line.  */
+  }
+  m->nummarks = 0;
+  if (CurrBuffer->linemark.linesmarked)
+    clear_linemarks();
+}
+
+
+/* put_marker - set up the marker structure */
+pascal put_marker(rect)
+  register int rect;           /* NO for normal mark, YES for column mark */
+{
+  register MARK *m   = &CurrBuffer->mark;
+
+  m->marktype = (rect) ? RECT : NORMAL;
+
+  if (m->nummarks)                   /* this is the 2nd mark              */
+  {
+    sort_marker();                   /* make sure region is defined right */
+    if (DoMarkHighlight)
+      highlight(rect);               /* highlight the marked text         */
+    if (DoMarkCmd)
+      call_marked_cmd();
+  }
+  else {                            /* we put the first of two markers in */
+    m->startmark.mked_line = currentline;
+    m->startmark.mked_col  = scr_col;
+    m->startmark.linenum   = currlinenum;
+    m->nummarks            = 1;
+    tty_outc(MARKERCHAR, CurrWindow->color);  RESTORE_CURSOR;
+  }
+}
+
+/* sort_marker - sets m_begin, m_end, bcol and ecol & currentline to m_begin */
+pascal sort_marker()
+{
+  register MARK *m   = &CurrBuffer->mark;
+  register int  rect = (m->marktype == RECT);   /* a rectangular operation ? */
+
+  HANDLE line;
+  LINE *pLine;
+  char *s;
+
+  if (m->startmark.linenum <= currlinenum) {
+    m_begin = m->startmark.mked_line;  bcol = m->startmark.mked_col;
+    m_end   = currentline;             ecol = scr_col;
+    m_begin_ln = m->startmark.linenum;
+  }
+  else {
+    m_begin = currentline;             bcol = scr_col;
+    m_end   = m->startmark.mked_line;  ecol = m->startmark.mked_col;
+    m_begin_ln = currlinenum;
+  }
+
+  if (bcol > ecol && (rect || m_begin == m_end)) {
+    bcol ^= ecol;  ecol ^= bcol;  bcol ^= ecol;       /* YES! switch them */
+  }
+  
+  m->startmark.mked_line = m_begin;
+  m->startmark.mked_col  = bcol;
+  m->endmark.mked_line   = m_end;
+  m->endmark.mked_col    = ecol;
+  
+#ifdef PALMER
+  /*
+    Go thru the marked lines and detab all lines which contain tabs
+  */
+  for (line = m_begin;  line;  MEM_DEREF_LINE(pLine, line), line = pLine->next)
+  {
+    MEM_DEREF_LINE(pLine, line);
+    if (DOES_LINE_HAVE_TABS(pLine))
+    {
+      detab_line(line);
+      pLine->flags |= DETABBED;
+    }
+    else
+      pLine->flags &= ~DETABBED;
+    if (line == m_end) break;
+  }
+#endif /* PALMER */
+}
+
+
+pascal call_marked_cmd()
+{
+  register MARK *m   = &CurrBuffer->mark;
+  LINENUMBER  startln = m->startmark.linenum;
+
+  /* Get the values in global variables to save code generated */
+  m_begin = m->startmark.mked_line;    m_end = m->endmark.mked_line;
+  bcol    = m->startmark.mked_col;     ecol  = m->endmark.mked_col;
+
+  Marked_dispatch(m->marktype == RECT);   /* Perform the block command  */
+  init_marker();                          /* Reset marker_exists to NO  */
+  currentline = getnext(firstline, startln-1);
+  MAKE_WINDOW_BAD();
+
+  set_new_cl(currentline,lmin(lastlnum,startln),lineidx(currentline,bcol)+1,YES);
+}
+
+
+/* Marked_dispatch - decode marked-command and go to proper routine */
+pascal Marked_dispatch(rect)
+  register int rect;
+{
+  char *markcmd_err="bad command for marked text - type ESC to forget marking";
+  char cmd;
+
+b:
+  if (!getarg(&cmd,"d(el),p(ick&clear),a(ppend),c(opy),i(ndent),w(rite)",1))
+    return;
+
+  switch (isalpha(cmd) ? tolower(cmd) : cmd)
+  {
+    case 'd'   : block_pick(9, YES, NO, rect);
+                 break;
+    case 'p'   : block_pick(CurrPickNum, YES, NO,  rect);
+                 break;
+    case 'a'   : block_pick(CurrPickNum, NO,  NO,  rect);
+                 break;
+    case 'c'   : block_pick(CurrPickNum, YES, YES, rect);
+                 break;
+    case _LEFT :
+    case _RIGHT: 
+    case TAB   :
+    case BACKTAB:
+                 nungetc(cmd);
+                 /* fall into ... */
+    case 'i'   : block_indent();
+                 break; 
+    case 'w'   : block_write(9, rect);
+                 break;
+    default    : err(markcmd_err);
+                 goto b;
+  }
+}
+
+
+/********************** MARKED DELETION ROUTINES ******************/
+
+pascal block_delete()
+{
+  HANDLE  p, mbegin_next;
+
+  LINE    *pLine;
+  register MARK *m = &CurrBuffer->mark;
+  LINENUMBER  cln = m->startmark.linenum;
+
+  /* If we are marking a portion of 1 line, do the rectangular delete proc */
+  if (m_begin == m_end)
+  {
+    range_del_char(m_begin, cln, bcol, ecol, NO);
+    return;
+  }
+
+  /* Save a pointer to the 2nd marked line in case m_begin is wiped out */
+  MEM_DEREF_LINE(pLine, m_begin);
+  mbegin_next = pLine->next;
+
+  if (bcol == 1)       /* delete entire 1st marked line */
+    PickDelLine(m_begin, cln++);
+  else                /* delete the last part of the 1st marked line */
+    range_del_char(m_begin, cln++, bcol, pLine->numchars, NO);
+
+  /* delete the rest of the lines until the last marked line */
+  for (p = mbegin_next;  p && p != m_end;  p = PickDelLine(p, cln++))  ;
+
+  /* now delete the last marked line - the whole line or just part of it */
+  MEM_DEREF_LINE(pLine, p);
+  if (ecol >= pLine->numchars)
+    PickDelLine(p, cln);
+  else
+    range_del_char(p, cln, 1, ecol, NO);
+}
+
+
+/* rect_marked_delete - delete or blank out a rectangular area */
+pascal rect_block_delete(blank)
+  int blank;    /* do we delete the text, or blank it out */
+{
+  MEM_DEREF_LINE(LINE *pLine, m_begin);
+  HANDLE   p;
+  register MARK *m = &CurrBuffer->mark;
+  LINENUMBER  cln = m->startmark.linenum;
+
+  for (p = m_begin;  p;  p = pLine->next, MEM_DEREF_LINE(pLine, p))
+  {
+    range_del_char(p, cln++, bcol, ecol, blank);
+    if (p == m_end) break;
+  }
+}
+
+
+pascal range_del_char(line, cln, scol, ecol, blank_it)
+  HANDLE line;
+  LINENUMBER cln;         /* line number of the line */
+  COLNUMBER  scol, ecol;
+  int blank_it;
+{
+  MEM_DEREF_LINE(LINE *pLine, line);
+  MEM_DEREF(char *pText, pLine->text);
+  COLNUMBER n = pLine->numchars;
+
+  if (blank_it)
+  {
+    UndoInsert(CurrBuffer, cln, scol, pText+scol-1, ecol-scol+1, NO);
+    fill_with_char(pLine, pText + scol - 1, pText + ecol - 1, ' ');
+    MEM_DEREF(pText, pLine->text);      /* in case we realloc()ed */
+  }
+  else
+  {
+    if (scol <= n)   /* starting column not past the end of the line */
+    {
+      COLNUMBER dellen = (min(ecol,n) - scol + 1);
+      UndoDelete(CurrBuffer, cln, scol, pText+scol-1, dellen);
+      shift_left(pText, dellen, scol-1);
+      memset(pText+strlen(pText), '\0', dellen);
+    }
+  }
+
+  pLine->numchars = strlen(pText);
+  CurrBuffer->buf_modified = YES;
+  MakePageDirty(line);
+  MakePageDirty(pLine->text);
+}
+
+HANDLE pascal PickDelLine(hLine, cln)
+  HANDLE hLine;
+  LINENUMBER cln;
+{
+  MEM_DEREF_LINE(LINE *pLine, hLine);
+  MEM_DEREF(char *szText, pLine->text);
+
+  UndoDelete(CurrBuffer, cln, 1, szText, pLine->numchars);
+  UndoInsLine(CurrBuffer, cln, 1, U_DELLINE);
+  return del_line(hLine);
+}
+
+/************************** PICK ROUTINES *****************************/
+
+pascal block_pick(which, dflag, copyflag, rect)
+  int which, dflag, copyflag, rect;
+{
+  HANDLE  p;
+  LINE    *pLine;
+
+  mark_type[which] = (rect) ? RECT : NORMAL;
+  clear_pickbuf(which, dflag);
+
+  if (rect) {
+    rect_pick(which, copyflag);
+    return;
+  }
+
+  if (m_begin == m_end)             /* we are doing only one line */
+  {
+    pickchars(which, m_begin, bcol, ecol);
+    MEM_DEREF_LINE(pLine, m_begin);
+    if (lineidx(m_begin,ecol) - lineidx(m_begin,bcol) < pLine->numchars) 
+      mark_type[which] = PUSH;
+  }
+  else
+  {
+    /* Pick all characters from line m_begin to line m_end */
+    MEM_DEREF_LINE(pLine, m_begin);
+    pickchars(which, m_begin, bcol, linecol(m_begin,pLine->numchars));
+    for (p = pLine->next;  p && p != m_end;  p = pLine->next)
+    {
+      MEM_DEREF_LINE(pLine, p);
+      pickchars(which, p, 1, linecol(p, pLine->numchars));
+    }
+    pickchars(which, m_end, 1, ecol);
+  }
+
+  if (!copyflag) block_delete();
+}
+
+
+/* Rect_pick - picks a rectangular region into pick buffer 'which' */
+pascal rect_pick(which, copyflag)
+  int which, copyflag;
+{
+  HANDLE   p;
+  register LINE *pLine;
+  char c;
+
+  /* Do pickchars() for the lines from m_begin to m_end */
+  for (p = m_begin;  p;  p = pLine->next)
+  {
+    MEM_DEREF_LINE(pLine, p);
+    pickchars(which, p, bcol, ecol);
+    if (p == m_end) break;
+  }
+
+  /* Ask the user if they want to blank or delete the marked rectangle */
+  if (!copyflag) {
+    getarg(&c, "delete(d) or blank-out(b) column? (default d) : ", 1);
+    rect_block_delete((tolower(c) == 'b') ? YES : NO);
+  }
+}
+
+
+/* pickchars - puts all chars from start to end into the pickbuf */
+pascal pickchars(which, line, colStart, colEnd)
+  int  which;
+  COLNUMBER colStart, colEnd;
+  HANDLE line;
+{
+  register BUFINFO *pb = PickBuffer[which];
+  COLNUMBER  len = colEnd - colStart + 1;
+  HANDLE p;
+  MEM_DEREF_LINE(LINE *pLine, line);
+  LINE   *pNewLine;
+  char   *pText, *cltext;
+
+  p = inject(init_line(pLine->numtext), pb->lastline, pb);
+
+  MEM_DEREF_LINE(pNewLine, p);
+  MEM_DEREF(pText,  pNewLine->text);
+  MEM_DEREF(cltext, pLine->text);
+
+  text_extend(pNewLine, len);
+  MEM_DEREF(pText, pNewLine->text);     /* in case we realloc'ed */
+
+  if (colStart > pLine->numchars)
+    len = 0;
+  else
+    strncpy(pText, cltext + colStart - 1, len);
+  pText[len] = '\0';
+  pNewLine->numchars = strlen(pText);
+}
+
+
+/* mark_write - write a block out to a file */
+pascal block_write(which, rect)
+  int which, rect;
+{
+  HANDLE  savep, p;
+  LINE    *pLine;
+  register BUFINFO *pb = PickBuffer[which];
+
+  /* If we have a contiguous set of lines to write (not rectangular),then */
+  /* we just need to call the normal write_file() routine. We call it with*/
+  /* m_begin as the beginning of the buffer. We temporarily close off the */
+  /* buffer at the line after m_end, then restore it.                     */
+  if (!rect)
+  {
+    MEM_DEREF_LINE(LINE *pMend, m_end);
+    savep = pMend->next;
+    pMend->next = NULL;
+    write_file(NO, m_begin);
+    pMend->next = savep;
+    return;
+  }
+
+  savep = pb->lastline;       /* save end of current buffer */
+  block_pick(which, NO, YES, rect);
+
+  p = (savep == NULL) ? pb->firstline : (MEM_DEREF_LINE(pLine, savep))->next;
+
+  write_file(NO, p);
+  free_buf(p);
+  if ((pb->lastline = savep) == NULL)
+    pb->firstline = NULL;
+}
+
+
+/* highlight the marked text */
+pascal highlight(rect)
+  int rect;
+{
+  HANDLE   p;
+  LINE     *pLine;
+  register int row;
+
+  set_new_cl(m_begin, m_begin_ln, bcol, YES);
+  REV_VIDEO;
+  if (rect || m_begin == m_end)
+  {
+    rect_highlight();
+    goto bye;
+  }
+
+  /* Highlight the first line of the marked region */
+  MEM_DEREF_LINE(pLine, m_begin);
+  range_print(pLine, row = scr_row, bcol, linecol(m_begin, pLine->numchars-1));
+
+  for (p=pLine->next;  p && ++row <= CurrWindow->bot_corner.row;  p=pLine->next)
+  {
+    MEM_DEREF_LINE(pLine, p);
+    if (p == m_end) {                   /* Highlight the last line */
+      range_print(pLine, row, 1, ecol);
+      break;
+    }
+    else
+      range_print(pLine, row, 1, linecol(p, pLine->numchars-1));
+  }
+
+bye:
+  Rev_VIDEO_OFF;
+/*
+  set_scr_col(ecol);
+*/
+}
+
+/* highlight the marked text */
+pascal rect_highlight()
+{
+  HANDLE   p;
+  register LINE   *pLine;
+  register int row = scr_row;
+
+  /* Highlight the text from the current row to (at most) end of the screen */
+  for (p = m_begin;  p && row <= CurrWindow->bot_corner.row;  p = pLine->next)
+  {
+    MEM_DEREF_LINE(pLine, p);
+    range_print(pLine, row++, bcol, ecol);
+    if (p == m_end) break;
+  }
+}
+

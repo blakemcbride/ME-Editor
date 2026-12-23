@@ -1,0 +1,237 @@
+                          Changes to ME 2.2
+           ----------------------------------------------------
+
+UNDO Command
+------------
+Undo command - press <GREY MINUS>
+
+un, ul and uc options in CONFIG.ME
+  un is 1 if you want UNDO
+  ul is the undo buffer length for each buffer (default = 4096)
+  uc is the depth of the undo stack (default = 64)
+
+-ul<num> and -uc<num> are new command-line arguments.
+
+
+New Command Line Arguments
+--------------------------
+-s<n> command line option for MaxPageSlots * 1K
+  ie:  -s3 gives you 3K page slots
+
+-p<n> command line option for PageSize * 1K
+  ie:  -p16 gives you a 16K VM page
+
+
+New Environment Variables
+-------------------------
+1) MEFLAGS environment variable.
+If you always want to start ME with certain
+command-line options (such as -4, -lxxx, etc), you can place these options
+in an environment variable called MEFLAGS. Each option must be separated by
+a space. To use the MEFLAGS variable, you can place the following command in
+your AUTOEXEC.BAT file :
+
+  set MEFLAGS=-<opt1>[ -<opt2>...]
+
+For instance,
+
+  set MEFLAGS=-veverex3.drv -ul4096
+
+will automatically load the everex3.drv video driver, and will set the undo
+buffer length to 4K per buffer.
+If you have the MEFLAGS variable set, and you start ME with command-line
+arguments, the options specified in MEFLAGS will be acted on first followed
+by the ones which you specified on the command line.
+
+
+2) MEPATH environment variable and the "mp" option. 
+When you try to read a file, you usually specify the name of the file if you
+want to access the current directory, and you usually specify a path plus
+the file name if you want to access another directory. We have added a
+convenience feature which makes accessing files in other directories
+easier. The MEPATH environment variable can be set to a list of semi-colon
+separated pathnames (like the DOS PATH environment variable) which ME will
+search if the file is not in the current directory. For instance, if you
+often want to view the C compiler's include files while editing, you might
+put the following line in your AUTOEXEC.BAT file :
+
+  set MEPATH=d:\msc5\include;d:\msc5\include\sys
+
+If you want to view the file STDIO.H while in an ME session, press the
+key which corresponds to the open_window() command. When ME asks you for the
+file to put in the other window, merely type "stdio.h". If STDIO.H is not
+in your current directory, then all of the directories in MEPATH will be
+searched.
+
+There is an editor variable which you can set in either the CONFIG.ME file
+or in the options menu which controls whether or not the MEPATH environment
+variable should be used. The "mp" option should be set to 1 if the MEPATH
+should be searched, and 0 if not.
+
+
+Saving the Original Display
+---------------------------
+We now save the opening DOS/OS2 screen. There is a "ds" parameter in the
+CONFIG.ME file (but not in the options menu) which should be 1 if you want
+to save the DOS screen and 0 if not. (The default is 1.)
+The user can view the opening screen by pressing <CTRL F1> or by invoking
+the show_dos_screen() macro.
+
+
+Command to Key Help
+-------------------
+The <SHIFT F1> key is now bound to the function name_to_key(string cmdname).
+This command accepts the name of am editing command or a macro, and returns
+the keystroke name(s) which is invoke that command/macro.
+
+
+Regular Expressions Improved
+----------------------------
+We added '{' and '}' for parenthesized expressions.
+Example
+  {abc}+ searches for one or more occurences of "abc".
+
+We have also improved alternation.
+
+We added the following shortcuts:
+
+  "[a-zA-Z0-9]",  'a',            /* :a => alphanumeric */
+  "[ \t]+",       'b',            /* :b => whitespace */
+  "[a-zA-Z]",     'c',            /* :c => alpha */
+  "[0-9]",        'd',            /* :d => any digit */
+  "[0-9a-fA-F]+", 'h',            /* :h => hex number */
+  "[0-9]+",       'i',            /* :i => integer */
+  "[a-zA-Z_][a-zA-Z_0-9]+", 'l',  /* :l => valid C identifier */
+  "[a-zA-Z]+",    'w',            /* :w => word */
+
+To search for a colon, you must prefix it with a backslash (ie - \:).
+Your next-error macros will probably have to be altered slightly.
+
+
+
+Simpler Access to Block Indent
+------------------------------
+Pressing LEFT, RIGHT, TAB, or BACKTAB in response to a pick command will
+invoke block indent. These keys can be used in addition to the current
+method of pressing 'i' and then pressing the arrow keys.
+
+
+Percentage Indicator
+--------------------
+ME now shows the percentage of the file currently being read. This does
+not speed up reads, but will let you know how the editor is progressing
+during longish file reads.
+
+Embedded 0xFFs
+--------------
+ME can now read files with imbedded 0xFF bytes.
+
+Support for > 32K lines
+-----------------------
+Buffers can now contain up to 2^31-1 lines. We changed the internal data
+type of line numbers from int to long.
+
+VGA support added
+-----------------
+ME will now support VGA cards without the use of external video drivers.
+
+
+                     MACRO LANGUAGE ENHANCEMENTS
+                     ---------------------------
+
+Bit Twiddling Operators Added
+-----------------------------
+We have added the following operators to the macro language:
+
+  >>   right shift
+  <<   left shift
+  &    logical AND
+  |    logical OR
+  ^    logical XOR
+  ~    logical NOT
+
+
+interrupt() Function Added
+----------------------------------------
+
+  interrupt(int intno, unsigned regs[7]);
+  /*
+    'regs' is laid out as follows
+    regs[1] = ax     regs[5] = si
+    regs[2] = bx     regs[6] = di
+    regs[3] = cx     regs[7] = cflag
+    regs[4] = dx
+  */
+
+
+
+
+fast_insert() Function
+----------------------
+The insert() function really slowed down in 2.1 due to the overhead of the
+virtual memory manager and the addition of real tabs. I added a new function
+called fast_insert() which "blasts" a string to the current buffer. You should
+use fast_insert() in your macro programs in all cases except if you are
+inserting a tab AND the "rt" variable is set to 0. For example, you would use
+
+  fast_insert("abc");
+
+instead of
+
+  insert("abc");
+
+This will really speed some of your macros up, especially if you are inserting
+long lines of text.
+
+
+New error message format
+------------------------
+In order to conform to Microsoft's format of error messages, the compiler
+now puts out error messages in this format :
+
+  filename(line) : syntax error ......
+
+If you are using the old COMPMAC macro to compile your macros from within ME,
+you will need to change the regular expression used to parse errors.
+
+
+New Functions
+-------------
+sleep(int nTicks)
+
+get_shiftstate()
+
+int peekb(seg, offset)
+int pokeb(seg, offset, byte)
+int peekw(seg, offset)
+int pokew(seg, offset, word)
+
+string get_os()  /* returns "DOS" or "OS2" */
+
+string strupper(string s)
+string strlower(string s)
+
+int access(fname, mode)
+int chdir(dirname)
+string getcwd()
+int mkdir(string dirname)
+int rmdir(string dirname)
+int unlink(string fname)
+int getdrive()
+void setdrive(int drive)
+
+New Hooks
+---------
+Hook 10 for sleeping.
+While the editor is idle because of the sleep() function, event 10 is
+continuously generated.
+
+Hook 30 for status help.
+If you press ALT-H while responding to a prompt, event 30 will be generated.
+You can use this event to implement help for the user while he is responding
+to certain commands (like a file-completion or a command-completion utility).
+
+Hook 31 for idling.
+While you are idle, event 31 will be generated. You can use this to implement
+things like real-time clocks which appear on the status line, etc.
+

@@ -1,0 +1,205 @@
+############################################################################
+#                                                                          #
+#  MAKEFILE for the ME TEXT EDITOR (ME.EXE)                                #
+#                                                                          #
+#  (C) Copyright 1989 Magma Systems/Marc Adler                             #
+#                                                                          #
+############################################################################
+
+# Compiler is 'M' for Microsoft, 'T' for Borland Turbo C
+COMPILER = M
+# Model is 
+#   1) Microsoft C - 'M' for Medium, 'L' for Large
+#   2) Turbo C - 'm' for medium, 'l' for large
+MODEL = L
+
+# Defines for compiling ME
+#
+#   DOS - we are using MS-DOS
+#   OS/2- n/a
+#   UNIX- n/a
+#   VM  - virtual memory wanted
+#   MSC - Microsoft C compiler (5.1)
+#   TC  - Turbo C compiler
+#   PALMER - John Palmer's additions - real tabs are the most important one
+
+# Microsoft C macros
+CC = cl
+CFLAGS= /c /DDOS /DPALMER /DVM /DMSC /Oait /Gs /A$(MODEL) /Zie /J 
+ASM = masm 
+# LMODEL should be 1 if you want large data
+ASMFLAGS = /DLMODEL=1 /DTC=0 /DMSC=1
+LIB = lib
+LINK = link
+LFLAGS = /co /stack:4096
+
+# Borland Turbo C macros
+#CC = tcc
+# Optimization : -G favors speed over size, -O improves jumps & loops
+#OPT = -G -O
+#CFLAGS = -c -d -f- -k -N -K -m$(MODEL) -DTC -w-aus -w-pia -w-stu -w-rvl -w-par
+#ASM = tasm
+#ASMFLAGS = /dTC=1 /dLMODEL=1 /dMSC=0 /mx
+#LIB = tlib
+#LINK = tlink
+#LFLAGS =
+
+# We tack the compiler and model onto the end of the library name, so
+# the library for Borland's Turbo C, medium model would be called WINLIBTM.LIB
+
+# Inference rules for C and ASM files
+
+.c.obj:
+        $(CC) $(CFLAGS) $*.c
+
+.asm.obj:
+        $(ASM) $(ASMFLAGS) $*;
+
+OBJS=appline.obj bookmark.obj braces.obj \
+        break.obj buffer.obj cfunc.obj cfuncall.obj cfunctbl.obj \
+        ctype.obj cursor.obj desqview.obj dispdrv.obj dostest.obj \
+        ed.obj emm.obj entab.obj fdgets.obj help.obj idchar.obj input.obj \
+        interp.obj intfunc.obj intinput.obj keyboard.obj keyparse.obj \
+        keyint.obj killwin.obj lineidx.obj linemark.obj machdep.obj macro.obj
+OBJS2=main.obj match.obj misc.obj mouapi.obj mouse.obj options.obj \
+        pfmt.obj pick.obj print.obj read.obj screen.obj shell.obj status.obj \
+        strdisp2.obj string.obj syntax.obj tabs.obj tellmem.obj util.obj \
+        video.obj vm.obj window.obj wordwrap.obj world.obj undo.obj queue.obj
+OBJS3=brk.obj byteins.obj int29.obj key.obj sendport.obj strndx.obj strrndx.obj
+
+
+
+appline.obj:    appline.c
+
+bookmark.obj:   bookmark.c
+
+braces.obj:     braces.c
+
+break.obj:      break.c 
+
+buffer.obj:     buffer.c
+
+cfunc.obj:      cfunc.asm
+
+cfuncall.obj:   cfuncall.c
+
+cfunctbl.obj:   cfunctbl.c 
+
+ctype.obj:      ctype.c 
+
+cursor.obj:     cursor.c 
+
+desqview.obj:   desqview.c 
+
+dispdrv.obj:    dispdrv.c 
+
+dostest.obj:    dostest.c 
+
+ed.obj:         ed.c 
+
+emm.obj:        emm.c 
+
+entab.obj:      entab.c 
+
+fdgets.obj:     fdgets.c 
+
+help.obj:       help.c 
+
+idchar.obj:     idchar.c 
+
+input.obj:      input.c 
+
+interp.obj:     interp.c
+
+intfunc.obj:    intfunc.c
+
+intinput.obj:   intinput.c
+
+keyboard.obj:   keyboard.c
+
+keyint.obj:     keyint.c 
+
+keyparse.obj:   keyparse.c 
+
+killwin.obj:    killwin.c 
+
+lineidx.obj:    lineidx.c 
+
+linemark.obj:   linemark.c 
+
+machdep.obj:    machdep.c 
+
+macro.obj:      macro.c 
+
+main.obj:       main.c 
+
+match.obj:      match.c 
+
+misc.obj:       misc.c 
+
+mouapi.obj:     mouapi.c
+
+mouse.obj:      mouse.c
+
+options.obj:    options.c 
+
+pfmt.obj:       pfmt.c 
+
+pick.obj:       pick.c 
+
+print.obj:      print.c 
+
+queue.obj:      queue.c 
+
+read.obj:       read.c 
+
+screen.obj:     screen.c 
+
+shell.obj:      shell.c 
+
+status.obj:     status.c 
+
+strdisp2.obj:   strdisp2.asm
+
+string.obj:     string.c 
+
+syntax.obj:     syntax.c 
+
+tabs.obj:       tabs.c 
+
+tellmem.obj:    tellmem.c 
+
+undo.obj:       undo.c 
+
+util.obj:       util.c 
+
+video.obj:      video.c 
+
+vm.obj:         vm.c 
+
+window.obj:     window.c 
+
+wordwrap.obj:   wordwrap.c 
+
+world.obj:      world.c 
+
+
+brk.obj:        brk.asm
+
+byteins.obj:    byteins.asm
+
+int29.obj:      int29.asm
+
+key.obj:        key.asm
+
+sendport.obj:   sendport.asm
+
+strndx.obj:     strndx.asm
+
+strrndx.obj:    strrndx.asm
+
+
+
+me.exe: $(OBJS) $(OBJS2) $(OBJS3)
+     $(LINK) $(LFLAGS) @lnk
+
