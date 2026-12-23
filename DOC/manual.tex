@@ -823,7 +823,7 @@ replacement is shown; otherwise erase it first.
 \key{Shift-F10} & Insert a file above the current line.\\
 \key{Alt-W} & Write the marked lines or the pick buffer to a file.\\
 \key{Ctrl-F10} & Change the name of the file being edited.\\
-\key{Alt-2}, \key{Alt-4} & Open another file in a new window. If it is open in some window already, ME goes there.\\
+\key{Alt-2}, \key{Alt-4} & Open another file in a new window. If it is open in some window already, ME goes there. A directory cannot be opened.\\
 \key{Esc} \key{Ctrl-D} & Leave this file and edit another in the same window.\\
 \key{Ctrl-D} & Close the window, or exit from the last one.\\
 \end{keys}
@@ -2151,7 +2151,7 @@ or an id does not exist, the result is 0 unless stated.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{currbuf}{}\end{tabular}}]\index{currbuf@\texttt{currbuf}}
 Id of the current buffer.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{create\_buffer}{string file}\end{tabular}}]\index{createbuffer@\texttt{create\_buffer}}
-Reads a file into a new buffer, or makes an empty one if there is no such file. It does not become current. Result: its
+Reads a file into a new buffer, or makes an empty one if there is no such file. For a directory or a file that cannot be read the result is 0. It does not become current. Result: its
 id. A second call for the same file makes a second buffer, so try \texttt{find\_buffer} first.
 \texttt{"\$0"} to \texttt{"\$9"} give the pick buffers, whose ids are negative.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{find\_buffer}{string file}\end{tabular}}]\index{findbuffer@\texttt{find\_buffer}}

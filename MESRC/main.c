@@ -85,7 +85,7 @@ main(argc, argv)
 useit:
      if (!fMacroLoadError)      /* it may be the hook which failed */
        HookRun(EVENT_START_NOFILE);
-     if (!CurrBuffer)
+     while (!CurrBuffer)        /* again if it can't be read */
      {
        usage(fname);
        new_currfile(fname);

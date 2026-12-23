@@ -19,6 +19,7 @@ A = b'one\ntwo\nthree\nfour\nfive\n'
 SH_F6, SH_F7, ALT_F7, ALT_F8, ALT_F9, SH_F10 = (
     '\x1b[17;2~', '\x1b[18;2~', '\x1b[18;3~', '\x1b[19;3~', '\x1b[20;3~',
     '\x1b[21;2~')
+ALT2 = alt('2')
 TESTS = []
 
 
@@ -441,6 +442,41 @@ def _(d):
     equal(os.path.exists(d + '/f.bak'), False)
 
 
+@test('file: a directory is not opened')
+def _(d):
+    os.mkdir(d + '/dir')
+    open(d + '/f', 'wb').write(A)
+    m = Me(['f'], d).keys(INS, ALT2, 'dir\r')
+    equal('That is a directory' in m.text(), True)
+    m.keys(' ', 'X')                    # still in f, in one window
+    equal(m.save(), 0)
+    equal(open(d + '/f', 'rb').read(), b'X' + A)
+    m = Me(['dir', 'f'], d).keys(' ')
+    m.keys(INS, 'Y')
+    equal(m.save(), 0)
+    equal(open(d + '/f', 'rb').read(), b'YX' + A)
+    m = Me(['dir'], d).keys(' ', 'dir\r', ' ', 'f\r')   # asks for another
+    m.keys(INS, 'Z')
+    equal(m.save(), 0)
+    equal(open(d + '/f', 'rb').read(), b'ZYX' + A)
+
+
+@test('file: an unreadable one is not opened')
+def _(d):
+    if os.getuid() == 0:
+        return
+    open(d + '/f', 'wb').write(A)
+    open(d + '/g', 'wb').write(A)
+    os.chmod(d + '/g', 0o200)
+    m = Me(['f'], d).keys(INS, ALT2, 'g\r')
+    equal("Can't read that file" in m.text(), True)
+    m.keys(' ', 'X')
+    equal(m.save(), 0)
+    equal(open(d + '/f', 'rb').read(), b'X' + A)
+    os.chmod(d + '/g', 0o600)
+    equal(open(d + '/g', 'rb').read(), A)
+
+
 def open_twice(args, keys, name='f', before=A):
     """X and Y are typed into what is one file; both must be in it"""
     def f(d):
@@ -464,7 +500,6 @@ def open_twice(args, keys, name='f', before=A):
     return f
 
 
-ALT2 = alt('2')
 for n, args, keys in (
         ('./f', ['f'], [INS, 'X', ALT2, './f\r', 'Y']),
         ('f', ['f'], [INS, 'X', ALT2, 'f\r', 'Y']),
@@ -645,6 +680,8 @@ for pat, want in (('x*$', b'aY\nbY\nY\ncxxdY\n'), ('$', b'axxxY\nbxY\nY\ncxxdY\n
           b'axxx\nbx\n\ncxxd\n', [], want)
 macro('search key x*$', 't() { gobof(); fsearch("x*$"); insert("|"); '
       'down(); setcol(1); fsearch("x*$"); insert("|"); }', b'ab\ncx\n', [], b'ab|\nc|x\n')
+macro('create_buffer of a directory is 0',
+      't() { insert(itoa(create_buffer("/"))); }', A, [], b'0' + A)
 macro('bookmark', 't() { down(); bookmark("a"); bookmark("B"); gobof(); '
       'goline("a"); insert("X"); }', A, ['Y'], b'one\nXY' + A[5:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],

@@ -264,7 +264,15 @@ pascal new_currfile(fname)
     }
     else
 #endif
+#ifdef UNIX
+    if (!show_buffer(create_buffer(fname)))
+    {
+      RESTORE_BACKUPS
+      return(NO);
+    }
+#else
     show_buffer(create_buffer(fname));
+#endif
 
   RESTORE_BACKUPS          // (DON)
   return(YES);

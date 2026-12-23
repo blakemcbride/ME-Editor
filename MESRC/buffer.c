@@ -165,12 +165,33 @@ pascal create_buffer(filename)
       return((int) b->buf_id);
   }
 
+#ifdef UNIX
+  /* A buffer for something that can't be read would only pretend to be it */
+  if ((f = BufferOpenFile(filename)) == NULL && access(filename, F_OK) == 0)
+  {
+    struct stat st;
+    err((stat(filename, &st) == 0 && S_ISDIR(st.st_mode)) ?
+                    "That is a directory" : "Can't read that file");
+    return (NO);
+  }
+#endif
+
   /* Get space for the new buffer */
   if ((b = alloc_buffer()) == NULL)
+  {
+#ifdef UNIX
+    if (f != NULL)
+      my_close(f);
+#endif
     return (NO);
+  }
 
   /* read the file */
+#ifdef UNIX
+  if (f != NULL)
+#else
   if ((f = BufferOpenFile(filename)) != NULL)
+#endif
   {
     read_text(f, b);
     my_close(f);
@@ -180,10 +201,6 @@ pascal create_buffer(filename)
   }
   else
   {
-#ifdef UNIX
-    if (access(filename, F_OK) == 0)
-      err("Can't read that file");
-#endif
 a:  b->firstline = b->currentline = b->lastline = init_line(64);
     b->lastlnum = 1;
   }
