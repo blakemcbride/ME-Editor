@@ -177,6 +177,22 @@ edit('key substitute, asking', A, [SUBST, 'o\r', '0\r', 'y', 'y', 'n', 'y'],
      b'0ne\ntwo\nthree\nf0ur\nfive\n')
 edit('key mark and pick', A, [MARK, DOWN, DOWN, MARK, 'p', PASTE],
      b'one\ntwo\nt\nhree\nfour\nfive\n')
+TEN = b''.join(b'line%d\n' % i for i in range(1, 11))
+edit('mark, lines inserted above it', TEN,
+     [DOWN, DOWN, MARK, UP, UP] + [INSLINE] * 5 + [DOWN] * 3 + [MARK, 'd'],
+     b'\n\n\nine3\n' + TEN[18:])
+edit('mark, lines inserted above it, undo', TEN,
+     [DOWN, DOWN, MARK, UP, UP] + [INSLINE] * 5 + [DOWN] * 3 +
+     [MARK, 'd', UNDO], b'\n' * 5 + TEN)
+edit('mark, lines deleted above it', TEN,
+     [DOWN] * 7 + [MARK] + [UP] * 7 + [DELLINE] * 5 + [DOWN] * 3 +
+     [MARK, 'd'], b'line6\nline7\nine9\nline10\n')
+edit('mark in a pick buffer which is then replaced', TEN,
+     [CUT, alt('2'), '$0\r', MARK, '\x0e', CUT, '\x10', MARK, MARK, '\x1b',
+      alt('1'), 'X'], b'Xine3\n' + TEN[18:])
+edit('mark, rectangle, lines inserted above it', TEN,
+     [DOWN, DOWN, SH_F7, UP, UP] + [INSLINE] * 2 + [DOWN] * 3 +
+     [SH_F7, 'd', 'd'], b'\n\nline1\nine2\nine3\n' + TEN[18:])
 edit('key rectangle', b'abcdef\nghijkl\n',
      [RIGHT, SH_F7, RIGHT, RIGHT, DOWN, SH_F7, 'd', 'd'], b'aef\ngkl\n')
 edit('key mark lines', A, [ALT_F7, DOWN, ALT_F8, CUT, DOWN, PASTE],
@@ -728,6 +744,10 @@ for name, loop in (
 macro('decimal codes', 't() { insert("\\065\\66\\0067x\\0689\\2551"); '
       'insert(chr(\'\\065\')); insert(itoa(\'\\0\')); insert("\\65"); }',
       A, [], b'ABCxD9\xff1A0A' + A)
+macro('marked_line after inserting above it',
+      't() { gobof(); down(); mark(); gobof(); insline(); insline(); '
+      'insert(itoa(marked_line())); clear_mark(); }',
+      A, [], b'4\n\n' + A)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

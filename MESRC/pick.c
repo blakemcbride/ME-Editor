@@ -149,6 +149,7 @@ pascal clear_pickbuf(which, dflag)
     free_buf(pb->firstline);
     pb->firstline = pb->lastline = pb->currentline = (HANDLE) NULL;
     pb->lastlnum = 0;
+    pb->mark.nummarks = 0;             /* the marked line is gone */
   }
 }
 
@@ -323,6 +324,9 @@ pascal sort_marker()
 {
   register MARK *m   = &CurrBuffer->mark;
   register int  rect = (m->marktype == RECT);   /* a rectangular operation ? */
+
+  /* Lines may have been inserted or deleted since the mark was set */
+  m->startmark.linenum = cl_to_cln(m->startmark.mked_line);
 
   if (m->startmark.linenum <= currlinenum) {
     m_begin = m->startmark.mked_line;  bcol = m->startmark.mked_col;

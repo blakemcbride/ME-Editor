@@ -516,7 +516,7 @@ pascal p_markline(arglist)
   DATUM *arglist[];
 {
    MARK *m = &CurrBuffer->mark;
-   push(NUMBER, (m->nummarks) ? (unsigned int) m->startmark.linenum : 0, NULL);
+   push(NUMBER, (m->nummarks) ? (int) cl_to_cln(m->startmark.mked_line) : 0, NULL);
 }
 
 pascal p_message(arglist)
