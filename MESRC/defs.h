@@ -523,7 +523,7 @@ extern LINE   *dash;          /* line of dashes for window split   */
 extern IMAGE  new_image[],    /* ptrs to lines in old screen image */
               old_image[];    /* ptrs to lines in new screen image */
 
-extern char   Is_Interpreting;/* YES if we are doing a program   */
+extern int    Is_Interpreting;/* YES if we are doing a program   */
 extern RETVALUE ReturnValue;  /* functions return status to interpreter */
 extern char   RetValueSet;    /* YES if there is a return value waiting */
 

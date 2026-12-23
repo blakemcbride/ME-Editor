@@ -398,6 +398,35 @@ def no_file_test(call):
     return f
 
 
+def macro(name, source, text, keys, want, message=''):
+    """F11 runs t() of the macro, then the keys follow"""
+    def f(d):
+        open(d + '/f', 'wb').write(text)
+        open(d + '/T', 'w').write(
+            source + '\ninit() { assign_key("t", "F11"); }\n')
+        subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
+                       capture_output=True, timeout=10)
+        m = Me(['-lT', 'f'], d)
+        m.keys('\x1b[23~')
+        equal(message in m.text(), True)
+        m.keys(*keys)
+        equal(m.save(), 0)
+        equal(open(d + '/f', 'rb').read(), want)
+    TESTS.append(('macro ' + name, f))
+
+
+macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
+      'nested too deep')
+macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,
+      [' ', 'X'], b'X' + A[1:], 'nested too deep')
+macro('domacro calls itself without end', 't() { domacro("t"); }', A, [' ', 'X'],
+      b'X' + A[1:], 'nested too deep')
+macro('calls itself 900 deep',
+      't() { insert(itoa(down2(900))); }\n'
+      'down2(n) int n; { if (n == 0) return 7; return down2(n - 1); }',
+      A, [], b'7' + A)
+
+
 for call in ('insert("x")', 'gobof()', 'currline()', 'command(187)',
              'fast_insert("x")'):
     TESTS.append(('macro without a file ' + call, no_file_test(call)))

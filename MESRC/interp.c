@@ -22,7 +22,7 @@ int   Oldstacksp = 0;
 PROG   *Prog2;
 SYMBOL *Symtab2;
 
-char  Is_Interpreting = NO;
+int   Is_Interpreting = NO;     /* how deep the macro calls are nested */
 char  IsReturning     = 0;
 char  IsBreaking      = NO;
 BOOLEAN bHookStatusHelp = FALSE;
@@ -31,6 +31,10 @@ jmp_buf intjmp;
 
 PROGDEF *Programs = NULL;
 PROGDEF *Hooks[MAXHOOKS];
+
+#ifdef UNIX
+#define MAXCALLS  1000          /* a macro may call itself this deep */
+#endif
 
 
 pascal LoadMacro()
@@ -255,6 +259,11 @@ DATUM *pascal exec_prog(p)
   static  inCOMMAND_EVENT; 
 #endif
 
+#ifdef UNIX
+  if (Is_Interpreting >= MAXCALLS)
+    execerror("Macro calls are nested too deep");
+#endif
+
   /* We need to save the current symtable and code array in case  */
   /* we call "domacro(m)" where m is in a different file.         */
   savesymtab = Symtab2;
@@ -265,7 +274,7 @@ DATUM *pascal exec_prog(p)
   {
     ShowPrompts = NO;
     if (bHookStatusHelp != TRUE)  /* accept() has pushed an argument */
-      stacksp = 0;           /* initialize the stack pointer       */
+      stacksp = Oldstacksp = 0;  /* initialize the stack pointer   */
   }
   else
   {

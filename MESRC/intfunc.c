@@ -10,7 +10,7 @@
 #include <dos.h>
 #endif
 
-extern char  Is_Interpreting;
+extern int   Is_Interpreting;
 
 /****************************************************************************/
 /*************** functions to interface to ME functions *********************/

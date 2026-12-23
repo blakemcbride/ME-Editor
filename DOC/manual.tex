@@ -1647,10 +1647,7 @@ the inner call overwrites. In \texttt{n * fact(n - 1)} the value of
 \texttt{n} is taken before the call and all is well.
 \texttt{fact(n - 1) * n} gives the wrong result.
 
-\begin{note}
-\hd{A function that calls itself without end crashes the editor}, and changes that were
-not saved are lost.
-\end{note}
+Calls can be nested 1000 deep. A function that calls itself without end is stopped there.
 
 \section{Directives}\index{define@\texttt{\#define}}\index{include@\texttt{\#include}}
 
@@ -1804,6 +1801,7 @@ answer(typed)
 \toprule
 Characters in a string, a line of \texttt{message} or an answer & 1023\\
 Characters in the name of a function & 21\\
+Calls that have not returned yet, as in recursion & 1000\\
 Values in one calculation, together with those of its callers & 64\\
 Calls within the arguments of other calls & 10\\
 Arguments of a built-in function & 9\\
@@ -1837,6 +1835,7 @@ These stop the macro. What it did so far remains, and can be undone.
 \scr{Interpeter stack underflow} & A value was needed and there was none: the function or
   command has no result; an operator was used on a string; or arithmetic on a \texttt{long}.\\
 \scr{Interpreter stack too deep} & Too many unfinished calculations, usually in recursion.\\
+\scr{Macro calls are nested too deep} & A function calls itself without end.\\
 \scr{Bad subscript value for array} & Less than 1.\\
 \scr{Division by zero} & \\
 \scr{Too many arguments to \ldots} & See Limits.\\
