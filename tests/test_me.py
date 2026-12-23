@@ -427,6 +427,36 @@ macro('calls itself 900 deep',
       A, [], b'7' + A)
 
 
+G = 'int b, c;\nt() { b = currbuf(); c = create_buffer("g"); '
+for name, body, want in (
+        ('the only one', 'insert(itoa(delete_buffer(b))); ', b'0' + A),
+        ('the current one', 'setcurrbuf(c); insert("zz"); delete_buffer(c); '
+         'insert("Q"); ', b'Q' + A),
+        ('the current one, then back', 'setcurrbuf(c); insert("zz"); '
+         'delete_buffer(c); setcurrbuf(b); insert("Q"); ', b'Q' + A),
+        ('another one', 'insert("P"); delete_buffer(c); insert("Q"); ',
+         b'PQ' + A),
+        ('one in a window', 'insert("P"); show_buffer(c); insert("zz"); '
+         'delete_buffer(c); insert("Q"); ', b'PQ' + A),
+        ('one in a window, then back', 'show_buffer(c); '
+         'delete_buffer(c); show_buffer(b); insert("Q"); ', b'Q' + A),
+        ('one in another window', 'show_buffer(c); setcurrbuf(b); '
+         'insert("P"); delete_buffer(c); insert("Q"); ', b'PQ' + A),
+        ('one in a window of its own', 'attach_window('
+         'create_window(3, 5, 9, 40), c); delete_buffer(c); insert("Q"); ',
+         b'Q' + A),
+        ('one that does not exist', 'insert(itoa(delete_buffer(77))); ',
+         b'0' + A)):
+    src = G + body + 'message("%d", get_window_size()); }'
+    if name == 'the only one':
+        src = src.replace('c = create_buffer("g"); ', '')
+    macro('delete buffer, ' + name, src, A, ['\x1b', '1', LEFT], want)
+macro('delete buffer shown in the only window',
+      'int c;\nt() { c = create_buffer("g"); delete_buffer(currbuf()); '
+      'insert(filename()); setcurrbuf(find_buffer("g")); writefile("f"); }',
+      A, [], b'g\n')
+
+
 for call in ('insert("x")', 'gobof()', 'currline()', 'command(187)',
              'fast_insert("x")'):
     TESTS.append(('macro without a file ' + call, no_file_test(call)))

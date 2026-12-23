@@ -889,7 +889,54 @@ pascal p_currbuf(arglist)
 pascal p_delete_buf(arglist)
   DATUM *arglist[];
 {
+#ifdef UNIX
+  int     id = arglist[0]->u_num.nval;
+  BUFINFO *b = find_buffer(id), *next;
+  WINDOW  *w;
+  int     had_window = (CurrWindow != NULL);
+
+  if (b == NULL)
+  {
+    push(NUMBER, NO, NULL);
+    return;
+  }
+
+  /* The buffer to go to if this one is in the only window */
+  next = (CurrBuffer != b) ? CurrBuffer : next_buffer(b);
+  if (next == NULL || next == b)
+    next = BufferList;
+
+  if (had_window)
+  {
+    /* The only buffer must stay, and so must one in a window whose place */
+    /* no other window can take                                           */
+    unxplode_win();
+    for (w = WindowList;  w && (w->buffer != b || ObscureWindow(w, NO));
+         w = w->next_window)  ;
+    if (w || next == b)
+    {
+      push(NUMBER, NO, NULL);
+      return;
+    }
+  }
+
+  if (CurrBuffer)
+    save_world(SAVE);
+  delete_buffer(id);
+
+  /* Do not leave the editor without a current window or buffer */
+  if (had_window)
+    if (CurrWindow == NULL)
+    {
+      CurrBuffer = NULL;
+      show_buffer(next->buf_id);
+    }
+    else if (CurrBuffer == NULL)
+      set_currbuf(CurrWindow->buffer->buf_id);
+  push(NUMBER, YES, NULL);
+#else
   push(NUMBER, delete_buffer(arglist[0]->u_num.nval), NULL);
+#endif
 }
 
 pascal p_find_buf(arglist)

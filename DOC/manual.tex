@@ -2162,7 +2162,9 @@ Makes it current without showing it. Return to the first buffer before the macro
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{show\_buffer}{int id}\end{tabular}}]\index{showbuffer@\texttt{show\_buffer}}
 Makes it current and shows it in a window. Result: the id.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{delete\_buffer}{int id}\end{tabular}}]\index{deletebuffer@\texttt{delete\_buffer}}
-Removes it with its windows, without asking about changes. \hd{Removing the current buffer crashes the editor}; go to another with \texttt{setcurrbuf} first. Result: was there such a buffer?
+Removes it with its windows, without asking about changes. If it is the current one, that of the current window becomes current; if it is in the only window, another
+buffer is shown there. Result: 1, or 0 if there is no such buffer, if it is the only one, or if no other window can
+take the place of its window.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{buffer\_modified}{}\\\fnsig{int }{get\_buffer\_modified}{int id}\end{tabular}}]\index{buffermodified@\texttt{buffer\_modified}}\index{getbuffermodified@\texttt{get\_buffer\_modified}}
 Has the current, that buffer been changed? $-1$ if it does not exist.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{set\_buffer\_modified}{int id, int n}\end{tabular}}]\index{setbuffermodified@\texttt{set\_buffer\_modified}}
