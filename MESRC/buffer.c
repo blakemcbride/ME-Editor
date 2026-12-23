@@ -188,6 +188,7 @@ pascal create_buffer(filename)
 
   /* read the file */
 #ifdef UNIX
+  note_disk(b, filename);
   if (f != NULL)
 #else
   if ((f = BufferOpenFile(filename)) != NULL)
@@ -327,6 +328,10 @@ pascal change_bufname(b, fname)
   {
     char *oldname = b->filename;
     b->filename = strsave(fname);
+#ifdef UNIX
+    if (!same_file(oldname, fname))
+      b->disk_size = -1;        /* what is in that file is not from us */
+#endif
     if (currfile == oldname)
       currfile = b->filename;
     free(oldname);

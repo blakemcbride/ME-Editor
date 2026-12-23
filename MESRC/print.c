@@ -203,6 +203,16 @@ pascal WriteFile()
   write_file(NO, firstline);
 }
 
+#ifdef UNIX
+/* may_replace - asks before we write over the changes of another program */
+static int may_replace(fname)
+  char *fname;
+{
+  return Is_Interpreting || !disk_changed(CurrBuffer, fname) ||
+         choice("Another program has changed the file - replace it? (y/n)");
+}
+#endif
+
 /* write_file - write the text out to a file */
 int pascal write_file(got_filename, wbuf)
   int    got_filename;   /* do we have the fd already? */
@@ -245,6 +255,8 @@ int pascal write_file(got_filename, wbuf)
       if (!own && !Is_Interpreting &&
           !choice("That file exists - replace it? (y/n)"))
         goto a;
+      if (own && !may_replace(fname))
+        goto a;
       /* Saving twice must not replace the backup by a copy of the file */
       if (!own || CurrBuffer->buf_modified)
         make_backup(fname);
@@ -262,6 +274,10 @@ int pascal write_file(got_filename, wbuf)
 
     getarg(&c, "File was modified - save it? ( y(yes)/ n(no) )", 1);
     if (tolower(c) == 'y') {
+#ifdef UNIX
+      if (!may_replace(currfile))
+        goto a;
+#endif
       make_backup(currfile);
       strcpy(fname, currfile);
     }
@@ -305,7 +321,10 @@ a:    err("the write is aborted");
   /* All of the text is in its own file now, so there is nothing to save */
   if (wbuf == firstline && WriteEndLine == (HANDLE) NULL &&
       same_file(fname, currfile))
+  {
     CurrBuffer->buf_modified = NO;
+    note_disk(CurrBuffer, fname);
+  }
 #else
   if (!is_empty && file_write(fd, wbuf) == ERR)
     err("Error writing file");

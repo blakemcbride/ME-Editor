@@ -477,6 +477,36 @@ def _(d):
     equal(open(d + '/g', 'rb').read(), A)
 
 
+@test('asks if another program has changed the file')
+def _(d):
+    def read():
+        return open(d + '/f', 'rb').read()
+    ASK = 'Another program has changed'
+    for keys in ([WRITE, '\r'], [EXIT, 'y']):
+        open(d + '/f', 'wb').write(A)
+        m = Me(['f'], d).keys(INS, 'X')
+        open(d + '/f', 'wb').write(b'other\n')
+        m.keys(*keys)
+        equal(ASK in m.text(), True)
+        m.keys('n', ' ')
+        equal(read(), b'other\n')
+        m.keys('Y', *keys)
+        m.keys('y')
+        equal(read(), b'XY' + A)
+        equal(open(d + '/f.bak', 'rb').read(), b'other\n')
+        if m.p.poll() is None:
+            m.keys('Z', WRITE, '\r')            # our own change is no other
+            equal(m.text().count(ASK), 2)
+            m.keys(EXIT)
+        equal(m.end(), 0)
+    m = Me(['new'], d).keys('X')                # made since we were started
+    open(d + '/new', 'wb').write(b'other\n')
+    m.keys(WRITE, '\r')
+    equal(ASK in m.text(), True)
+    m.keys('y', EXIT)
+    equal(m.end(), 0)
+
+
 def open_twice(args, keys, name='f', before=A):
     """X and Y are typed into what is one file; both must be in it"""
     def f(d):

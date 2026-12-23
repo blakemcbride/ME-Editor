@@ -246,6 +246,30 @@ MY_FILE *pascal sysfile_open(fname, mode)
 }
 
 
+/* note_disk - remembers what the file of a buffer is like on the disk */
+void note_disk(BUFINFO *b, char *fname)
+{
+  struct stat st;
+
+  b->disk_size = -1;
+  if (stat(fname, &st) == 0)
+  {
+    b->disk_size = st.st_size;
+    b->disk_sec  = st.st_mtim.tv_sec;
+    b->disk_nsec = st.st_mtim.tv_nsec;
+  }
+}
+
+/* disk_changed - has another program written the file of a buffer? */
+int disk_changed(BUFINFO *b, char *fname)
+{
+  struct stat st;
+
+  return stat(fname, &st) == 0 &&
+         (st.st_size != b->disk_size || st.st_mtim.tv_sec != b->disk_sec ||
+          st.st_mtim.tv_nsec != b->disk_nsec);
+}
+
 /* same_dir - are the directories of two file names the same? */
 static int same_dir(char *a, char *b)
 {

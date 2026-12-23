@@ -412,6 +412,8 @@ extern  int pascal print(struct buf *p,int row,struct _window *window);
 #endif
 extern  int pascal make_backup(char *fname);
 extern  int same_file(char *a, char *b);
+extern  void note_disk(BUFINFO *b, char *fname);
+extern  int disk_changed(BUFINFO *b, char *fname);
 extern  int pascal MakeBK2file(struct _bufinfo *b);
 extern  int pascal drop_extension(UCHAR *fname);
 extern  int pascal WriteFile(void);
