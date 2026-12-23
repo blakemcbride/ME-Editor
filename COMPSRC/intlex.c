@@ -484,13 +484,37 @@ strlower(str)
 eat_comment()
 {
   register int c;
+#ifdef UNIX
+  extern void *CurrFileInfo;
+  extern char *source_name();
+  void *file = CurrFileInfo;
+  int  line  = linectr;
+  char name[MAXCHARS];
+
+  strncpy(name, source_name(), MAXCHARS - 1);
+  name[MAXCHARS - 1] = '\0';
+#endif
 
   while ((c = ngetc()) != EOF)
+#ifdef UNIX
+    if (CurrFileInfo != file)   /* an #include file ended in the comment */
+      break;
+    else
+#endif
     if (c == '*')
       if ((c = ngetc()) == '/')   /* we got the end of comment */
         break;
       else
         nungetc(c);
+
+#ifdef UNIX
+  if (c != '/' || CurrFileInfo != file)
+  {
+    char msg[MAXCHARS + 80];
+    sprintf(msg, "the comment which starts in %s(%d) has no end", name, line);
+    execerror(msg, NULL);
+  }
+#endif
 }
 
 /* esc - returns the actual value of an escaped character */

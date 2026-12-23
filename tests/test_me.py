@@ -645,6 +645,17 @@ compiler('break outside a loop', 't()\n{\n  break;\n}\n',
          'T(3) : break is not in a loop or switch', 1)
 
 
+compiler('unfinished comment', 't()\n{\n  insert("a"); /* ab * / \n}\n\n',
+         'the comment which starts in T(3) has no end', 1)
+compiler('unfinished comment in an include', '#include "I"\nt() { } /* */\n',
+         'T(2) : the comment which starts in I(2) has no end', 1,
+         {'I': 'int i;\n/* x\n'})
+compiler('comments', '/**/ /***/ /* a ** b **/\nt() { /*/ x */ }\n/* end */',
+         'The compiled macro is in file T.exm', 0)
+compiler('function twice', 't() { }\nu() { }\nt() { insert("a"); }\n',
+         'T(3) : function t is defined twice', 1)
+
+
 def nested(n):
     return 't() { insert(' + 'itoa(atoi(' * n + '"7"' + '))' * n + '); }\n'
 

@@ -63,6 +63,12 @@ typedef struct fileinfo         /* nested file info for the compiler */
 
 FILEINFO *CurrFileInfo = NULL;
 
+/* source_name - the name of the file which is being compiled */
+char *source_name()
+{
+  return (CurrFileInfo ? CurrFileInfo->filename : "");
+}
+
 #ifdef UNIX
 #include <dirent.h>
 

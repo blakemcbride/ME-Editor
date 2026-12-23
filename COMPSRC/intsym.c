@@ -183,6 +183,19 @@ inst_macdef(symindex, nparams)
       nparams;
 {
   register PROGRAM *p;
+#ifdef UNIX
+  char msg[MAXCHARS + 40];
+  int  i;
+
+  for (i = 0;  i < LastProg;  i++)
+    if (!strncmp(Programs[i].name, Symtab[symindex].name,
+                                              sizeof(Programs[i].name) - 1))
+    {
+      sprintf(msg, "function %.*s is defined twice",
+              (int) sizeof(Programs[i].name) - 1, Programs[i].name);
+      execerror(msg, NULL);
+    }
+#endif
 
   code(STOP);     /* make sure the macro is terminated correctly */
 
