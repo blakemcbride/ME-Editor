@@ -214,13 +214,13 @@ typedef struct undorec
 #define U_DELETE   'D'
 #define U_REPLACE  'R'
 #define U_INSLINE  'L'
-#define U_DELLINE  'Y'
 
   LINENUMBER undo_linenum;   /* Position where the operation occured */
   COLNUMBER  undo_column;
 
-  int    iCharIndex;  /* Ptr to the chars affected & the # of chars */
+  long   undo_serial; /* Where the chars start in all text ever saved */
   int    undo_numchars;
+  int    undo_sealed; /* TRUE if later changes must not join this record */
 
 } UNDOREC;
 
@@ -230,6 +230,10 @@ typedef struct undoinfo
   int      undo_max;      /* max depth of the undo stack  */
   int      undo_index;		/* Current index into the stack */
   QUEUE    *undoBuf;
+  long     total;         /* # of chars ever saved in undoBuf ...        */
+  long     lowest;        /* ... and the first one which is still there  */
+  int      cmd_records;   /* # of records of the current command ...     */
+  long     cmd_chars;     /* ... and of chars which it has saved         */
   WORD     flags;
 #define DEFINING_CMD           0x0100
 #define IS_DEFINING_CMD(b)     ((b)->undo_info->flags &   DEFINING_CMD)

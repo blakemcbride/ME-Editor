@@ -20,6 +20,8 @@
 #define CTRL_Z        26
 
 
+static HANDLE ReadAfter;     /* read_text() puts the text after this line */
+
 /* read_file - reads a file into memory before currentline */
 pascal read_file()
 {
@@ -27,7 +29,7 @@ pascal read_file()
   char       filename[MAXCHARS];
   HANDLE     prevline;
   LINE       *pCl;
-  LINENUMBER savecln = currlinenum;
+  LINENUMBER savecln = currlinenum, oldlast = lastlnum;
 
 #ifdef OS2
   SyncAsynchWrt(CurrBuffer, HOLD);                   // DON PERRY
@@ -53,9 +55,12 @@ bye:
   if (prevline != NULL)              /* back up one for INSERTION */
     currentline = prevline;
   save_world(SAVE);                  /* get buffer vars into sync */
+  ReadAfter = prevline;              /* even if this is the first line */
   read_text(f, CurrBuffer);          /* read file into the buffer */
+  ReadAfter = (HANDLE) NULL;
   save_world(RESTORE);               /* put updated buf vars into globals */
   my_close(f);
+  UndoInsLines(CurrBuffer, savecln, (int) (lastlnum - oldlast));
 
   if (prevline == NULL)              /* inserted before 1st line  */
   {
@@ -129,7 +134,8 @@ pascal read_text(f, b)
 
   cl = b->currentline;
   old_firstline = b->firstline;
-  if ((at_the_start = (old_firstline == (HANDLE) 0 || cl == old_firstline)))
+  if ((at_the_start = (old_firstline == (HANDLE) 0 ||
+                       (cl == old_firstline && cl != ReadAfter))))
     cl = (HANDLE) 0;            /* so inject works correctly at 1st line */
 
   for (s = data;  s < end;  s = e + 1)
@@ -222,7 +228,8 @@ pascal read_text(f, b)
   extern char VMDebug;
 
   cl = b->currentline;
-  if ((at_the_start = (b->firstline == NULL || cl == b->firstline)))
+  if ((at_the_start = (b->firstline == NULL ||
+                       (cl == b->firstline && cl != ReadAfter))))
   {
     old_firstline = b->firstline;
     cl = NULL;   /* so inject works correctly at 1st line */

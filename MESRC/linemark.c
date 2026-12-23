@@ -127,6 +127,7 @@ pascal block_op(block_cmd)
   register LINEMARK *lm = &CurrBuffer->linemark;
   HANDLE   savecl, h, hEnd, hNext;
   int      i, copying;
+  LINENUMBER cln;
   int      picknum;
   extern   char mark_type[];
   extern   char ClrToEOL;
@@ -151,6 +152,7 @@ pascal block_op(block_cmd)
   */ 
   MEM_DEREF_LINE(p, lm->lastmarked);
   hEnd = p->next;
+  cln  = lm->firstlnum;
   for (h = lm->firstmarked;  h != hEnd;  h = hNext)
   {
     MEM_DEREF_LINE(p, h);
@@ -159,8 +161,14 @@ pascal block_op(block_cmd)
     {
       p->flags &= ~LINE_MARKED;
       pickchars(picknum, h, 1, p->numchars);
-      if (!copying)  del_line(h);
+      if (!copying)
+      {
+        UndoDelLine(CurrBuffer, cln, h);
+        del_line(h);
+        continue;            /* the next line has this number now */
+      }
     }
+    cln++;
   }
 
   if (block_cmd == _WRITEBUF)

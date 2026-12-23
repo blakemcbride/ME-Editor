@@ -73,6 +73,10 @@ static set_indent(line, cln, width)
   s[len] = '\0';
 
   /* Put it in the place of the old one */
+  if (oldlen > 0)
+    UndoDelete(CurrBuffer, cln, 1, pText, oldlen);
+  if (len > 0)
+    UndoInsert(CurrBuffer, cln, 1, NULL, len, YES);
   shift_left(pText, oldlen, 0);
   pLine->numchars -= oldlen;
   memset(pText + pLine->numchars, '\0', oldlen);

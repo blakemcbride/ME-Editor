@@ -214,8 +214,12 @@ pascal get_text(iflag, c)
 
   /* Don't fill with blanks if we are just creating a new line */
   if (c != '\r' && c != '\n' && scr_col > linecol(currentline,pCL->numchars))
+  {
+    COLNUMBER endcol = linecol(currentline, pCL->numchars);
+    UndoInsert(CurrBuffer, currlinenum, endcol, NULL, scr_col - endcol, YES);
     fill_with_char(pCL, currtext + pCL->numchars, 
     currtext+pCL->numchars+scr_col-linecol(currentline, pCL->numchars)-1, ' ');
+  }
 
   s = abs_pos(currentline, scr_col);    /* absolute address of cursor pos  */
 

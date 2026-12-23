@@ -101,6 +101,7 @@ pascal pickline(line, count, dflag, copyflag, which)
       cl = pLine->next;
     else
     {
+      UndoDelLine(CurrBuffer, cln, cl);
       /* If we're deleting the last (or only) line, decr the currlinenum */
       if (cl == lastline && cl != firstline)
         cln--;
@@ -225,6 +226,7 @@ i:
           {
             MEM_DEREF_LINE(pCL, currentline);
             currentline = pCL->next;
+            currlinenum++;                 /* undo needs the right line */
           }
       } /* else */
       if (!normal_push)   scr_col = old_scrcol;
@@ -466,8 +468,7 @@ pascal block_delete()
   HANDLE  p, mbegin_next;
 
   LINE    *pLine;
-  register MARK *m = &CurrBuffer->mark;
-  LINENUMBER  cln = m->startmark.linenum;
+  LINENUMBER  cln = m_begin_ln;
 
   /* If we are marking a portion of 1 line, do the rectangular delete proc */
   if (m_begin == m_end)
@@ -482,13 +483,13 @@ pascal block_delete()
   mbegin_next = pLine->next;
 
   if (bcol == 1)       /* delete entire 1st marked line */
-    PickDelLine(m_begin, cln++);
+    PickDelLine(m_begin, cln);       /* the next line gets this number */
   else                /* delete the last part of the 1st marked line */
     range_del_char(m_begin, cln++, text_pos(m_begin, bcol),
                                    pLine->numchars, NO);
 
   /* delete the rest of the lines until the last marked line */
-  for (p = mbegin_next;  p && p != m_end;  p = PickDelLine(p, cln++))  ;
+  for (p = mbegin_next;  p && p != m_end;  p = PickDelLine(p, cln))  ;
 
   /* now delete the last marked line - the whole line or just part of it */
   if (p == (HANDLE) NULL)
@@ -507,8 +508,7 @@ pascal rect_block_delete(blank)
 {
   MEM_DEREF_LINE(LINE *pLine, m_begin);
   HANDLE   p;
-  register MARK *m = &CurrBuffer->mark;
-  LINENUMBER  cln = m->startmark.linenum;
+  LINENUMBER  cln = m_begin_ln;
 
   for (p = m_begin;  p;  p = pLine->next)
   {
@@ -559,11 +559,7 @@ HANDLE pascal PickDelLine(hLine, cln)
   HANDLE hLine;
   LINENUMBER cln;
 {
-  MEM_DEREF_LINE(LINE *pLine, hLine);
-  MEM_DEREF(char *szText, pLine->text);
-
-  UndoDelete(CurrBuffer, cln, 1, szText, pLine->numchars);
-  UndoInsLine(CurrBuffer, cln, 1, U_DELLINE);
+  UndoDelLine(CurrBuffer, cln, hLine);
   return del_line(hLine);
 }
 

@@ -17,12 +17,6 @@ pascal DeleteLine()
 
   if (!block_op(_DELLINE))
   {
-    MEM_DEREF_LINE(LINE *pLine, currentline);
-    MEM_DEREF(char *szText, pLine->text);
-
-    UndoDelete(CurrBuffer, currlinenum, 1, szText, pLine->numchars);
-    UndoInsLine(CurrBuffer, currlinenum, 1, U_DELLINE);
-
     /*                                  delete prev contents?   copy  buf # */
     pickline(currentline,GlobalCount,(LastCommand != DeleteLine),NO,UNDO_BUF);
   }

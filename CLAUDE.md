@@ -31,7 +31,7 @@ make B=/tmp/asan OPT="-O1 -g -fsanitize=address,undefined"
 ME_BINARY=/tmp/asan/me ASAN_OPTIONS=detect_leaks=0:log_path=/tmp/asan/log python3 tests/test_me.py
 ```
 
-`tests/dos_results.json` holds editing macros with the files the original DOS `ME.EXE` wrote for them; the Linux build must write the same. `tests/medrive.py` types at the editor through a pseudo-terminal.
+`tests/dos_results.json` holds editing macros with the files the original DOS `ME.EXE` wrote for them; the Linux build must write the same, except for the few in `BETTER_THAN_DOS` in `test_me.py`, where the undo of DOS is wrong. `tests/medrive.py` types at the editor through a pseudo-terminal.
 
 The build uses `-w` because K&R C gives thousands of harmless warnings, but mixing ints and pointers is an error. Functions which return a pointer or a `HANDLE` must be declared before use, or the value is cut to 32 bits.
 
@@ -86,7 +86,7 @@ Editing code marks window rows stale with `set_image_bad()` or its wrappers (`MA
 
 ### Undo
 
-Code that changes text must report it through `UndoInsert`, `UndoDelete` or `UndoInsLine` (`undo.c`). Undo is kept per buffer. This is the newer `new_undo` command; the older `undo` command is a separate mechanism that restores lines from a pick buffer.
+Code that changes text must report it, before the change, through `UndoInsert`, `UndoDelete`, `UndoDelLine` (a whole line) or `UndoInsLine` (`undo.c`). They want screen columns, not positions in the text; `linecol()` and `lineidx()` convert, and differ on lines with tabs. The marks of a block are screen columns too. Undo is kept per buffer. This is the newer `new_undo` command; the older `undo` command is a separate mechanism that restores lines from a pick buffer.
 
 ### Macro language
 

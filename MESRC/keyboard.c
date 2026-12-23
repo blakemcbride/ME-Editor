@@ -584,6 +584,10 @@ pascal CommandDispatch()
         CheckCommand(cmd == self_insert ? SELF_INSERT_FUNC : EdFunctions[i].keynum);
 #endif
 
+      /* Only characters which are typed or deleted in a row share an undo */
+      if (cmd != LastCommand ||
+          (cmd != self_insert && cmd != DeleteChar && cmd != Backspace))
+        UndoSeal(CurrBuffer);
       if (cmd != DoUndo)
         UndoStartCommand(CurrBuffer);
   

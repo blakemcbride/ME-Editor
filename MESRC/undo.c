@@ -17,6 +17,9 @@
 extern UNDOREC *UndoNextRecord();
 extern UNDOREC *UndoCurrRecord();
 extern UNDOREC *UndoNewRecord();
+#ifdef UNDO
+static UndoGrowStack(), UndoSaveText();
+#endif
 
 BOOLEAN  IsUndoing = NO;
 BOOLEAN  UndoEnable = YES;
@@ -55,6 +58,9 @@ UNDOINFO *UndoCreate(buffer)
   uinfo->undo_max   = UndoMaxCmds;
   uinfo->undo_index = -1;
   uinfo->undoBuf    = QueueAlloc(1, UndoBufLength, 0x0000);
+  uinfo->total      = uinfo->lowest    = 0;
+  uinfo->cmd_chars  = 0;
+  uinfo->cmd_records = 0;
   return buffer->undo_info = uinfo;
 #endif /* UNDO */
 }
@@ -80,6 +86,12 @@ UNDOREC *UndoNextRecord(buffer)
 
   if (buffer == NULL || (uinfo = buffer->undo_info) == NULL)
     return NULL;
+
+#ifdef UNIX
+  /* One command must fit, or it could be undone only in part */
+  if (IS_DEFINING_CMD(buffer) && ++uinfo->cmd_records >= uinfo->undo_max)
+    UndoGrowStack(uinfo);
+#endif
 
   /* Increment the queue pointer, and wrap around if at the end */
   if (++uinfo->undo_index >= uinfo->undo_max)
@@ -116,9 +128,126 @@ UNDOREC *UndoNewRecord(buffer, cmd, linenum, col, nchars)
   u->undo_column  = col;
   u->undo_cmd     = cmd;
   u->undo_numchars = nchars;
+  u->undo_serial  = buffer->undo_info->total;
+  u->undo_sealed  = NO;
   if (IS_DEFINING_CMD(buffer))
     u->undo_cmd |= DEFINING_CMD;
   return u;
+#endif /* UNDO */
+}
+
+
+#ifdef UNDO
+/* UndoGrowStack - doubles the number of records. The oldest comes first. */
+static UndoGrowStack(uinfo)
+  UNDOINFO *uinfo;
+{
+  int     i, oldmax = uinfo->undo_max;
+  UNDOREC *new_stack = (UNDOREC *) emalloc(sizeof(UNDOREC) * oldmax * 2);
+
+  for (i = 0;  i < oldmax;  i++)
+    new_stack[i] = uinfo->undo_stack[(uinfo->undo_index + 1 + i) % oldmax];
+  for ( ;  i < oldmax * 2;  i++)
+    new_stack[i].undo_cmd = NO_CMD;
+  free((char *) uinfo->undo_stack);
+  uinfo->undo_stack = new_stack;
+  uinfo->undo_max   = oldmax * 2;
+  uinfo->undo_index = oldmax - 1;
+}
+
+/* UndoTextIndex - finds out where a saved char is in the circular buffer */
+static int UndoTextIndex(uinfo, serial)
+  UNDOINFO *uinfo;
+  long     serial;
+{
+  QUEUE *q = uinfo->undoBuf;
+  long  i  = (q->qhead - (uinfo->total - serial)) % q->maxelements;
+  return (i < 0) ? i + q->maxelements : i;
+}
+
+/* UndoSaveText - keeps chars for a record which has had 'nbefore' of them */
+static UndoSaveText(buffer, u, szText, nchars, nbefore)
+  BUFINFO *buffer;
+  UNDOREC *u;
+  char    *szText;
+  int     nchars, nbefore;
+{
+  UNDOINFO *uinfo = buffer->undo_info;
+  QUEUE    *q     = uinfo->undoBuf;
+
+#ifdef UNIX
+  /* The text of one command must fit. If not, get a bigger buffer. */
+  long need = nchars + ((IS_DEFINING_CMD(buffer) && uinfo->cmd_chars > nbefore)
+                                           ? uinfo->cmd_chars : nbefore);
+  if (need > q->maxelements)
+  {
+    QUEUE *bigger = QueueAlloc(1, (int) (need * 2), 0x0000);
+    long  s;
+
+    for (s = uinfo->lowest;  s < uinfo->total;  s++)
+      QueueAddData(bigger, q->qdata + UndoTextIndex(uinfo, s), 1);
+    QueueFree(q);
+    q = uinfo->undoBuf = bigger;
+  }
+#endif
+
+  QueueAddData(q, szText, nchars);
+  uinfo->total     += nchars;
+  uinfo->cmd_chars += nchars;
+  if (uinfo->lowest < uinfo->total - q->maxelements)
+    uinfo->lowest = uinfo->total - q->maxelements;
+}
+#endif /* UNDO */
+
+/* UndoSeal - later changes will not become a part of the last record */
+UndoSeal(buffer)
+  BUFINFO *buffer;
+{
+#ifdef UNDO
+  UNDOREC *u = UndoCurrRecord(buffer);
+
+  if (u != NULL && !IsUndoing)
+    u->undo_sealed = YES;
+#endif /* UNDO */
+}
+
+/* UndoDelLine - this is called before a whole line is deleted. It is kept  */
+/*   as if the text and the line break were deleted. So consecutive lines   */
+/*   share a record.                                                        */
+UndoDelLine(buffer, linenum, hLine)
+  BUFINFO *buffer;
+  LINENUMBER linenum;
+  HANDLE  hLine;
+{
+  LINE      *pLine, *pPrev;
+  char      *szText;
+  COLNUMBER col = 1;
+
+  MEM_DEREF_LINE(pLine, hLine);
+  if (!pLine->next && pLine->prev)     /* the last line: the break which */
+  {                                    /* goes away is the one before it */
+    MEM_DEREF_LINE(pPrev, pLine->prev);
+    col = linecol(pLine->prev, pPrev->numchars);
+    UndoDelete(buffer, --linenum, col, "\n", 1);
+  }
+
+  MEM_DEREF_LINE(pLine, hLine);
+  MEM_DEREF(szText, pLine->text);
+  if (pLine->numchars)
+    UndoDelete(buffer, linenum, col, szText, pLine->numchars);
+  if (pLine->next)
+    UndoDelete(buffer, linenum, col, "\n", 1);
+}
+
+/* UndoInsLines - this is called when 'nlines' whole lines were inserted */
+UndoInsLines(buffer, linenum, nlines)
+  BUFINFO *buffer;
+  LINENUMBER linenum;
+  int     nlines;
+{
+#ifdef UNDO
+  if (UndoEnable && !IsUndoing && nlines > 0)
+    UndoNewRecord(buffer, U_INSLINE, linenum, 1, nlines);
 #endif /* UNDO */
 }
 
@@ -181,7 +310,7 @@ UNDOREC *UndoInsert(buffer, linenum, col, szText, nchars, bInserting)
 
   u = UndoNewRecord(buffer, cmd, linenum, col, nchars);
   if (u && (cmd == U_DELETE || cmd == U_REPLACE) && szText)
-    u->iCharIndex = QueueAddData(buffer->undo_info->undoBuf, szText, nchars);
+    UndoSaveText(buffer, u, szText, nchars, 0);
   return u;
 #endif /* UNDO */
 }
@@ -190,7 +319,7 @@ UndoInsLine(buffer, linenum, col, cmd)
   BUFINFO *buffer;
   LINENUMBER linenum;
   COLNUMBER  col;
-  int cmd;            /* either U_INSLINE or U_DELLINE */
+  int cmd;            /* U_INSLINE */
 {
 #ifdef UNDO
   UNDOREC *u;
@@ -199,7 +328,8 @@ UndoInsLine(buffer, linenum, col, cmd)
     return;
 
   u = UndoCurrRecord(buffer);
-  if (u && u->undo_cmd == cmd && u->undo_linenum == linenum)
+  if (u && (u->undo_cmd & ~DEFINING_CMD) == cmd && !u->undo_sealed
+        && u->undo_linenum == linenum)
     /* Collapse consective InsertLine's */
     u->undo_numchars++;
   else
@@ -213,7 +343,11 @@ UndoStartCommand(buffer)
 {
 #ifdef UNDO
   if (buffer && buffer->undo_info)
+  {
     SET_DEFINING_CMD(buffer);
+    buffer->undo_info->cmd_records = 0;
+    buffer->undo_info->cmd_chars   = 0;
+  }
 #endif /* UNDO */
 }
 
@@ -246,7 +380,7 @@ UndoCollapse(buffer, cmd, linenum, col, szText, nchars)
   
   u = UndoCurrRecord(buffer);
   
-  if (u != NULL                            &&
+  if (u != NULL && !u->undo_sealed         &&
       (u->undo_cmd & ~DEFINING_CMD) == cmd &&
        u->undo_linenum == linenum          &&
       (cmd==U_DELETE ? u->undo_column==col : u->undo_column+u->undo_numchars==col)
@@ -256,8 +390,7 @@ UndoCollapse(buffer, cmd, linenum, col, szText, nchars)
       u->undo_numchars += nchars;
     else if (szText)      /* U_DELETE or U_REPLACE */
     {
-      QUEUE *q = buffer->undo_info->undoBuf;
-      QueueAddData(q, szText, nchars);
+      UndoSaveText(buffer, u, szText, nchars, u->undo_numchars);
       u->undo_numchars += nchars;
     }
     return TRUE;
@@ -282,7 +415,8 @@ int pascal DoUndo()
   int      i, cmd;
   char     *s;
   char     charbuf[257];
-  int      len, start;
+  int      oldhead;
+  int      len, start, nbreaks;
 
 
   if ((uinfo = CurrBuffer->undo_info) == NULL)
@@ -296,7 +430,29 @@ int pascal DoUndo()
     return;
   }
 
+  /* The text of an old command may have been overwritten by newer ones. */
+  /* Restoring what is there now would damage the file.                  */
+  for (;;)
+  {
+    urec = &uinfo->undo_stack[uindex];
+    cmd  = urec->undo_cmd & ~DEFINING_CMD;
+    if ((cmd == U_DELETE || cmd == U_REPLACE) && urec->undo_numchars > 0 &&
+                                    urec->undo_serial < uinfo->lowest)
+    {
+      err("Can't undo any further: the text is no longer kept");
+      return;
+    }
+    if (--uindex < 0)
+      uindex = uinfo->undo_max - 1;
+    urec = &uinfo->undo_stack[uindex];
+    if (uindex == end_uindex || urec->undo_cmd == NO_CMD ||
+                                    !(urec->undo_cmd & DEFINING_CMD))
+      break;
+  }
+  uindex = end_uindex;
+
   IsUndoing++;
+  GlobalCount = 1;       /* the routines which we call here repeat by it */
 
 
   /*
@@ -332,12 +488,15 @@ int pascal DoUndo()
         UndoSetPosition(urec);
         MAKE_LINE_BAD(scr_row);
   insert_em:
+        nbreaks = 0;
+        oldhead = uinfo->undoBuf->qhead;
         for (i = urec->undo_numchars;  i > 0;  i -= sizeof(charbuf)-1)
         {
           int n = min(i, sizeof(charbuf)-1);
-          start = (urec->iCharIndex + urec->undo_numchars - i)
-                                          % uinfo->undoBuf->maxelements;
+          start = UndoTextIndex(uinfo,
+                               urec->undo_serial + urec->undo_numchars - i);
           s = QueueGetData(uinfo->undoBuf, charbuf, n, start);
+          uinfo->undoBuf->qhead = oldhead;
           s[n] = '\0';
 
           /* Consecutive deletions share one record, so the text may have */
@@ -350,6 +509,7 @@ int pascal DoUndo()
             else if (*s == '\n')
             {
               split_line(currentline);
+              nbreaks++;
               END_OF_WIN_BAD();
               scr_col = 1;
               s++;
@@ -368,10 +528,14 @@ int pascal DoUndo()
           }
         }
         /* The text is now off the end of the queue */
-        uinfo->undoBuf->qhead = urec->iCharIndex;
+        uinfo->undoBuf->qhead = UndoTextIndex(uinfo, urec->undo_serial);
+        uinfo->total = urec->undo_serial;
         if (urec->undo_numchars > 0)
           scr_col = urec->undo_column;
-        currlinenum = cl_to_cln(currentline);
+        if (nbreaks)
+          UndoSetPosition(urec);         /* go to where the text starts */
+        else
+          currlinenum = cl_to_cln(currentline);
         break;
 
       case U_REPLACE :
@@ -386,20 +550,11 @@ int pascal DoUndo()
         break;
         
       case U_INSLINE :
-      case U_DELLINE :
         UndoSetPosition(urec);
         for (i = urec->undo_numchars;  i--;  )
-          if (cmd == U_INSLINE)
-            DeleteLine();
-          else if (urec->undo_linenum > lastlnum)
-          {
-            /* It was the last line of the file, so put it after the end */
-            end_of_line();
-            split_line(currentline);
-            scr_col = 1;
-          }
-          else
-            insert_line();
+          currentline = del_line(currentline);
+        CurrBuffer->currentline = currentline;
+        CurrBuffer->currlinenum = currlinenum;
         END_OF_WIN_BAD();
         break;
     } /* end switch */

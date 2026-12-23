@@ -60,6 +60,17 @@ def macro_source(body):
             '  set_buffer_modified(currbuf(), 0);\n  ungetc(4);\n}\n')
 
 
+# Here the undo of DOS loses text or mixes up the lines, and ours must not
+R = '  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n'
+BETTER_THAN_DOS = {
+    'goline(3); delline(); command(136);': 'one\ntwo\n[3,1,7]' + R,
+    'goline(2); setcol(2); mark(); goline(4); setcol(5); ungetc(\'d\'); '
+    'mark(); command(136); insert("|");': 'one\nt\n|[3,2,7]' + R,
+    'goline(2); command(194); command(195); command(195); command(136); '
+    'insert("|"); command(136); command(136); insert("^");':
+        'one\n^[2,2,6]' + R}
+
+
 def dos_test(t):
     def f(d):
         open(d + '/CONFIG.ME', 'w').write(dos['config'])
@@ -68,7 +79,8 @@ def dos_test(t):
         subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
                        capture_output=True, timeout=10)
         equal(Me(['F', '-lT'], d, env={'ME': d}, rows=25, cols=80).end(), 0)
-        equal(open(d + '/OUT', encoding='latin-1').read(), t['result'])
+        equal(open(d + '/OUT', encoding='latin-1').read(),
+              BETTER_THAN_DOS.get(t['macro'], t['result']))
     return f
 
 
@@ -271,6 +283,63 @@ tabs('rectangle of a tab stop', [DOWN, SH_F7, UP] + [RIGHT] * 7 + [SH_F7, 'd', '
      b'8\tb\nq\n', b'01234567' b'8\tb\n\tq\n')
 edit('indent left one blank', b' abc\nabc\n   abc\n',
      [MARK, DOWN, DOWN, MARK, 'i', LEFT, '\r'], b'abc\nabc\n abc\n')
+
+
+# One undo takes back one command
+U = b'one two\n\tthree\tx\n\n  four five six\nabc\n\tlast\n'
+SH_F8, SH_F9 = '\x1b[19;2~', '\x1b[20;2~'
+CMDS = {
+    'delete line': DELLINE, 'delete 3 lines': ['\x1b', '3', DELLINE],
+    'cut': CUT, 'cut 2 lines': ['\x1b', '2', CUT], 'cut and append': SH_F8,
+    'cut marked lines': ALT_F7 + DOWN + ALT_F8 + CUT,
+    'cut lines which are apart': ALT_F7 + DOWN * 2 + ALT_F7 + CUT,
+    'delete marked lines': ALT_F7 + DOWN + ALT_F8 + DELLINE,
+    'delete block': MARK + DOWN * 2 + RIGHT + MARK + 'd',
+    'delete block marked upwards': MARK + UP + RIGHT + MARK + 'd',
+    'delete rectangle': SH_F7 + DOWN + RIGHT * 2 + SH_F7 + 'dd',
+    'indent': MARK + DOWN + MARK + 'i' + RIGHT * 2 + '\r',
+    'unindent': MARK + DOWN * 2 + MARK + 'i' + LEFT + '\r',
+    'read file': SH_F10 + 'g\r', 'paste': SH_F9 + DOWN + PASTE,
+    'delete to end of line': '\x0b', 'type past the end': END + RIGHT * 5 + 'Q'}
+
+
+def undo_test(keys, line, col):
+    def f(d):
+        open(d + '/CONFIG.ME', 'w').write('ta 8\ner 0\nai 0\nin 0\n\n')
+        open(d + '/f', 'wb').write(U)
+        open(d + '/g', 'wb').write(b'g1\n\tg2\n')
+        m = Me(['f'], d, env={'ME': d})
+        m.keys(alt('g'), '%d\r' % line, RIGHT * col,
+               *(keys if isinstance(keys, list) else [keys]))
+        m.keys(UNDO, WRITE, '\r')
+        m.p.kill()
+        m.p.wait()
+        equal(open(d + '/f', 'rb').read(), U)
+    return f
+
+
+for n, k in CMDS.items():
+    for line, col in ((1, 0), (2, 2), (3, 0), (5, 1), (6, 1)):
+        TESTS.append(('undo %s at %d,%d' % (n, line, col),
+                      undo_test(k, line, col)))
+
+B = b''.join(b'%05d abc\n' % i for i in range(3000))
+edit('undo cut then older change', A, [DOWN, DOWN, 'Z', UP, UP, HOME, CUT, UNDO],
+     A.replace(b'thr', b'Zhr'))
+edit('undo cuts one by one', A, [CUT, CUT, CUT, UNDO], A[8:])
+edit('undo with a count', A, [INS, 'abc', '\x1b', '3', UNDO, 'X'], b'X' + A)
+edit('undo big cut', B, ['\x1b', '2500', CUT, UNDO, 'X'], b'X' + B[1:])
+edit('undo big replace', B, [SUBST, 'abc\r', 'X\r', 'n', UNDO, 'X'],
+     b'X' + B[1:])
+edit('undo big indent', B, [MARK, CTRL_PGDN, MARK, 'i' + RIGHT + '\r', UNDO, 'X'],
+     b'X' + B[1:])
+Z = b''.join(b'%06d ' % i + b'z' * 90 + b'\n' for i in range(16000))
+edit('undo cut of 1.5 MB', Z, ['\x1b', '15000', CUT, UNDO, 'X'], b'X' + Z[1:])
+edit('undo when old text is gone', Z,
+     ['\x1b', '6000', CUT, '\x1b', '6000', CUT, UNDO, UNDO, ' ', 'X'],
+     b'X' + Z[98 * 6000 + 1:])
+edit('read file at line 2', A, [DOWN, SH_F10, 'f\r', 'X'],
+     b'one\nX' + A[1:] + A[4:])
 
 
 W = b'0123456789' * 13 + b'\n'
