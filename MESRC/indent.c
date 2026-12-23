@@ -17,6 +17,7 @@
 char ShiftAmt = 2;
 
 extern HANDLE m_begin, m_end;
+extern LINENUMBER m_begin_ln;
 
 
 pascal block_indent()
@@ -42,16 +43,60 @@ pascal block_indent()
 }
 
 
+/* set_indent - changes the leading white space of a line to 'width' columns */
+/*   Uses tabs if there were tabs before.                                    */
+static set_indent(line, cln, width)
+  HANDLE line;
+  LINENUMBER cln;
+  int    width;
+{
+  MEM_DEREF_LINE(LINE *pLine, line);
+  MEM_DEREF(char *pText, pLine->text);
+  char   *s;
+  int    oldlen, len = 0, col = 1, next, tabs;
+
+  oldlen = strspn(pText, " \t");
+  tabs   = (UseRealTabs && memchr(pText, '\t', oldlen) != NULL);
+
+  s = emalloc(width + 1);
+  while (col <= width)
+    if (tabs && (next = jap_ntabstop(col)) <= width + 1)
+    {
+      s[len++] = '\t';
+      col = next;
+    }
+    else
+    {
+      s[len++] = ' ';
+      col++;
+    }
+  s[len] = '\0';
+
+  /* Put it in the place of the old one */
+  shift_left(pText, oldlen, 0);
+  pLine->numchars -= oldlen;
+  memset(pText + pLine->numchars, '\0', oldlen);
+  if (len > 0)
+    BufPuts(line, 1, s, YES);
+  free(s);
+
+  CurrBuffer->buf_modified = YES;
+  MakePageDirty(line);
+  MakePageDirty(pLine->text);
+}
+
+
 pascal indent_block(m_begin, m_end, mode)
   HANDLE m_begin, m_end;
   int    mode;
 {
   HANDLE p;
   LINE   *pLine;
-  int    row;
+  int    row, width;
   char   *pText;
+  LINENUMBER cln = m_begin_ln;
   
-  for (p = m_begin;  p;  p = pLine->next)
+  for (p = m_begin;  p;  p = pLine->next, cln++)
   {
     /* Dereference the line and its text ptr for the benefit of Mr. VM */
     MEM_DEREF_LINE(pLine, p);
@@ -59,25 +104,11 @@ pascal indent_block(m_begin, m_end, mode)
 
     if (pLine->numchars)
     {
-      /* Shifting the block rightwards */
-      if (mode == _RIGHT) 
-      { 
-        shift_right(pLine, pText, ShiftAmt);
-        MEM_DEREF(pText, pLine->text);    /* in case of realloc()  */
-        setmem(pText, ShiftAmt, ' ');    /* insert leading blanks */
-        pLine->numchars += ShiftAmt; 
-      } 
-
-      /* Shifting the block rightwards */
-      else  /* mode is _LEFT */
-      {
-        if (*pText == ' ' && pLine->numchars >= ShiftAmt)
-        { 
-          shift_left(pText, ShiftAmt, 0);
-          pLine->numchars -= ShiftAmt;
-          memset(pText + pLine->numchars, '\0', ShiftAmt);
-        }
-      } 
+      width = linecol(p, strspn(pText, " \t")) - 1;
+      if (mode == _RIGHT)
+        set_indent(p, cln, width + ShiftAmt);
+      else if (width > 0)                      /* there is something to cut */
+        set_indent(p, cln, max(width - ShiftAmt, 0));
       
       if (CurrWindow->win_visible && (row = is_on_screen(p)))
       {

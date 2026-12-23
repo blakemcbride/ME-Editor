@@ -27,6 +27,7 @@ BOOLEAN putting = NO;
 BOOLEAN DoMarkHighlight = YES;
 BOOLEAN DoMarkCmd = YES;
 
+extern unsigned char tab_filler; /* what a tab becomes if it must go */
 extern BOOLEAN AskForPutChoice; /* Prompt the user on a normal put? */
 
 
@@ -149,10 +150,6 @@ pascal clear_pickbuf(which, dflag)
     pb->lastlnum = 0;
   }
 }
-
-#ifdef PALMER
-#define DETABBED    4
-#endif
 
 /**********************************************/
 /* put - insert the pick buffer into the file */
@@ -284,24 +281,6 @@ pascal init_marker()
   m = &CurrBuffer->mark;
   if (m->nummarks)
   {
-#ifdef PALMER
-    /*
-      Go thru the marked lines and entab all lines which were detabbed
-    */
-    HANDLE line;
-    LINE   *pLine;
-    for (line = m_begin;  line;  MEM_DEREF_LINE(pLine,line), line=pLine->next)
-    {
-      MEM_DEREF_LINE(pLine, line);
-      if (pLine->flags & DETABBED)
-      {
-        entab_line(line);
-        pLine->flags &= ~DETABBED;
-      }
-      if (line == m_end) break;
-    }
-#endif /* PALMER */
-
     m->nummarks = 0;    /* do this so DrawAllWindows() will drop the */
     DrawAllWindows();       /*   highlighting from the marked line.  */
   }
@@ -343,10 +322,6 @@ pascal sort_marker()
   register MARK *m   = &CurrBuffer->mark;
   register int  rect = (m->marktype == RECT);   /* a rectangular operation ? */
 
-  HANDLE line;
-  LINE *pLine;
-  char *s;
-
   if (m->startmark.linenum <= currlinenum) {
     m_begin = m->startmark.mked_line;  bcol = m->startmark.mked_col;
     m_end   = currentline;             ecol = scr_col;
@@ -366,24 +341,6 @@ pascal sort_marker()
   m->startmark.mked_col  = bcol;
   m->endmark.mked_line   = m_end;
   m->endmark.mked_col    = ecol;
-  
-#ifdef PALMER
-  /*
-    Go thru the marked lines and detab all lines which contain tabs
-  */
-  for (line = m_begin;  line;  MEM_DEREF_LINE(pLine, line), line = pLine->next)
-  {
-    MEM_DEREF_LINE(pLine, line);
-    if (DOES_LINE_HAVE_TABS(pLine))
-    {
-      detab_line(line);
-      pLine->flags |= DETABBED;
-    }
-    else
-      pLine->flags &= ~DETABBED;
-    if (line == m_end) break;
-  }
-#endif /* PALMER */
 }
 
 
@@ -442,6 +399,66 @@ b:
 }
 
 
+/********************** COLUMNS AND TABS **************************/
+
+/* The marks are screen columns. The routines which move text work with    */
+/* 1-based positions in the text of a line, and these are not the same     */
+/* if the line has tabs.                                                   */
+
+/* text_pos - gives the position of the character which is at column col */
+COLNUMBER pascal text_pos(line, col)
+  HANDLE line;
+  COLNUMBER col;
+{
+  MEM_DEREF_LINE(LINE *pLine, line);
+  COLNUMBER endcol = linecol(line, pLine->numchars);
+
+  if (col > endcol)                    /* in the free space */
+    return pLine->numchars + (col - endcol) + 1;
+  return lineidx(line, col) + 1;
+}
+
+/* rect_expand_tabs - changes tabs to blanks where a rectangle needs it */
+/*   These are the tabs which are at least partly in the rectangle. If  */
+/*   the rectangle will be deleted, they are also the tabs after it     */
+/*   which would get another width.                                     */
+pascal rect_expand_tabs(line, cln, deleting)
+  HANDLE line;
+  LINENUMBER cln;
+  int deleting;
+{
+  MEM_DEREF_LINE(LINE *pLine, line);
+  char *pText;
+  COLNUMBER idx, col, next, width = ecol - bcol + 1;
+
+  if (!UseRealTabs || !DOES_LINE_HAVE_TABS(pLine))
+    return;
+
+  for (idx = 0, col = 1;  idx < pLine->numchars;  idx++, col = next)
+  {
+    MEM_DEREF(pText, pLine->text);
+    if (pText[idx] != '\t')
+    {
+      next = col + 1;
+      continue;
+    }
+
+    next = jap_ntabstop(col);
+    if (next <= bcol)
+      continue;
+    if (col > ecol &&
+        (!deleting || jap_ntabstop(col - width) == next - width))
+      continue;
+
+    UndoDelete(CurrBuffer, cln, col, "\t", 1);
+    UndoInsert(CurrBuffer, cln, col, NULL, next - col, YES);
+    pText[idx] = tab_filler;
+    BufPutc(line, col, tab_filler, next - col - 1, YES);
+    idx += next - col - 1;
+  }
+}
+
+
 /********************** MARKED DELETION ROUTINES ******************/
 
 pascal block_delete()
@@ -455,7 +472,8 @@ pascal block_delete()
   /* If we are marking a portion of 1 line, do the rectangular delete proc */
   if (m_begin == m_end)
   {
-    range_del_char(m_begin, cln, bcol, ecol, NO);
+    range_del_char(m_begin, cln, text_pos(m_begin, bcol),
+                                 text_pos(m_begin, ecol), NO);
     return;
   }
 
@@ -466,7 +484,8 @@ pascal block_delete()
   if (bcol == 1)       /* delete entire 1st marked line */
     PickDelLine(m_begin, cln++);
   else                /* delete the last part of the 1st marked line */
-    range_del_char(m_begin, cln++, bcol, pLine->numchars, NO);
+    range_del_char(m_begin, cln++, text_pos(m_begin, bcol),
+                                   pLine->numchars, NO);
 
   /* delete the rest of the lines until the last marked line */
   for (p = mbegin_next;  p && p != m_end;  p = PickDelLine(p, cln++))  ;
@@ -475,10 +494,10 @@ pascal block_delete()
   if (p == (HANDLE) NULL)
     return;
   MEM_DEREF_LINE(pLine, p);
-  if (ecol >= pLine->numchars)
+  if (text_pos(p, ecol) >= pLine->numchars)
     PickDelLine(p, cln);
   else
-    range_del_char(p, cln, 1, ecol, NO);
+    range_del_char(p, cln, 1, text_pos(p, ecol), NO);
 }
 
 
@@ -494,25 +513,28 @@ pascal rect_block_delete(blank)
   for (p = m_begin;  p;  p = pLine->next)
   {
     MEM_DEREF_LINE(pLine, p);
-    range_del_char(p, cln++, bcol, ecol, blank);
+    rect_expand_tabs(p, cln, !blank);
+    range_del_char(p, cln++, text_pos(p, bcol), text_pos(p, ecol), blank);
     if (p == m_end) break;
   }
 }
 
 
+/* range_del_char - deletes or blanks out a part of a line */
 pascal range_del_char(line, cln, scol, ecol, blank_it)
   HANDLE line;
   LINENUMBER cln;         /* line number of the line */
-  COLNUMBER  scol, ecol;
+  COLNUMBER  scol, ecol;  /* positions in the text, not columns */
   int blank_it;
 {
   MEM_DEREF_LINE(LINE *pLine, line);
   MEM_DEREF(char *pText, pLine->text);
   COLNUMBER n = pLine->numchars;
+  COLNUMBER col = linecol(line, scol - 1);        /* undo wants a column */
 
   if (blank_it)
   {
-    UndoInsert(CurrBuffer, cln, scol, pText+scol-1, ecol-scol+1, NO);
+    UndoInsert(CurrBuffer, cln, col, pText+scol-1, ecol-scol+1, NO);
     fill_with_char(pLine, pText + scol - 1, pText + ecol - 1, ' ');
     MEM_DEREF(pText, pLine->text);      /* in case we realloc()ed */
   }
@@ -521,7 +543,7 @@ pascal range_del_char(line, cln, scol, ecol, blank_it)
     if (scol <= n)   /* starting column not past the end of the line */
     {
       COLNUMBER dellen = (min(ecol,n) - scol + 1);
-      UndoDelete(CurrBuffer, cln, scol, pText+scol-1, dellen);
+      UndoDelete(CurrBuffer, cln, col, pText+scol-1, dellen);
       shift_left(pText, dellen, scol-1);
       memset(pText + n - dellen, '\0', dellen);
     }
@@ -566,7 +588,7 @@ pascal block_pick(which, dflag, copyflag, rect)
 
   if (m_begin == m_end)             /* we are doing only one line */
   {
-    pickchars(which, m_begin, bcol, ecol);
+    pickchars(which, m_begin, text_pos(m_begin, bcol), text_pos(m_begin, ecol));
     MEM_DEREF_LINE(pLine, m_begin);
     if (lineidx(m_begin,ecol) - lineidx(m_begin,bcol) < pLine->numchars) 
       mark_type[which] = PUSH;
@@ -575,13 +597,13 @@ pascal block_pick(which, dflag, copyflag, rect)
   {
     /* Pick all characters from line m_begin to line m_end */
     MEM_DEREF_LINE(pLine, m_begin);
-    pickchars(which, m_begin, bcol, linecol(m_begin,pLine->numchars));
+    pickchars(which, m_begin, text_pos(m_begin, bcol), pLine->numchars);
     for (p = pLine->next;  p && p != m_end;  p = pLine->next)
     {
       MEM_DEREF_LINE(pLine, p);
-      pickchars(which, p, 1, linecol(p, pLine->numchars));
+      pickchars(which, p, 1, pLine->numchars);
     }
-    pickchars(which, m_end, 1, ecol);
+    pickchars(which, m_end, 1, text_pos(m_end, ecol));
   }
 
   if (!copyflag) block_delete();
@@ -596,11 +618,11 @@ pascal rect_pick(which, copyflag)
   register LINE *pLine;
   char c;
 
-  /* Do pickchars() for the lines from m_begin to m_end */
+  /* Pick the columns from the lines from m_begin to m_end */
   for (p = m_begin;  p;  p = pLine->next)
   {
     MEM_DEREF_LINE(pLine, p);
-    pickchars(which, p, bcol, ecol);
+    rect_pickchars(which, p);
     if (p == m_end) break;
   }
 
@@ -612,7 +634,37 @@ pascal rect_pick(which, copyflag)
 }
 
 
+/* rect_pickchars - puts the marked columns of a line into the pickbuf. */
+/*   Tabs become blanks there, as the text can be put at any column.    */
+pascal rect_pickchars(which, line)
+  int  which;
+  HANDLE line;
+{
+  BUFINFO *pb = PickBuffer[which];
+  MEM_DEREF_LINE(LINE *pLine, line);
+  LINE   *pNewLine;
+  HANDLE p;
+  char   *pText, *cltext;
+  COLNUMBER col, idx, n = 0;
+
+  p = inject(init_line(ecol - bcol + 2), pb->lastline, pb);
+
+  MEM_DEREF_LINE(pNewLine, p);
+  MEM_DEREF(pText,  pNewLine->text);
+  MEM_DEREF(cltext, pLine->text);
+  for (col = bcol;  col <= ecol;  col++)
+  {
+    if ((idx = lineidx(line, col)) >= pLine->numchars)
+      break;
+    pText[n++] = (cltext[idx] == '\t') ? tab_filler : cltext[idx];
+  }
+  pText[n] = '\0';
+  pNewLine->numchars = strlen(pText);
+}
+
+
 /* pickchars - puts all chars from start to end into the pickbuf */
+/*   These are positions in the text, not columns.                */
 pascal pickchars(which, line, colStart, colEnd)
   int  which;
   COLNUMBER colStart, colEnd;
@@ -703,7 +755,7 @@ pascal highlight(rect)
   LINE     *pLine;
   register int row;
 
-  set_new_cl(m_begin, m_begin_ln, bcol, YES);
+  set_new_cl(m_begin, m_begin_ln, lineidx(m_begin, bcol) + 1, YES);
   REV_VIDEO;
   if (rect || m_begin == m_end)
   {
@@ -713,17 +765,18 @@ pascal highlight(rect)
 
   /* Highlight the first line of the marked region */
   MEM_DEREF_LINE(pLine, m_begin);
-  range_print(pLine, row = scr_row, bcol, linecol(m_begin, pLine->numchars-1));
+  range_print(m_begin, row = scr_row, bcol,
+                                linecol(m_begin, pLine->numchars) - 1);
 
   for (p=pLine->next;  p && ++row <= CurrWindow->bot_corner.row;  p=pLine->next)
   {
     MEM_DEREF_LINE(pLine, p);
     if (p == m_end) {                   /* Highlight the last line */
-      range_print(pLine, row, 1, ecol);
+      range_print(p, row, 1, ecol);
       break;
     }
     else
-      range_print(pLine, row, 1, linecol(p, pLine->numchars-1));
+      range_print(p, row, 1, linecol(p, pLine->numchars) - 1);
   }
 
 bye:
@@ -744,7 +797,7 @@ pascal rect_highlight()
   for (p = m_begin;  p && row <= CurrWindow->bot_corner.row;  p = pLine->next)
   {
     MEM_DEREF_LINE(pLine, p);
-    range_print(pLine, row++, bcol, ecol);
+    range_print(p, row++, bcol, ecol);
     if (p == m_end) break;
   }
 }

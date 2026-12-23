@@ -97,27 +97,41 @@ prmark:
 /*       We have the option of printing a blank when we encounter a  */
 /*       null character (useful when printing rectangular areas).    */
 pascal range_print(line, row, startcol, end)
-  LINE   *line;
+  HANDLE line;
   COLNUMBER startcol, end;
   int     row;
 {
   extern char ClrToEOL;
-  char   *str;
+  char   *str, buf[MAXCHARS + 256];
+  LINE   *pLine;
+  COLNUMBER col, idx;
+  int    n = 0;
 
   if (!end)  end = 1;
+  if (startcol < CurrWindow->left)     /* scrolled off to the left */
+    startcol = CurrWindow->left;
+  if (end > CurrWindow->right)
+    end = CurrWindow->right;
 
   if (startcol > end)
     return;
 
-  /* Display either all blanks or the line starting at 'startcol' */
-  MEM_DEREF(str, line->text);
-  str = (startcol > line->numchars) ? "" : str + startcol - 1;
+  /* Get the text of these columns, with the tabs changed to blanks */
+  MEM_DEREF_LINE(pLine, line);
+  MEM_DEREF(str, pLine->text);
+  for (col = startcol;  col <= end && n < sizeof(buf) - 1;  col++)
+  {
+    if ((idx = lineidx(line, col)) >= pLine->numchars)
+      break;
+    buf[n++] = (str[idx] == '\t') ? ' ' : str[idx];
+  }
+  buf[n] = '\0';
 
   ClrToEOL = YES;
   strdisp(row-1,
     CurrWindow->top_corner.col + (startcol-CurrWindow->left),
-    CurrWindow->top_corner.col + min(end-CurrWindow->left,CurrWindow->right-1),
-    CurrWindow->color, str);
+    CurrWindow->top_corner.col + (end-CurrWindow->left),
+    CurrWindow->color, buf);
   ClrToEOL = NO;
 }
 

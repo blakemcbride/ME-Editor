@@ -196,16 +196,7 @@ pascal DeleteToEndOfLine()
 
   if (len > 0)
   {
-    UNDOREC *u, *UndoCurrRecord();
     range_del_char(currentline, currlinenum, idx+1, pCL->numchars, NO);
-    /*
-      Since we call range_del_char() with the starting INDEX instead
-      of the column (we don't do Palmer's detab/entab stuff here), 
-      range_del_char() sends a "bad" column to UndoDelete(). We must
-      fetch that undo record and adjust the column to be the correct one.
-    */
-    if ((u = UndoCurrRecord(CurrBuffer)))
-      u->undo_column = scr_col;
     EREOL(CurrWindow->color, CurrWindow->bot_corner.col);
   }
 }

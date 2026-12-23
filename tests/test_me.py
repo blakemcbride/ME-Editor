@@ -231,6 +231,48 @@ def _(d):
           [b'0', b'2', b'3'])
 
 
+# Marking a block must not change the tabs
+T = b'all:\n\tcc a.c\t# x\n\tcc b.c\t\tyy\nlast\n'
+TX = b'X' + T[1:]
+M = [DOWN, MARK, DOWN, MARK]            # marks "\\tcc a.c\\t# x", "\\t"
+RM = [DOWN, SH_F7, DOWN, RIGHT, SH_F7]  # columns 1-3 or 1-9 of these lines
+for ta in (2, 8):
+    C = 'ta %d\ner 0\nai 0\n\n' % ta
+    def tabs(name, keys, after, before=T, C=C, ta=ta):
+        def f(d):
+            open(d + '/CONFIG.ME', 'w').write(C)
+            open(d + '/f', 'wb').write(before)
+            equal(Me(['f'], d, env={'ME': d}).keys(*keys).save(), 0)
+            equal(open(d + '/f', 'rb').read(), after)
+        TESTS.append(('tabs %d %s' % (ta, name), f))
+    HOMEX = [alt('g'), '1\r', 'X']
+    tabs('mark and escape', M + ['\x1b'] + HOMEX, TX)
+    tabs('mark and copy', M + ['c'] + HOMEX, TX)
+    tabs('mark rectangle and copy', RM + ['c'] + HOMEX, TX)
+    tabs('copy and paste', M[:3] + [END, MARK, 'c', alt('g'), '4\r', PASTE],
+         T[:-5] + T[5:-5] + b'last\n')
+    tabs('delete', M + ['d'], b'all:\ncc b.c\t\tyy\nlast\n')
+    tabs('delete within a line',
+         [DOWN, RIGHT, MARK, RIGHT, RIGHT, MARK, 'd'],
+         T.replace(b'cc a', b'a'))
+    tabs('delete within a line and undo',
+         [DOWN, RIGHT, MARK, RIGHT, RIGHT, MARK, 'd', UNDO], T)
+    tabs('delete to the end of line and undo',
+         [DOWN, RIGHT, '\x0b', UNDO], T)
+    tabs('rectangle deleted and undone', RM + ['d', 'd', UNDO], T)
+    tabs('rectangle blanked and undone', RM + ['d', 'b', UNDO], T)
+    tabs('write a block', M + ['w'] + ['\x15', BS, 'g\r'] + HOMEX, TX)
+    tabs('indent right and left', M + ['i', RIGHT, LEFT, '\r'] + HOMEX, TX)
+    tabs('indent right', M + ['i', RIGHT, '\r'],
+         T.replace(b'\tcc', b'\t\tcc' if ta == 2 else b'\t  cc'))
+    tabs('indent left', M + ['i', LEFT, '\r'],
+         T.replace(b'\tcc', b'cc' if ta == 2 else b'      cc'))
+tabs('rectangle of a tab stop', [DOWN, SH_F7, UP] + [RIGHT] * 7 + [SH_F7, 'd', 'd'],
+     b'8\tb\nq\n', b'01234567' b'8\tb\n\tq\n')
+edit('indent left one blank', b' abc\nabc\n   abc\n',
+     [MARK, DOWN, DOWN, MARK, 'i', LEFT, '\r'], b'abc\nabc\n abc\n')
+
+
 W = b'0123456789' * 13 + b'\n'
 for n in (30, 38, 40, 41):
     edit('narrow terminal %d' % n, W, [END, 'X', HOME, 'Y', END, LEFT, 'Z'],

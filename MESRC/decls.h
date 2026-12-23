@@ -384,13 +384,20 @@ extern  int pascal block_pick(int which,int dflag,int copyflag,int rect);
 extern  int pascal rect_pick(int which,int copyflag);
 #ifdef VM
 extern  int pascal pickchars(int which,HANDLE line,COLNUMBER start,COLNUMBER end);
+extern  int pascal rect_pickchars(int which,HANDLE line);
+extern  COLNUMBER pascal text_pos(HANDLE line,COLNUMBER col);
+extern  int pascal rect_expand_tabs(HANDLE line,LINENUMBER cln,int deleting);
 #else
 extern  int pascal pickchars(int which,struct buf *line,int start,int end);
 #endif
 extern  int pascal block_write(int which,int rect);
 extern  int pascal highlight(int rect);
 extern  int pascal rect_highlight(void);
+#ifdef VM
+extern  int pascal range_print(HANDLE line,int row,COLNUMBER startcol,COLNUMBER end);
+#else
 extern  int pascal range_print(struct buf *line,int row,COLNUMBER startcol,COLNUMBER end);
+#endif
 extern  int pascal block_indent(void);
 #ifdef VM
 extern  int pascal indent_block(HANDLE m_begin,HANDLE m_end,int mode);
