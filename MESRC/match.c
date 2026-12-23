@@ -219,6 +219,8 @@ int pascal matchaline(line, pos, pat, dir)
 } /* match_a_line */
 
 
+static int EolMatched = NO;     /* did the last match look at the line's end? */
+
 /* match_one_line - tries to find at match just in one line starting at col */
 int pascal match_one_line(lin, col, endcol, pat, dir)
   register char *lin, *pat;
@@ -259,6 +261,7 @@ int pascal match_one_line(lin, col, endcol, pat, dir)
   {
 #ifdef NEWGREP
     hEndingLine = hStartLine;   /* a failed match may have changed it */
+    EolMatched = NO;
     if ((result = amatch(lin, col, pat, 0)) >= 0)
 #else
     AltIndex = 0;
@@ -272,6 +275,20 @@ int pascal match_one_line(lin, col, endcol, pat, dir)
   }
 
   hEndingLine = hStartLine;
+
+#ifdef UNIX
+  /* A pattern like 'x*$' also matches the empty text at the end of a line */
+  if (dir && col >= 0)
+  {
+    EolMatched = NO;
+    if ((result = amatch(lin, col, pat, 0)) >= 0 && EolMatched)
+    {
+      *endcol = result;
+      return(col);
+    }
+    hEndingLine = hStartLine;
+  }
+#endif
 
   /* A bug in the software tools implementation is the inability to */
   /* recognize the pattern '^$' (a line with nothing on it). Fix it!*/
@@ -362,7 +379,10 @@ int pascal omatch(lin, i, pat, j)
     case CHAR : if (c == next_patc) bump = 1;  break;
     case '^'  : return((i == 0) ? 0 : ERR);
 #ifdef NEWGREP
-    case '$'  : return((c == '\0') ? i : ERR);
+    case '$'  : if (c != '\0')
+                  return(ERR);
+                EolMatched = YES;
+                return(i);
     case '?'  : if (c) bump = 1;               break;
 #else
     case '?'  : bump = 1;                      break;
@@ -1225,6 +1245,10 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
       if (!dir)  pos--; /* if subbing backwards, move back a column */
       else if (PatHasMetachars && pat[0] == '$' && !pat[1])
         pos = ERR;      /* there is only one end on each line       */
+#ifdef UNIX
+      else if (PatHasMetachars && EolMatched && pos >= (int) p->numchars)
+        pos = ERR;
+#endif
     }
 
     /* If user wants to stop or if there are no more lines left, quit */

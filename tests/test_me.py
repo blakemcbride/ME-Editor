@@ -627,6 +627,13 @@ macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '
       'prevword(); insert("X"); }', b'one two\n\n\n\n', [], b'one Xtwo\n\n\n\n')
+for pat, want in (('x*$', b'aY\nbY\nY\ncxxdY\n'), ('$', b'axxxY\nbxY\nY\ncxxdY\n'),
+                  ('^x*$', b'axxx\nbx\nY\ncxxd\n'), ('xx*$', b'aY\nbY\n\ncxxd\n'),
+                  ('[a-c]*$', b'axxxY\nbxY\nY\ncxxdY\n')):
+    macro('replace key ' + pat, 't() { gobof(); fsubst("%s", "Y", 0); }' % pat,
+          b'axxx\nbx\n\ncxxd\n', [], want)
+macro('search key x*$', 't() { gobof(); fsearch("x*$"); insert("|"); '
+      'down(); setcol(1); fsearch("x*$"); insert("|"); }', b'ab\ncx\n', [], b'ab|\nc|x\n')
 macro('bookmark', 't() { down(); bookmark("a"); bookmark("B"); gobof(); '
       'goline("a"); insert("X"); }', A, ['Y'], b'one\nXY' + A[5:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
