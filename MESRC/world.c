@@ -216,6 +216,25 @@ pascal new_currfile(fname)
 {
   register LINE *p;
   WINDOW *oldwindow;
+#ifdef UNIX
+  BUFINFO *b = NULL;
+  MY_FILE *f;
+  char    name[MAXCHARS];
+
+  /* A file which is open already must not get a second buffer, as the */
+  /* changes in one of them would be lost. "$n" is a pick buffer.      */
+  if (*fname && !(fname[0] == '$' && isdigit(fname[1]) && !fname[2]))
+  {
+    me_strncpy0(name, fname, sizeof(name));
+    if ((f = BufferOpenFile(name)) != NULL)     /* which looks in $MEPATH */
+      my_close(f);
+    if ((b = find_bfname(name)) != NULL && b == CurrBuffer)
+      if (IS_STATE(STARTING_UP))                /* named twice */
+        return(YES);
+      else
+        fname = "";                             /* another window for it */
+  }
+#endif
 
   HOLD_OFF_BACKUPS       // (DON)
 
@@ -237,6 +256,14 @@ pascal new_currfile(fname)
     DrawAllWindows();
   }
   else                         /* spliting on a different file */
+#ifdef UNIX
+    if (b)
+    {
+      show_buffer(b->buf_id);           /* go to its window */
+      Show_All_Status_Lines();
+    }
+    else
+#endif
     show_buffer(create_buffer(fname));
 
   RESTORE_BACKUPS          // (DON)

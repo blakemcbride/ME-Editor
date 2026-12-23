@@ -441,6 +441,45 @@ def _(d):
     equal(os.path.exists(d + '/f.bak'), False)
 
 
+def open_twice(args, keys, name='f', before=A):
+    """X and Y are typed into what is one file; both must be in it"""
+    def f(d):
+        os.mkdir(d + '/s')
+        for n in (name, 'g') if before else ('g',):
+            open(d + '/' + n, 'wb').write(before or A)
+        m = Me(args, d, env={'ME': ROOT, 'MEPATH': d + '/s'})
+        m.keys(*[k.replace('$D', d) for k in keys])
+        try:
+            for i in range(3):          # one for each window
+                seen = len(m.text())
+                m.keys(EXIT)
+                if 'save it?' in m.text()[seen:]:
+                    m.keys('y')
+        except AssertionError:          # it ended at the last window
+            pass
+        equal(m.end(), 0)
+        got = open(d + '/' + name, 'rb').read()
+        equal([got.count(b'X'), got.count(b'Y')], [1, 1])
+        equal(open(d + '/g', 'rb').read(), A)
+    return f
+
+
+ALT2 = alt('2')
+for n, args, keys in (
+        ('./f', ['f'], [INS, 'X', ALT2, './f\r', 'Y']),
+        ('f', ['f'], [INS, 'X', ALT2, 'f\r', 'Y']),
+        ('full path', ['f'], [INS, 'X', alt('4'), '$D/f\r', 'Y']),
+        ('path with ..', ['f'], [INS, 'X', ALT2, 's/../f\r', 'Y']),
+        ('from another window', ['f', 'g'],
+         [ALT2, './f\r', INS, 'X', '\x0e', ALT2, 'f\r', 'Y']),
+        ('twice on the command line', ['f', './f'], [INS, 'X', 'Y'])):
+    TESTS.append(('file opened twice, ' + n, open_twice(args, keys)))
+TESTS.append(('file opened twice, new', open_twice(
+    ['n'], [INS, 'X', ALT2, './n\r', 'Y'], 'n', None)))
+TESTS.append(('file opened twice, in MEPATH', open_twice(
+    ['f'], [INS, 'X', ALT2, 'f\r', 'Y'], 's/f')))
+
+
 edit('save, then delete the only line', b'abc\n', ['X', WRITE, '\r', DELLINE],
      b'')
 
@@ -584,6 +623,8 @@ for name, loop in (
 macro('decimal codes', 't() { insert("\\065\\66\\0067x\\0689\\2551"); '
       'insert(chr(\'\\065\')); insert(itoa(\'\\0\')); insert("\\65"); }',
       A, [], b'ABCxD9\xff1A0A' + A)
+macro('find_buffer by another name',
+      't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('bookmark', 't() { down(); bookmark("a"); bookmark("B"); gobof(); '
       'goline("a"); insert("X"); }', A, ['Y'], b'one\nXY' + A[5:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],

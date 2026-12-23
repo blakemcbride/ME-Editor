@@ -246,6 +246,42 @@ MY_FILE *pascal sysfile_open(fname, mode)
 }
 
 
+/* same_dir - are the directories of two file names the same? */
+static int same_dir(char *a, char *b)
+{
+  char da[MAXCHARS], db[MAXCHARS], *s;
+  struct stat sa, sb;
+
+  me_strncpy0(da, a, sizeof(da));
+  me_strncpy0(db, b, sizeof(db));
+  if ((s = strrchr(da, '/')) != NULL)  s[1] = '\0';  else strcpy(da, ".");
+  if ((s = strrchr(db, '/')) != NULL)  s[1] = '\0';  else strcpy(db, ".");
+  return stat(da, &sa) == 0 && stat(db, &sb) == 0 &&
+         sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino;
+}
+
+/* same_file - do two names, perhaps written differently, mean one file? */
+int same_file(char *a, char *b)
+{
+  struct stat sa, sb;
+  char *na, *nb;
+  int  ra, rb;
+
+  if (!strcmp(a, b))
+    return YES;
+  ra = stat(a, &sa);
+  rb = stat(b, &sb);
+  if (ra == 0 && rb == 0)
+    return sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino;
+  if (ra == 0 || rb == 0)
+    return NO;
+
+  /* Neither of them exists yet */
+  na = (na = strrchr(a, '/')) ? na + 1 : a;
+  nb = (nb = strrchr(b, '/')) ? nb + 1 : b;
+  return !strcmp(na, nb) && same_dir(a, b);
+}
+
 /* copy_file - copies a file, giving the copy the same permissions */
 int copy_file(char *src, char *dest)
 {

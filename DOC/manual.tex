@@ -823,7 +823,7 @@ replacement is shown; otherwise erase it first.
 \key{Shift-F10} & Insert a file above the current line.\\
 \key{Alt-W} & Write the marked lines or the pick buffer to a file.\\
 \key{Ctrl-F10} & Change the name of the file being edited.\\
-\key{Alt-2}, \key{Alt-4} & Open another file in a new window.\\
+\key{Alt-2}, \key{Alt-4} & Open another file in a new window. If it is open in some window already, ME goes there.\\
 \key{Esc} \key{Ctrl-D} & Leave this file and edit another in the same window.\\
 \key{Ctrl-D} & Close the window, or exit from the last one.\\
 \end{keys}
@@ -2155,7 +2155,7 @@ Reads a file into a new buffer, or makes an empty one if there is no such file. 
 id. A second call for the same file makes a second buffer, so try \texttt{find\_buffer} first.
 \texttt{"\$0"} to \texttt{"\$9"} give the pick buffers, whose ids are negative.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{find\_buffer}{string file}\end{tabular}}]\index{findbuffer@\texttt{find\_buffer}}
-Id of the buffer with this file. The name must be written as when it was opened.
+Id of the buffer with this file. The name may be written in another way than when it was opened, as \texttt{./f} for \texttt{f}.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{next\_buffer}{int id}\end{tabular}}]\index{nextbuffer@\texttt{next\_buffer}}
 The one after it. After the last comes the first again.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{setcurrbuf}{int id}\end{tabular}}]\index{setcurrbuf@\texttt{setcurrbuf}}

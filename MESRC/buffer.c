@@ -56,6 +56,11 @@ BUFINFO *pascal find_bfname(name)
   if (!name)  return(NULL);
 
   for (b = BufferList;  b && FILENAME_CMP(b->filename, name);  b = b->next_buf)  ;
+#ifdef UNIX
+  if (!b)               /* perhaps it was opened by another name, like ./name */
+    for (b = BufferList;  b && !(b->filename && same_file(b->filename, name));
+         b = b->next_buf)  ;
+#endif
   return (b);     /* b is either NULL or the correct buffer */
 }
 
