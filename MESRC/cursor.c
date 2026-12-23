@@ -551,7 +551,9 @@ pascal prev_word()
   {
     end_of_line();
     pos = abs_pos(currentline, scr_col);
-    pos--;
+    MEM_DEREF(pText, pCL->text);
+    if (pos > pText)            /* there is nothing before an empty line */
+      pos--;
     moved = YES;
   }
 

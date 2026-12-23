@@ -625,6 +625,8 @@ macro('decimal codes', 't() { insert("\\065\\66\\0067x\\0689\\2551"); '
       A, [], b'ABCxD9\xff1A0A' + A)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
+macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '
+      'prevword(); insert("X"); }', b'one two\n\n\n\n', [], b'one Xtwo\n\n\n\n')
 macro('bookmark', 't() { down(); bookmark("a"); bookmark("B"); gobof(); '
       'goline("a"); insert("X"); }', A, ['Y'], b'one\nXY' + A[5:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
