@@ -524,6 +524,18 @@ compiler('error leaves no file', 't()\n{\n  goto x;\n}\n',
          'T(4) : Undefined label x', 1)
 
 
+def nested(n):
+    return 't() { insert(' + 'itoa(atoi(' * n + '"7"' + '))' * n + '); }\n'
+
+
+compiler('calls nested 11 deep', nested(5),
+         'T(1) : Function calls are nested too deep', 1)
+compiler('calls nested 9 deep', nested(4),
+         'The compiled macro is in file T.exm', 0)
+compiler('calls nested 10 deep', nested(4).replace('"7"', 'chr(55)'),
+         'The compiled macro is in file T.exm', 0)
+
+
 def macro(name, source, text, keys, want, message=''):
     """F11 runs t() of the macro, then the keys follow"""
     def f(d):

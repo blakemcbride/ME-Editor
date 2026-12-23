@@ -98,10 +98,7 @@ typedef int yytabelem;
 setup_call()
 {
   if (++funclevel >= MAXFUNCLEVEL)
-  {
-    fprintf(stderr, "MAXIMUM NESTING OF FUNCTIONS EXCEEDED\n");
-    return(1);
-  }
+    execerror("Function calls are nested too deep", NULL);
   numargs[funclevel]  = 0;
   calltype[funclevel] = TypeOfCall;
 }
