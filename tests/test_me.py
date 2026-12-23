@@ -764,6 +764,25 @@ for n, code, want in (
           want + A)
 macro('long division by zero', 'long a;\nt() { a = 1; a = a / 0; }',
       A, [' ', 'X'], b'X' + A[1:], 'Division by zero')
+# The bookmarks a and b are in two lines, some lines go away and come back
+for n, a, b, code in (
+        ('its line', 2, 4, 'goline(2); delline();'),
+        ('the first line', 1, 2, 'goline(1); delline();'),
+        ('the last line', 5, 4, 'goline(5); delline();'),
+        ('the line before it', 3, 5, 'goline(2); delline();'),
+        ('three lines', 2, 4, 'goline(2); delline(); delline(); delline();'),
+        ('the end', 4, 5, 'goline(4); delline(); delline();'),
+        ('all lines', 1, 5, 'gobof(); for (i=0; i<5; i++) delline();'),
+        ('a line break', 3, 2, 'goline(2); goeol(); delchar();'),
+        ('a line break backwards', 3, 4, 'goline(3); setcol(1); backspace();')):
+    macro('undo keeps the bookmark, ' + n,
+          'int i;\nt() { goline(%d); setcol(2); bookmark("a"); goline(%d); '
+          'setcol(3); bookmark("b"); %s for (i = 0; i < 9 && '
+          'lastlinenum() < 5; i++) command(136); goline("a"); insert("X"); goline("b"); '
+          'insert("Y"); }' % (a, b, code), A, [],
+          b''.join((l[:1] + b'X' + l[1:] if i == a else
+                    l[:2] + b'Y' + l[2:] if i == b else l)
+                   for i, l in enumerate(A.splitlines(True), 1)))
 macro('bookmark', 't() { down(); bookmark("a"); bookmark("B"); gobof(); '
       'goline("a"); insert("X"); }', A, ['Y'], b'one\nXY' + A[5:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],

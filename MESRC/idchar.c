@@ -96,6 +96,9 @@ pascal DeleteChar()
     if (!txt[pos = lineidx(currentline,scr_col)])
     {  /* deleting a NULL character (end of line)*/
       if (currentline != lastline) {
+#ifdef UNIX
+        UndoLoseMarks(CurrBuffer, pCL->next, 1);
+#endif
         UndoDelete(CurrBuffer, currlinenum, scr_col, "\n", 1);
         /* To join lines, go to the beginning of the next line & then join */
         down();
@@ -154,6 +157,9 @@ pascal Backspace()
     {
       if (currentline == firstline)
         break;
+#ifdef UNIX
+      UndoLoseMarks(CurrBuffer, currentline, 1);
+#endif
       join_lines();
       UndoDelete(CurrBuffer, currlinenum, scr_col, "\n", 1);
     }

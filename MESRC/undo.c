@@ -214,6 +214,53 @@ UndoSeal(buffer)
 #endif /* UNDO */
 }
 
+#ifdef UNIX
+/* UndoLoseMarks - called before a line is deleted. Notes which bookmarks it  */
+/*   has, and where its text will be among the saved text. If 'add' is 1 then */
+/*   what is saved next is the line break before the line.                    */
+UndoLoseMarks(buffer, hLine, add)
+  BUFINFO *buffer;
+  HANDLE  hLine;
+  int     add;
+{
+  int c;
+
+  if (!UndoEnable || IsUndoing || buffer->undo_info == NULL)
+    return;
+  for (c = 0;  c < MAXBOOKMKS;  c++)
+    if (hLine && buffer->bookmarks[c].mked_line == hLine)
+    {
+      buffer->lostmarks[c].is_lost = YES;
+      buffer->lostmarks[c].add     = add;
+      buffer->lostmarks[c].serial  = buffer->undo_info->total;
+    }
+}
+
+/* UndoFindMarks - gives the lines which an undo has restored their bookmarks */
+static UndoFindMarks(uinfo, urec)
+  UNDOINFO *uinfo;
+  UNDOREC  *urec;
+{
+  struct lostmark *lost = CurrBuffer->lostmarks;
+  LINENUMBER line;
+  long s;
+  int  c;
+
+  for (c = 0;  c < MAXBOOKMKS;  c++)
+    if (lost[c].is_lost && lost[c].serial >= urec->undo_serial &&
+                    lost[c].serial < urec->undo_serial + urec->undo_numchars)
+    {
+      line = urec->undo_linenum + lost[c].add;
+      for (s = urec->undo_serial;  s < lost[c].serial;  s++)
+        if (uinfo->undoBuf->qdata[UndoTextIndex(uinfo, s)] == '\n')
+          line++;
+      CurrBuffer->bookmarks[c].mked_line =
+                                    getnext(CurrBuffer->firstline, line-1);
+      lost[c].is_lost = NO;
+    }
+}
+#endif
+
 /* UndoDelLine - this is called before a whole line is deleted. It is kept  */
 /*   as if the text and the line break were deleted. So consecutive lines   */
 /*   share a record.                                                        */
@@ -231,8 +278,15 @@ UndoDelLine(buffer, linenum, hLine)
   {                                    /* goes away is the one before it */
     MEM_DEREF_LINE(pPrev, pLine->prev);
     col = linecol(pLine->prev, pPrev->numchars);
+#ifdef UNIX
+    UndoLoseMarks(buffer, hLine, 1);
+#endif
     UndoDelete(buffer, --linenum, col, "\n", 1);
   }
+#ifdef UNIX
+  else
+    UndoLoseMarks(buffer, hLine, 0);
+#endif
 
   MEM_DEREF_LINE(pLine, hLine);
   MEM_DEREF(szText, pLine->text);
@@ -458,6 +512,10 @@ int pascal DoUndo()
   char     charbuf[257];
   int      oldhead;
   int      len, start, nbreaks;
+#ifdef UNIX
+  HANDLE   hStart;
+  int      moves;
+#endif
 
 
   if ((uinfo = CurrBuffer->undo_info) == NULL)
@@ -534,6 +592,15 @@ int pascal DoUndo()
         MAKE_LINE_BAD(scr_row);
   insert_em:
         nbreaks = 0;
+#ifdef UNIX
+        /* Bookmarks of text which will move down to a new line go with it */
+        hStart = currentline;
+        MEM_DEREF_LINE(LINE *pStart, hStart);
+        moves = lineidx(hStart, urec->undo_column) < pStart->numchars ||
+                (urec->undo_column == 1 && urec->undo_numchars > 0 &&
+                 uinfo->undoBuf->qdata[UndoTextIndex(uinfo,
+                     urec->undo_serial + urec->undo_numchars - 1)] == '\n');
+#endif
         oldhead = uinfo->undoBuf->qhead;
         for (i = urec->undo_numchars;  i > 0;  i -= sizeof(charbuf)-1)
         {
@@ -572,6 +639,19 @@ int pascal DoUndo()
             }
           }
         }
+#ifdef UNIX
+        if (nbreaks && moves)
+          for (i = 0;  i < MAXBOOKMKS;  i++)
+          {
+            struct markpoint *m = &CurrBuffer->bookmarks[i];
+            if (m->mked_line == hStart && m->mked_col >= urec->undo_column)
+            {
+              m->mked_line = currentline;
+              m->mked_col += scr_col - urec->undo_column;
+            }
+          }
+        UndoFindMarks(uinfo, urec);
+#endif
         /* The text is now off the end of the queue */
         uinfo->undoBuf->qhead = UndoTextIndex(uinfo, urec->undo_serial);
         uinfo->total = urec->undo_serial;

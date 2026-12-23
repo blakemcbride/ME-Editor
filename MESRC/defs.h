@@ -354,6 +354,12 @@ typedef struct _bufinfo
 #define FILE_NO_FINAL_NL 0x0002 /* the last line has no line end */
   long   disk_size,             /* what the file was like when we read or */
          disk_sec, disk_nsec;   /*   wrote it; the size is -1 if none     */
+  struct lostmark               /* bookmarks of deleted lines, for undo:  */
+  {
+    BOOLEAN is_lost;
+    int     add;                /* 1 if the line starts after the char    */
+    long    serial;             /* which char of the undo text it is      */
+  } lostmarks[MAXBOOKMKS];
 #endif
 } BUFINFO;
 

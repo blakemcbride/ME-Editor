@@ -83,6 +83,9 @@ pascal _set_bookmark(i)
 {
   register struct markpoint *m = &CurrBuffer->bookmarks[i];
 
+#ifdef UNIX
+  CurrBuffer->lostmarks[i].is_lost = NO;
+#endif
   m->mked_line = currentline;
   m->linenum   = currlinenum;
   m->mked_col  = scr_col;
