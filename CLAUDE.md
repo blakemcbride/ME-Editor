@@ -13,6 +13,7 @@ The code is proprietary. `LICENSE` and `README.SRC` prohibit redistributing the 
 - `MACROS/` - sample macro sources in ME's C-like language (no file extension)
 - `HELP/`, `MACROS/HELP/` - runtime help pages `MEHELP.n`
 - `CHANGES.22` - 2.2 release notes; the best documentation of options, environment variables, hooks and macro functions
+- `DOC/manual.tex` - the user's manual: tutorial, reference and macro language; `make manual` writes `build/manual.pdf`. Blocks after `%!macro NAME` are complete macros and should compile
 - `CONFIG.ME` - runtime defaults, as two-letter option codes
 - `tests/` - the test suite
 
@@ -23,6 +24,7 @@ Files used by the Linux build have lowercase names and LF line endings. Uppercas
 ```
 make            # build/me and build/maccomp (needs gcc and ncursesw)
 make check      # also compiles the sample macros, then runs the tests
+make manual     # build/manual.pdf from DOC/manual.tex (needs LaTeX)
 make install    # PREFIX=/usr/local, DESTDIR supported
 python3 tests/test_me.py undo           # only tests with "undo" in the name
 make B=/tmp/asan OPT="-O1 -g -fsanitize=address,undefined"
@@ -96,7 +98,7 @@ A macro can call three kinds of built-in, each registered differently:
 2. Primitives: `primitives[]` in `COMPSRC/intlex.c` (names) and `primitives[]` in `MESRC/intfunc.c` (implementations). They are matched by position, so an entry must go at the same index in both. Inserting one invalidates existing `.EXM` files.
 3. C functions: `C_functions[]` in `cfunctbl.c`, looked up by name at run time. This is the simplest way to add a function, as the compiler does not change.
 
-The compiler and editor each have their own copy of `int.h` and `ytab.h`, which differ slightly. On Linux both use `MESRC/keys.h` for the key codes; `mekeys.h` in `MACROS/` is a copy for macros. F11 and F12 have different codes on Linux. Token values double as p-code opcodes, so they must agree, and the interpreter relies on the order EQ, NE, GT, GE, LT, LE.
+The compiler and editor each have their own copy of `int.h` and `ytab.h`, which differ slightly. On Linux both use `MESRC/keys.h` for the key codes; `mekeys.h` in `MACROS/` is a copy for macros. F11 and F12 have different codes on Linux, and CTRL-N, CTRL-P and CTRL-K are extra keys for `nextwindow`, `prevwindow` and `deleol`. Token values double as p-code opcodes, so they must agree, and the interpreter relies on the order EQ, NE, GT, GE, LT, LE.
 
 ### Portability
 

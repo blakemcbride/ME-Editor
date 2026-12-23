@@ -20,6 +20,11 @@ EDFUNCTIONS EdFunctions[] =
  4,   "exit",                 ExitEditor,
  5,   "toggle_ega",           set43,
  8,   "backspace",            Backspace,
+#ifdef UNIX     /* terminals do not send the original keys of these three */
+ 11,  "deleol",               DeleteToEndOfLine,    /* <CTRL> K */
+ 14,  "nextwindow",           GotoNextWindow,       /* <CTRL> N */
+ 16,  "prevwindow",           GotoPrevWindow,       /* <CTRL> P */
+#endif
  23,  "wordwrap",             toggle_wordwrap,
  24,  "capture_dos",          dostrap,
  27,  "escape",               EscapeCommand,
@@ -521,6 +526,30 @@ KEYSTROKE *pascal KeymapTraverse(keys, create_new)
   return ks;
 }
 
+#ifdef UNIX
+/* NeedBuffer - a macro may run before there is a file, as when its init()  */
+/*   is executed by "me -lMACRO file". It must not use the text then.       */
+void NeedBuffer()
+{
+  if (!CurrBuffer)
+    execerror("The macro needs a file, but none is open yet");
+}
+
+/* CheckCommand - the same for an editor command; these work without a file */
+void CheckCommand(int keynum)
+{
+  static UCHAR no_file_needed[] =
+  {
+    4, 5, 8, 23, 24, 27, 128, 132, 147, 148, 153, 157, 162, 167, 173,
+    175, 176, 178, 189, 190, 208, 214, 215, 228, 229, 232, 236, 241,
+    242, 248, 250, 254
+  };
+
+  if (!memchr(no_file_needed, keynum, sizeof(no_file_needed)))
+    NeedBuffer();
+}
+#endif
+
 pascal CommandDispatch()
 {
   register int c, i;
@@ -549,6 +578,11 @@ pascal CommandDispatch()
 
       if (EightBitAccept && (c & 0x80) && (cmd != ToggleSevenBit))
         cmd = self_insert;
+
+#ifdef UNIX
+      if (i >= 0)
+        CheckCommand(cmd == self_insert ? SELF_INSERT_FUNC : EdFunctions[i].keynum);
+#endif
 
       if (cmd != DoUndo)
         UndoStartCommand(CurrBuffer);

@@ -214,6 +214,41 @@ def _(d):
     equal(open(d + '/f', 'rb').read(), b'/***\n*ab*c\n*de*f\n***/\n\n')
 
 
+edit('key delete to end of line', b'one two\nx\n', [RIGHT, '\x0b'], b'o\nx\n')
+
+
+@test('key next and previous window')
+def _(d):
+    for n in 'fgh':
+        open(d + '/' + n, 'wb').write(A)
+    m = Me(['f', 'g', 'h'], d)
+    m.keys('0', '\x0e', '1', '\x0e', '2', '\x10', LEFT, '3')
+    for n in range(3):
+        m.keys(WRITE, '\r', '\x0e')
+    m.p.kill()
+    m.p.wait()
+    equal(sorted(open(d + '/' + n, 'rb').read()[:1] for n in 'fgh'),
+          [b'0', b'2', b'3'])
+
+
+def no_file_test(call):
+    def f(d):
+        open(d + '/f', 'wb').write(A)
+        open(d + '/T', 'w').write('init()\n{\n  %s;\n}\n' % call)
+        subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
+                       capture_output=True, timeout=10)
+        m = Me(['-lT', 'f'], d)
+        equal('none is open yet' in m.text(), True)
+        equal(m.keys(' ', 'X').save(), 0)
+        equal(open(d + '/f', 'rb').read(), b'X' + A[1:])
+    return f
+
+
+for call in ('insert("x")', 'gobof()', 'currline()', 'command(187)',
+             'fast_insert("x")'):
+    TESTS.append(('macro without a file ' + call, no_file_test(call)))
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

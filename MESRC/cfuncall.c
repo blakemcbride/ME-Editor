@@ -102,6 +102,11 @@ pascal Cfunc_call(progname, nargs)
     }
   }
 
+#ifdef UNIX
+  if (!strcmp(progname, "fast_insert"))
+    NeedBuffer();
+#endif
+
   if (nargs > 8)
     execerror("Too many arguments to a C function");
 

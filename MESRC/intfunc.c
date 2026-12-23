@@ -110,6 +110,15 @@ PRIM_INFO primitives[] =
 
 #define NUM_PRIMITIVES	(sizeof(primitives) / sizeof(PRIM_INFO))
 
+#ifdef UNIX
+/* The primitives which cannot be used before there is a file */
+static int (pascal *text_prims[])() =
+{
+  p_block_cmd, p_buf_modified, p_col_cmd, p_create_window, p_currchar,
+  p_currtext, p_filename, p_is_eof, p_is_eol, p_is_linemarked, p_markcol,
+  p_markline, p_save_pos, p_setcol
+};
+#endif
 
 pascal do_args(funccode, nargs)
   int  funccode;
@@ -124,6 +133,11 @@ pascal do_args(funccode, nargs)
   int	is_varargs;
 
   prim = &primitives[funccode-1];
+#ifdef UNIX
+  for (i = 0;  i < sizeof(text_prims)/sizeof(text_prims[0]);  i++)
+    if (prim->func == text_prims[i])
+      NeedBuffer();
+#endif
   is_varargs = (prim->numargs == VARARGS);
 
   if (nargs != prim->numargs && !is_varargs)
@@ -177,6 +191,10 @@ pascal do_edfunc(funccode, nargs)
   DATUM *d;
   char nbuf[30];
   char *insstr = "";
+
+#ifdef UNIX
+  CheckCommand(funccode);
+#endif
 
   /* See if we are processing an insert() command */
   inscmd = (funccode == _INSCHAR);
@@ -840,7 +858,7 @@ pascal p_set_wincolor(arglist)
 
 cdecl p_get_wincolor()		/* This is an external C function */
 {
-  return CurrWindow->color;
+  return CurrWindow ? CurrWindow->color : 0;
 }
 
 cdecl p_get_winid()

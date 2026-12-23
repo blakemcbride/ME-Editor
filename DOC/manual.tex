@@ -1,0 +1,1799 @@
+% ME 2.2 User's Manual.  Build with "make manual" in the directory above.
+% The code blocks which follow a "%!macro NAME" line are complete macro files.
+\documentclass[11pt,oneside]{report}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype}
+\usepackage[letterpaper,margin=1in]{geometry}
+\usepackage{fancyvrb,booktabs,longtable,array,enumitem,makeidx,titlesec}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks,bookmarksnumbered]{hyperref}
+\hypersetup{pdftitle={ME 2.2 User's Manual}}
+\makeindex
+\usepackage{etoolbox,needspace}
+\pretocmd{\section}{\Needspace{10\baselineskip}}{}{}
+\pretocmd{\subsection}{\Needspace{10\baselineskip}}{}{}
+\makeatletter
+\renewcommand*\l@section{\@dottedtocline{1}{1.5em}{2.9em}}
+\makeatother
+\titleformat{\chapter}{\normalfont\huge\bfseries}{\thechapter}{0.7em}{}
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt plus 2pt}
+\setlist{nosep,leftmargin=1.6em}
+\emergencystretch=2em
+\newcommand{\key}[1]{\mbox{\textsf{\small[#1]}}}
+\newcommand{\cmd}[1]{\texttt{#1}\index{#1@\texttt{#1}}}
+\newcommand{\file}[1]{\texttt{#1}}
+\newcommand{\opt}[1]{\texttt{#1}}
+\newcommand{\scr}[1]{\texttt{#1}}
+\newcommand{\bs}{\textbackslash}
+\newcommand{\hd}[1]{\textbf{#1}}
+\DefineVerbatimEnvironment{code}{Verbatim}{fontsize=\small,xleftmargin=1.5em}
+\newtcolorbox{note}{colback=black!4,colframe=black!45,boxrule=0.4pt,arc=1pt,
+  left=6pt,right=6pt,top=4pt,bottom=4pt}
+\newenvironment{keys}{\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.27\linewidth}
+  >{\raggedright\arraybackslash}p{0.68\linewidth}@{}}\toprule}{\bottomrule\end{longtable}}
+\newenvironment{funcs}{\begin{longtable}{@{}>{\ttfamily\small\raggedright\arraybackslash}p{0.40\linewidth}
+  >{\raggedright\arraybackslash}p{0.55\linewidth}@{}}\toprule}{\bottomrule\end{longtable}}
+
+\begin{document}
+\begin{titlepage}
+\centering\vspace*{2.2in}
+{\Huge\bfseries ME 2.2\par}\vspace{12pt}
+{\LARGE User's Manual\par}\vspace{40pt}
+{\large A programmer's text editor with a compiled macro language\par}\vspace{8pt}
+{\large Linux version\par}
+\vfill
+{ME is copyright 1986--1989 Marc Adler, Magma Software Systems.\\
+See \file{LICENSE} and \file{README.SRC} for the terms of use.\par}
+\end{titlepage}
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+%======================================================================
+\chapter{Introduction}
+
+ME is a full-screen text editor for programmers. It edits several files at
+once in windows, moves streams of text and rectangles between ten buffers,
+searches with patterns, undoes changes, records keystrokes, and can be extended
+in a language that looks like C.
+
+ME was written for MS-DOS. This manual describes the version that runs on
+64-bit Linux; Chapter~\ref{ch:linux} lists what differs from the original.
+
+\section{How to use this manual}
+
+If ME is new to you, read Chapter~\ref{ch:start} and work through the tutorial
+in Chapter~\ref{ch:tutorial} at the keyboard. It takes about an hour. The
+chapters after it describe each part of the editor in full, and
+Chapters~\ref{ch:lang}--\ref{ch:samples} cover the macro language. The key chart
+in Appendix~\ref{app:keys} is the page to keep at hand.
+
+\section{Conventions}
+
+\begin{itemize}
+\item \key{F5} is a key. \key{Ctrl-D} means hold Ctrl and press D.
+  \key{Esc} \key{3} means press one key, then the other.
+\item \scr{This type} is used for what ME shows, what you type, file names and
+  macro code.
+\item \opt{ai} and other two-letter names are options, described in
+  Chapter~\ref{ch:options}.
+\item The \emph{current line} is the line the cursor is on.
+\end{itemize}
+
+\key{Alt} with a key can also be typed as \key{Esc} followed quickly by the
+key, but only if the terminal delivers both together; use Alt itself when you
+can. If your terminal program uses Alt or a function key for its own menus, turn
+that off in its settings, or assign the command to another key
+(Section~\ref{sec:assign}).
+
+%======================================================================
+\chapter{Installing and starting ME}\label{ch:start}
+
+\section{Building and installing}\index{installing}
+
+You need \texttt{gcc} and the wide-character ncurses library.
+
+\begin{code}
+make                  # builds build/me and build/maccomp
+make check            # runs the tests
+make manual           # builds this manual, build/manual.pdf (needs LaTeX)
+sudo make install     # installs under /usr/local
+\end{code}
+
+\texttt{make install PREFIX=\$HOME/.local} installs for one user only. The
+installed files are \file{bin/me} (the editor), \file{bin/maccomp} (the macro
+compiler) and \file{share/me}, which holds \file{CONFIG.ME}, the help pages and
+the sample macros. ME can also be run from the build directory without
+installing it.
+
+\section{Starting ME}\index{command line}
+
+\begin{code}
+me [options] [file ...]
+\end{code}
+
+Each file is shown in a window of its own. A file that does not exist is created
+when you save it. Without a file name ME asks
+\scr{What file do you want to edit?}
+
+\begin{keys}
+\hd{Option} & \hd{Meaning}\\\midrule\endhead
+\texttt{-g}\emph{n} & Go to line \emph{n} of the file.\\
+\texttt{-l}\emph{name} & Load the compiled macro file \emph{name}\file{.exm}. May be repeated.\\
+\texttt{-r}\emph{n}, \texttt{-c}\emph{n} & Use \emph{n} rows or \emph{n} columns of the terminal.\\
+\texttt{-uc}\emph{n} & Number of commands that can be undone.\\
+\texttt{-ul}\emph{n} & Size of the undo buffer in bytes.\\
+\end{keys}
+
+There is no blank between an option and its value. Options are handled in the
+order given, so put them before the file:
+
+\begin{code}
+me -g120 parser.c
+me -lCINDENT -lCOMMENTS parser.c parser.h
+\end{code}
+
+The DOS options \texttt{-v}, \texttt{-p}, \texttt{-s}, \texttt{-m} and
+\texttt{-4} have no useful effect on Linux.
+
+\section{Environment variables}\index{environment variables}
+
+\begin{keys}
+\hd{Variable} & \hd{Use}\\\midrule\endhead
+\texttt{ME} & Directories, separated by \texttt{:} or \texttt{;}, that hold
+  \file{CONFIG.ME}, the help pages and compiled macros.\\
+\texttt{MEFLAGS} & Options to act on before those of the command line, for example
+  \texttt{-lCINDENT -uc500}.\\
+\texttt{MEMACROS} & Compiled macro files to load at every start, separated by
+  blanks, commas or semicolons.\\
+\texttt{MEPATH} & Directories searched for a file to edit that is not in the
+  current directory. The option \opt{mp} turns the search on and off.\\
+\texttt{SHELL} & The shell started by \key{Alt-X}.\\
+\end{keys}
+
+\section{Where ME looks for its own files}\label{sec:sysfiles}
+
+\file{CONFIG.ME}, the help pages and \file{.exm} files are looked for in the
+current directory, then in the directories of \texttt{ME} (and in their
+\file{HELP} and \file{MACROS} subdirectories). If \texttt{ME} is not set, the
+places near the program are used, such as \file{../share/me}. The directories of
+\texttt{PATH} come last. A project can therefore have a \file{CONFIG.ME} of its
+own.
+
+%======================================================================
+\chapter{Tutorial}\label{ch:tutorial}
+
+Each lesson builds on the one before it. Work in an empty directory so that
+nothing important is at risk:
+
+\begin{code}
+mkdir ~/metut
+cd ~/metut
+\end{code}
+
+If something goes wrong, \key{Ctrl-/} (also \key{Ctrl-\_}) undoes the last
+command, and pressing it again undoes the one before. If a prompt appears on the
+bottom line that you do not want, \key{Esc} cancels it. If you see
+\scr{-- type anything to continue}, press any key.
+
+%----------------------------------------------------------------------
+\section{Lesson 1: Create a file}
+
+Start ME with the name of a new file:
+
+\begin{code}
+me fruit
+\end{code}
+
+The screen is blank except for the status line at the bottom:
+
+\begin{code}
+col:  1  line    1 of    1  mode:O 0   file:fruit
+\end{code}
+
+Type these four lines, pressing \key{Enter} after each of the first three:
+
+\begin{code}
+apple    red      12
+banana   yellow    6
+grape    purple   80
+lemon    yellow    9
+\end{code}
+
+Notice that \scr{mode:O} became \scr{mode:O*}. The \scr{*} means that the file
+has changes which are not saved.
+
+Now save it. Press \key{F10}. ME asks
+
+\begin{code}
+file to write to : fruit
+\end{code}
+
+The name shown is the default; press \key{Enter} to accept it. The \scr{*}
+disappears. Press \key{Ctrl-D} to leave ME.
+
+\begin{note}
+\hd{What you learned.} \key{F10} \key{Enter} saves, \key{Ctrl-D} exits. The
+status line shows the column, the line, and whether there are unsaved changes.
+\end{note}
+
+%----------------------------------------------------------------------
+\section{Lesson 2: Move around}
+
+Open the file again with \texttt{me fruit} and try these keys, watching
+\scr{col} and \scr{line} in the status line:
+
+\begin{keys}
+Arrow keys & One character or line.\\
+\key{Home}, \key{End} & Start and end of the line.\\
+\key{Ctrl-Right}, \key{Ctrl-Left} & Next and previous word.\\
+\key{PgDn}, \key{PgUp} & Next and previous screen.\\
+\key{Shift-PgDn}, \key{Shift-PgUp} & Last and first line of the file. If your
+  terminal keeps these for its own scrolling, use \key{Alt-G} \scr{\$}
+  \key{Enter} and \key{Alt-G} \scr{1} \key{Enter}.\\
+\end{keys}
+
+Press \key{End}, then \key{Right} a few times. The cursor moves on past the end
+of the text into \emph{free space}. If you type there, ME fills the gap with
+blanks. This is handy for tables and for comments at the right of code.
+
+To go to a line by number press \key{Alt-G}, type \scr{3} and press \key{Enter}.
+
+A \emph{repeat count} makes a character or an editing command happen several
+times. Go past the end of a line, press \key{Esc}, then \key{2}, then \key{0},
+then \key{-}. ME types twenty minus signs. The count ends at the first key that
+is not a digit, so do not press \key{Enter} after it. Press \key{Ctrl-/} to
+take the signs out again.
+
+%----------------------------------------------------------------------
+\section{Lesson 3: Change text}\label{les:change}
+
+ME starts in \emph{overstrike} mode: what you type replaces what is there.
+Go to line~1, column~1 and type \scr{APPLE}. It replaces \scr{apple}.
+
+Press \key{Ins}. The status line changes from \scr{O} to \scr{I}, for insert
+mode. Press \key{Home}, type \scr{big } with a blank after it, and the rest of the line moves right. Press
+\key{Ins} again to return to overstrike mode.
+
+\begin{note}
+If you prefer to start in insert mode, Lesson~\ref{les:options} shows how.
+\end{note}
+
+Now press \key{Ctrl-/} several times. Each press takes back one command, and
+the line returns to \scr{apple}. ME remembers a long history, separately for
+each file. There is no redo, so stop when the text is as you want it.
+
+Try the deleting keys, undoing after each:
+
+\begin{keys}
+\key{Del} & Character under the cursor.\\
+\key{Backspace} & Character to the left.\\
+\key{Shift-Del} & From the cursor to the start of the next word.\\
+\key{F1} & The whole line.\\
+\end{keys}
+
+\key{F1} also keeps the deleted lines. Go to line~1 and press \key{F1} twice.
+Move to the last line and press \key{Alt-U}: the two lines are inserted above it. So \key{F1}
+followed by \key{Alt-U} is a quick way to move lines. Press \key{Ctrl-/} until
+the original four lines are back.
+
+To add a new line, press \key{F2} for one above the current line, or
+\key{Shift-F2} for one below. Try both, and undo them.
+
+%----------------------------------------------------------------------
+\section{Lesson 4: Search and replace}
+
+Go to line~1. Press \key{F5}, type \scr{yellow}, press \key{Enter}. The cursor
+moves to line~2. Press \key{F5} again; ME offers \scr{yellow} as the default, so
+\key{Enter} alone finds the next one, on line~4. Once more, and ME says
+\scr{no matches}: a search runs to the end of the file and does not wrap around.
+\key{Shift-F5} searches backwards.
+
+Now replace. Go to line~1, column~1 and press \key{F6}:
+
+\begin{code}
+search for :           yellow
+replace it with :      green
+approve each change (y/n)
+\end{code}
+
+Answer \key{y}. ME stops at each match and asks \scr{substitute this? (y/n/q/g)}.
+Press \key{y} to change the first and \key{n} to leave the second. \key{q}
+would stop, and \key{g} would change all the rest without asking.
+
+Patterns can do more. Go to line~1, column~1, press \key{F6} and enter
+
+\begin{code}
+search for :           [0-9]+$
+replace it with :      <&>
+approve each change (y/n)
+\end{code}
+
+and answer \key{n}. The pattern means ``one or more digits at the end of a
+line'', and \scr{\&} stands for the text that was found, so every number is now
+in angle brackets. Undo until the file is as it was. Chapter~\ref{ch:search}
+describes all of the patterns.
+
+%----------------------------------------------------------------------
+\section{Lesson 5: Copy and move blocks}
+
+\hd{Whole lines.} Go to line~1 and press \key{F8}. The line disappears into the
+\emph{pick buffer}. Go to the last line, \scr{lemon}, and press \key{F9}. The line is inserted
+above it. Move somewhere else and press \key{F9} again: the pick buffer still
+has it. To copy without removing, press \key{Shift-F9} instead of \key{F8}. Undo your changes.
+
+\hd{Part of a line.} Go to line~2, column~1. Press \key{F7} to mark one end. Move
+to the last \scr{a} of \scr{banana} and press \key{F7} again. The marked text is
+highlighted and ME asks
+
+\begin{code}
+d(el),p(ick&clear),a(ppend),c(opy),i(ndent),w(rite)
+\end{code}
+
+Press \key{c} to copy. Go to line~4, column~1 and press \key{F9}; the word is
+pushed into the line. Undo it.
+
+\hd{A rectangle.} This is where ME is unusual. Suppose you want to move the
+second column of the table to the end. Go to line~1, column~10, the \scr{r} of
+\scr{red}. Press \key{Shift-F7}. Move to line~4, column~18, the last blank before the
+numbers, and press \key{Shift-F7} again. The rectangle is highlighted. Press
+\key{p} to pick it, and at the question
+
+\begin{code}
+elete(d) or blank-out(b) column? (default d) :
+\end{code}
+
+press \key{d}. (Neither letter needs \key{Enter}.) The column is gone and the numbers have moved left. Go to line~1, column~14, in the free
+space after the numbers, and press \key{F9}. ME asks
+
+\begin{code}
+insert above(i), overlay(o) or push(p) :
+\end{code}
+
+Press \key{p}. The colors are now the last column. Save with
+\key{F10} \key{Enter}.
+
+%----------------------------------------------------------------------
+\section{Lesson 6: Work with two files}\label{les:windows}
+
+Press \key{Alt-2}. ME asks \scr{file in other window?} Type \scr{colors} and
+press \key{Enter}. The screen is split, with \scr{colors}, a new file, in one
+window and \scr{fruit} in the other. The cursor stays in \scr{fruit}.
+
+\key{Ctrl-N} moves the cursor to the next window and \key{Ctrl-P} to the previous
+one. Try them.
+
+Copy a line across: in \scr{fruit}, press \key{Shift-F9} on any line, press
+\key{Ctrl-N}, then \key{F9}. Pick buffers are shared by all files.
+
+Other window keys: \key{Alt-4} splits side by side, \key{Alt-+} enlarges the
+current window to the full screen, \key{Alt--} brings the others back, and \key{Alt-1}
+closes the current window.
+
+Press \key{Ctrl-D}. With more than one window it closes just the current one,
+asking first if the file is not saved:
+
+\begin{code}
+File was modified - save it? ( y(yes)/ n(no) )
+\end{code}
+
+Press \key{n}, and \key{y} at \scr{Are you sure?} to throw \scr{colors} away.
+
+%----------------------------------------------------------------------
+\section{Lesson 7: Record keystrokes}
+
+Suppose each line of \scr{fruit} should start with \scr{- }. Go to line~1, then:
+
+\begin{enumerate}
+\item Press \key{F4}. The status line shows \scr{RECORDING KEYS}.
+\item Press \key{Ins}, \key{Home}, type \scr{- } (minus and blank), then press
+  \key{Ins}, \key{Down}.
+\item Press \key{F4} again to stop. ME says \scr{Keystrokes captured}; press any
+  key.
+\end{enumerate}
+
+The first line is done and the cursor is on the second. Press \key{F3} to play
+the keys back. Then \key{Esc} \key{2} \key{F3} does the last two lines.
+
+Good recordings begin by moving to a known place, here with \key{Home}, and end on
+the line where the next repetition should begin.
+
+To keep a recording for the rest of the session while you record another, press
+\key{Shift-F4}, then the key it should have, then \key{Esc}.
+
+%----------------------------------------------------------------------
+\section{Lesson 8: Set your preferences}\label{les:options}
+
+Press \key{Alt-O}. ME shows its options with their two-letter names. Type
+\scr{in 1} and press \key{Enter} to start using insert mode; press \key{Esc} to
+return to your text. 
+
+Options set this way last until you exit. To make them permanent, edit
+\file{CONFIG.ME}. Exit ME, copy the file to your directory and edit it there:
+
+\begin{code}
+cp /usr/local/share/me/CONFIG.ME .
+me CONFIG.ME
+\end{code}
+
+Find the line that starts with \scr{in 0}, change it to \scr{in 1}, save and
+exit. The next time you start ME in this directory it is in insert mode. When
+you have settled on values, copy the file back to where it came from.
+Chapter~\ref{ch:options} describes every option.
+
+%----------------------------------------------------------------------
+\section{Lesson 9: Write a macro}\label{les:macro}
+
+Macros are programs in a small C-like language. You write them in a text file,
+compile the file with \texttt{maccomp}, and load the result. Create a file named
+\file{MYKEYS} with this text:
+
+%!macro MYKEYS
+\begin{code}
+/* MYKEYS - my own keys for ME */
+
+init()
+{
+  assign_key("gobof",  20);             /* Ctrl-T: top of the file */
+  assign_key("goeof",  5);              /* Ctrl-E: end of the file */
+  assign_key("parens", "ALT-J");
+}
+
+/* parens - puts parentheses around the rest of the word */
+parens()
+{
+  insert("(");
+  while (!is_eol() && currchar() != ' ')
+    right();
+  insert(")");
+}
+\end{code}
+
+Leave ME and compile it. There is no \file{.c} or other ending:
+
+\begin{code}
+maccomp MYKEYS
+\end{code}
+
+This writes \file{MYKEYS.exm}. If there is a mistake, the compiler gives the line
+number instead, as in \scr{MYKEYS(6) : syntax error}. Now start ME with it:
+
+\begin{code}
+me -lMYKEYS fruit
+\end{code}
+
+Put the cursor at the start of a word and press \key{Alt-J}.
+
+What happened? When a macro file is loaded, ME runs its function named
+\cmd{init}. This one connects keys to commands: \cmd{gobof} and
+\cmd{goeof} (first and last line of the file) are commands of ME, and \texttt{parens} is
+the new function. \texttt{insert}, \texttt{is\_eol}, \texttt{currchar} and
+\texttt{right} are built in.
+
+To load it every time, put this in your shell's start-up file, and copy
+\file{MYKEYS.exm} to a directory where ME looks for macros
+(Section~\ref{sec:sysfiles}), such as \file{/usr/local/share/me/MACROS}:
+
+\begin{code}
+export MEMACROS=MYKEYS
+\end{code}
+
+%----------------------------------------------------------------------
+\section{Where to go next}
+
+\begin{itemize}
+\item \key{Alt-H} shows help pages inside ME; \key{Ctrl-D} leaves them. The pages
+  were written for the DOS version, and where they disagree with this manual,
+  the manual is right.
+\item \key{Alt-F1} tells you what any key does.
+\item Chapter~\ref{ch:samples} lists the sample macros, among them automatic C
+  indentation, abbreviations and paragraph formatting.
+\end{itemize}
+
+%======================================================================
+\chapter{The screen and prompts}
+
+\section{The status line}\index{status line}
+
+Each window has a status line below it:
+
+\begin{code}
+col:  9  line   12 of  340  mode:I*0 W file:parser.c
+\end{code}
+
+\begin{keys}
+\scr{col}, \scr{line} & Position of the cursor and number of lines.\\
+\scr{I} or \scr{O} & Insert or overstrike mode.\\
+\scr{*} & There are unsaved changes.\\
+\scr{0}--\scr{9} & The current pick buffer.\\
+\scr{W} & Word wrap is on.\\
+\scr{8} & Codes above 127 are taken as characters, not as keys (\key{Alt-7}).\\
+\end{keys}
+
+Narrow windows show only the file name. While keys are being recorded
+\scr{RECORDING KEYS} takes the place of the name.
+
+\section{Answering prompts}\index{prompts}
+
+Questions appear on the bottom line. A value after the colon is the default, and
+\key{Enter} accepts it. If you type something, it replaces the default; to change
+the default instead, use the arrow keys first.
+
+\begin{keys}
+\key{Left}, \key{Right}, \key{Home}, \key{End} & Move within the answer.\\
+\key{Ins}, \key{Del}, \key{Backspace} & Edit the answer.\\
+\key{Up}, \key{Down} & Earlier and later answers.\\
+\key{Alt-Q} & Take the next key literally.\\
+\key{Esc} or \key{Ctrl-D} & Cancel the command.\\
+\end{keys}
+
+Questions that end in \scr{(y/n)} take a single key without \key{Enter}.
+
+Messages wait for a key when the option \opt{er} is on, as it is in the supplied
+\file{CONFIG.ME}.
+
+\section{Repeat counts}\index{repeat count}
+
+\key{Esc} and a number repeat what follows: \key{Esc}
+\key{5} \key{F1} deletes five lines, and \key{Esc} \key{4} \key{0} \key{=}
+types forty equals signs. A count works with characters, with the commands that
+delete, cut, copy, paste and insert lines (\key{F2}), with recorded keys, and with keys assigned
+to macros. Cursor keys and other commands ignore it. The number ends at the first key that is not a
+digit, so a digit itself cannot be repeated this way.
+
+\section{Interrupting}\index{interrupting}
+
+\key{Ctrl-\bs} interrupts a macro that is running away.
+ME asks whether to continue; answer \key{y} to go back to editing. With any other
+answer it offers to write the changed files with the ending \file{.bk2} before
+it stops.
+
+%======================================================================
+\chapter{Editing}
+
+\section{Moving the cursor}\index{moving}
+
+\begin{keys}
+\hd{Key} & \hd{Moves to}\\\midrule\endhead
+Arrows & Next character or line.\\
+\key{Ctrl-Left}, \key{Ctrl-Right} & Previous, next word.\\
+\key{Home}, \key{End} & Start, end of the line.\\
+\key{Ctrl-Home}, \key{Ctrl-End} & Top, bottom line of the window.\\
+\key{PgUp}, \key{PgDn} & Previous, next screen.\\
+\key{Ctrl-PgUp}, \key{Ctrl-PgDn} & Previous, next paragraph. Paragraphs are separated by blank lines.\\
+\key{Shift-PgUp}, \key{Shift-PgDn} & First, last line of the file.\\
+\key{Alt-G} & A given line, see below.\\
+\key{Ctrl-B} & The matching brace or parenthesis.\\
+\end{keys}
+
+A word is a run of letters and digits. A macro can change that, see
+\texttt{set\_word\_delimiter} in Section~\ref{sec:cfuncs}.
+
+At the \key{Alt-G}\index{go to line} prompt you can type:
+
+\begin{keys}
+\scr{44} & Line 44.\\
+\scr{+32}, \scr{-5} & 32 lines down, 5 lines up.\\
+\scr{\$}, \scr{\$-7} & The last line, 7 lines before it.\\
+\scr{k} & Bookmark \scr{k}.\\
+\end{keys}
+
+\hd{Bookmarks.}\index{bookmarks} \key{Alt-B} and a letter from \scr{a} to \scr{z} marks the current
+line. \key{Alt-G}, the letter and \key{Enter} returns to it.
+
+\hd{Matching braces.}\index{braces} With the cursor on \scr{\{}, \scr{\}}, \scr{(} or
+\scr{)}, \key{Ctrl-B} moves to its partner.
+
+\hd{Free space.}\index{free space} When \opt{fs} is on, the cursor can move beyond the end of a
+line. Blanks are added only if you type there.
+
+\section{Inserting}\index{insert mode}
+
+\begin{keys}
+\key{Ins} & Switch between insert and overstrike mode.\\
+\key{Enter} & Split the line at the cursor, in both modes.\\
+\key{F2} & Insert a line above the current line.\\
+\key{Shift-F2} & Add a line below the current line.\\
+\key{Alt-F9} & Duplicate the current line.\\
+\key{Alt-Q} & Insert the next key as a character, even if it is a command.\\
+\end{keys}
+
+With \opt{ai} on, a new line starts below the first non-blank
+of the line before it.\index{indenting}
+
+\section{Deleting}\index{deleting}
+
+\begin{keys}
+\key{Del}, \key{Backspace} & Character under, before the cursor. At the end or start
+  of a line they join two lines.\\
+\key{Shift-Del} & From the cursor to the start of the next word.\\
+\key{Ctrl-K} & To the end of the line.\\
+\key{F1} & The line, or the marked lines.\\
+\end{keys}
+
+\section{Undo}\index{undo}
+
+\key{Ctrl-/} or \key{Ctrl-\_} takes back the last command that changed the text.
+Press it again to go further back. A run of the same simple edits, such as typing
+a word, counts as one. Each buffer has its own history. There is no redo.
+
+The history holds 1024 commands and one megabyte of text per buffer unless
+\opt{uc} and \opt{ul} say otherwise. The option \opt{un} turns undo off.
+
+\key{Alt-U} is an older and different command. It inserts the lines last deleted
+with \key{F1} above the current line. Lines deleted by pressing \key{F1} several
+times in a row come back together.
+
+\section{Tabs}\index{tabs}
+
+Tab stops are every \opt{ta} columns, 2 in the supplied \file{CONFIG.ME}.
+To set stops of your own press \key{Alt-T}; ME asks whether to clear the present
+ones and then for a list of columns separated by blanks.
+
+\begin{itemize}
+\item With \opt{rt} on (as supplied), \key{Tab} puts a real tab character in the text.
+\item With \opt{rt} off, \key{Tab} fills up to the next stop with the character
+  whose code is \opt{tb}; 32 is a blank.
+\item With \opt{bt} on, runs of blanks are changed to tabs when the file is written.
+\end{itemize}
+
+\begin{note}
+Files that use tabs of 8 columns look wrong with \opt{ta} at 2. Set \opt{ta 8}
+for them.
+\end{note}
+
+\section{Word wrap}\index{word wrap}
+
+\key{Ctrl-W} turns word wrap on and off. When it is on, a word that
+passes the right margin moves to a new line. \key{Alt-M} sets the margin,
+which starts at 70. Existing text is not reformatted; the sample macro
+\file{WP} does that.
+
+%======================================================================
+\chapter{Blocks and pick buffers}\label{ch:blocks}
+
+\section{Pick buffers}\index{pick buffers}
+
+Cut and copied text goes to the current \emph{pick buffer}. There are ten,
+numbered 0 to 9, and the status line shows the current one. \key{Ctrl-F7} and
+a digit chooses another. Buffer 9 is also where \key{F1} puts deleted lines.
+
+\begin{keys}
+\key{F8} & Cut: move to the pick buffer, replacing what it held.\\
+\key{Shift-F8} & Cut and append to the pick buffer.\\
+\key{Shift-F9} & Copy to the pick buffer.\\
+\key{F9} & Paste.\\
+\key{Alt-W} & Write the pick buffer, or the marked lines, to a file.\\
+\end{keys}
+
+Without marked lines, \key{F8}, \key{Shift-F8} and \key{Shift-F9} act on the
+current line, or on several with a repeat count.
+
+A pick buffer can be edited like a file. Its name is \scr{\$} and the number, so
+\key{Alt-2} \scr{\$0} \key{Enter} shows buffer 0 in a window.
+
+\section{Marking lines}\index{marking}
+
+\begin{keys}
+\key{Alt-F7} & Mark the current line, or remove its mark.\\
+\key{Alt-F8} & Mark all lines from the last marked one down to the current line.\\
+\key{Ctrl-F8} & Remove all marks.\\
+\end{keys}
+
+Marked lines need not be next to each other. Then \key{F1} deletes them, \key{F8} cuts, \key{Shift-F8} appends,
+\key{Shift-F9} copies and \key{Alt-W} writes them to a file.
+
+\section{Marking text and rectangles}\index{rectangles}
+
+\key{F7} at one end and \key{F7} at the other marks a stream of text, from the
+first character to the last, both included. \key{Shift-F7} at two opposite
+corners marks a rectangle. After the second mark ME asks what to do:
+
+\begin{keys}
+\hd{Answer} & \hd{Action}\\\midrule\endhead
+\key{d} & Delete.\\
+\key{p} & Pick and clear, that is, cut.\\
+\key{a} & Cut and append to the pick buffer.\\
+\key{c} & Copy.\\
+\key{i} & Indent: \key{Left} and \key{Right} then move the lines by \opt{sh}
+  columns; \key{Esc} or \key{Enter} ends it. The arrows may also be pressed
+  without \key{i}.\\
+\key{w} & Write the block to a file.\\
+\key{Esc} & Nothing; the marks are removed.\\
+\end{keys}
+
+When a rectangle is deleted or cut, ME asks whether to delete the columns, so
+that the text to the right moves left, or to blank them out.
+
+A single \key{F7} without its partner has no effect on \key{F8}, which then cuts
+the current line.
+
+\section{Pasting}\index{pasting}
+
+\begin{itemize}
+\item Lines are inserted above the current line.
+\item A piece of one line is pushed into the current line at the cursor.
+\item For a rectangle ME asks: \scr{i} inserts new lines above, \scr{o} lays it over
+  the text that is there, and \scr{p} pushes the text to the right.
+\end{itemize}
+
+With \opt{pu} on, ME asks this question for every paste.
+
+%======================================================================
+\chapter{Searching and replacing}\label{ch:search}
+
+\section{Commands}\index{searching}
+
+\begin{keys}
+\key{F5}, \key{Shift-F5} & Search forward, backward.\\
+\key{F6}, \key{Shift-F6} & Replace forward, backward.\\
+\key{Alt-F5} & Ignore the difference between upper and lower case, or stop
+  ignoring it. A \scr{!} in the search prompt shows that it is ignored.\\
+\end{keys}
+
+A search goes from the cursor to the end (or start) of the file and stops there.
+\key{Enter} at the prompt searches for the same pattern again.
+
+\section{Patterns}\label{sec:patterns}\index{patterns}
+
+\begin{keys}
+\hd{Pattern} & \hd{Matches}\\\midrule\endhead
+\verb|?| & Any one character. (Not \scr{.}, which is an ordinary character.)\\
+\verb|^| & The start of a line, when first in the pattern.\\
+\verb|$| & The end of a line, when last in the pattern.\\
+\verb|[abc]|, \verb|[a-z]| & One of the characters.\\
+\verb|[^abc]| & One character that is not among them.\\
+\verb|x*| & Zero or more \scr{x}.\\
+\verb|x+| & One or more \scr{x}.\\
+\verb/x|y/ & \scr{x} or \scr{y}.\\
+\verb|{...}| & Groups a part, as in \verb|{ab}+|.\\
+\verb|\(...\)| & Groups a part and remembers what it matched.\\
+\verb|\1| \ldots\ \verb|\9| & The text remembered by the first to ninth \verb|\(...\)|.\\
+\verb|\c| & Where the cursor should be placed in the match.\\
+\verb|\t|, \verb|\n| & A tab, the end of a line.\\
+\verb|\| and another & That character itself, as in \verb|\*| or \verb|\\|.\\
+\end{keys}
+
+Some patterns have short names:
+
+\begin{keys}
+\hd{Name} & \hd{Matches}\\\midrule\endhead
+\verb|:a| & A letter or digit.\\
+\verb|:b| & Blanks and tabs, one or more.\\
+\verb|:c| & A letter.\\
+\verb|:d| & A digit.\\
+\verb|:f| & A file name.\\
+\verb|:h| & A hexadecimal number.\\
+\verb|:i| & A whole number.\\
+\verb|:l| & An identifier of the C language, two characters or more.\\
+\verb|:p| & A path name.\\
+\verb|:w| & A word made of letters.\\
+\end{keys}
+
+Because of these names a colon must be written \verb|\:| to be found.
+
+\section{Replacement text}\index{replacing}
+
+\begin{keys}
+\verb|&| & The text that was matched.\\
+\verb|\1| \ldots\ \verb|\9| & What a \verb|\(...\)| in the pattern matched.\\
+\verb|\&|, \verb|\\| & An ampersand, a backslash.\\
+\end{keys}
+
+ME asks \scr{approve each change (y/n)}. With \key{n} everything from the cursor
+on is changed. With \key{y} it stops at each match:
+
+\begin{keys}
+\key{y}, \key{n} & Change it, leave it.\\
+\key{g} & Change it and all that follow, without asking.\\
+\key{q} & Stop.\\
+\end{keys}
+
+A match that spans more than one line is found by a search but is not replaced.
+
+\section{Examples}
+
+\begin{longtable}{@{}lll@{}}
+\toprule
+\hd{Search for} & \hd{Replace with} & \hd{Effect}\\\midrule\endhead
+\verb|:b$| & (nothing) & Removes blanks at the ends of lines\\
+\verb|^| & \verb|> | & Puts \verb|> | before each line\\
+\verb|\(:l\) = \(:l\)| & \verb|\2 = \1| & Exchanges the two sides\\
+\verb|{int}\|\verb/|{long}/ & \verb|(&)| & Puts parentheses around either word\\
+\verb|printf\c(| & & Finds a call, cursor on the parenthesis\\
+\bottomrule
+\end{longtable}
+
+For the ``nothing'' in the first example, press \key{Enter} if no earlier
+replacement is shown; otherwise erase it first.
+
+%======================================================================
+\chapter{Files}\label{ch:files}
+
+\section{Reading and writing}\index{files}\index{saving}
+
+\begin{keys}
+\key{F10} & Write the buffer to a file. The default is its own name.\\
+\key{Shift-F10} & Insert a file above the current line.\\
+\key{Alt-W} & Write the marked lines or the pick buffer to a file.\\
+\key{Ctrl-F10} & Change the name of the file being edited.\\
+\key{Alt-2}, \key{Alt-4} & Open another file in a new window.\\
+\key{Esc} \key{Ctrl-D} & Leave this file and edit another in the same window.\\
+\key{Ctrl-D} & Close the window, or exit from the last one.\\
+\end{keys}
+
+\section{Leaving a changed file}\index{exiting}
+
+ME asks \scr{File was modified - save it?} \key{y} saves the file. \key{n} asks
+\scr{Are you sure? (y/n)}, and \key{y} then discards the changes. Any other
+answer returns to editing.
+
+\section{Backups}\index{backups}
+
+\begin{itemize}
+\item With \opt{bk} on, the old contents are kept as \file{name.bak} when a file
+  is saved.
+\item With \opt{ab} on, the changed text is written to \file{name.bk2} after
+  every \opt{sv} keystrokes. ME removes this file when it exits normally. If it
+  is there after a crash, it is your most recent copy.
+\item If the terminal goes away or ME is terminated, changed files are written to \file{.bk2} as well.
+\end{itemize}
+
+\section{File formats}
+
+ME notices whether lines end in LF or in CR~LF and writes the file the same way. If the last line has no
+line end, that is kept too. A saved file keeps its permissions, and a link
+remains a link. An empty buffer is not written.
+
+ME is not suited to binary files, and warns about files with NUL
+characters.\index{binary files}
+
+ME works with bytes. Accented letters and other characters outside ASCII can be typed
+and are saved correctly as UTF-8, but each appears as two or more symbols from
+the PC's character set.\index{UTF-8}
+
+%======================================================================
+\chapter{Windows}\label{ch:windows}\index{windows}
+
+\begin{keys}
+\hd{Key} & \hd{Action}\\\midrule\endhead
+\key{Alt-2} & Split the window horizontally.\\
+\key{Alt-4} & Split it vertically.\\
+\key{Alt-1} & Close the current window.\\
+\key{Ctrl-N}, \key{Ctrl-P} & Go to the next, previous window.\\
+\key{Alt-+} & Enlarge (\emph{explode}) the current window to the full screen. \key{Alt-=} is the same.\\
+\key{Alt--} & Return to the previous arrangement.\\
+\key{Alt-9} & Change the size of the window.\\
+\key{Alt-C} & Change the colors of the window.\\
+\key{Alt-R} & Redraw the screen.\\
+\end{keys}
+
+When you split a window ME asks for a file; \key{Enter} alone
+shows the same file twice. Changes in one of the two appear in the other.
+
+\hd{Changing the size.} After \key{Alt-9}, press the arrow that points to the
+edge to be moved, move it with the arrow keys, and press \key{Enter}.
+
+\hd{Colors.} After \key{Alt-C}, \key{f} or \key{b} chooses foreground or
+background, \key{+} and \key{-} step through the colors, and \key{Esc} ends. To
+change the colors for good use the options \opt{fg} and \opt{bg}.
+
+A window has no connection to the life of a file: \key{Alt-1} closes the window
+only, while \key{Ctrl-D} also finishes with the file. There can be at most 24 windows.
+
+%======================================================================
+\chapter{Running other programs}\index{shell commands}
+
+\begin{keys}
+\key{Alt-X} & Run a shell command. ME then waits for \key{Enter} before it returns to the
+  text. \key{Enter} without a command starts a shell; type
+  \texttt{exit} to come back.\\
+\key{Ctrl-X} & Run a command and show its output in a window, in a buffer named
+  \file{capture.out}. The command cannot read from the keyboard.\\
+\end{keys}
+
+For example, \key{Ctrl-X} \scr{gcc -c parser.c 2>\&1} \key{Enter} puts the
+compiler's messages next to the source. Save your file first, as the command
+sees the file on disk.
+
+%======================================================================
+\chapter{Recorded keys and key assignment}
+
+\section{Recording}\index{keystroke macros}
+
+\begin{keys}
+\key{F4} & Start recording, and stop.\\
+\key{F3} & Play the recording. With a repeat count, play it several times.\\
+\key{Shift-F4} & Assign the recording to a key or to a sequence of up to eight
+  keys. End the sequence with \key{Esc}.\\
+\key{Shift-F3} & Write the recording as macro source code.\\
+\end{keys}
+
+There is one current recording. Those assigned with \key{Shift-F4} stay until ME
+exits.
+
+\key{Shift-F3} asks for a file and a name and appends a function to the file. It is a
+good way to begin a macro: record the keys, write them out, and edit the result. Compile it as
+described in Chapter~\ref{ch:lang}.
+
+\section{Assigning commands to keys}\label{sec:assign}\index{key assignment}
+
+\begin{keys}
+\key{Alt-F4} & Assign a command or a loaded macro to a key.\\
+\key{Alt-F1} & Show the command of each key you press, until \key{Esc}.\\
+\key{Shift-F1} & Show which key a command is on.\\
+\key{Alt-F10} & Show the code of each key you press, until \key{Esc}.\\
+\key{Alt-P} & Load a macro file, or run a command or macro by name.\\
+\end{keys}
+
+The names of all commands are in Appendix~\ref{app:commands}. \key{Alt-P} can
+run any of them, even one without a key.
+
+If \key{Alt-F10} shows nothing for a key, the terminal does not send it, or sends something that ME does not know. Use
+another key.
+
+To make assignments permanent, put \texttt{assign\_key} calls in a macro file,
+as in Lesson~\ref{les:macro}.
+
+%======================================================================
+\chapter{Options}\label{ch:options}\index{options}
+
+\key{Alt-O} shows the options. Type the two-letter name, a blank and the new
+value. \key{Esc} returns to the text. The change lasts until you exit.
+
+Permanent values are in \file{CONFIG.ME}, one on each line: the name, a blank,
+the value, and any comment. There must be no blank line before the first option,
+and there must be one after the last. For options that are on or off, use 1 or
+\scr{y}, and 0 or \scr{n}.
+
+\hd{Colors:}\index{colors} 0 black, 1 blue, 2 green, 3 cyan, 4 red, 5 magenta, 6 brown,
+7 light grey. Add 8 for the bright shade; 14 is yellow and 15 white.
+
+The last column shows the value in the \file{CONFIG.ME} that comes with ME; a
+dash means that the option is not in the file.
+
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{0.76\linewidth}r@{}}
+\toprule
+\hd{Name} & \hd{Meaning} & \hd{Value}\\\midrule\endhead
+\multicolumn{3}{@{}l}{\emph{Editing}}\\
+\opt{in} & Insert mode on & 0\\
+\opt{ai} & Indent new lines like the line above & 1\\
+\opt{fs} & Cursor can move past the end of a line & 1\\
+\opt{fc} & Large cursor in that free space & --\\
+\opt{sh} & Columns to shift a block when indenting & --\\
+\opt{pu} & Ask how to paste each time & 0\\
+\opt{un} & Undo on & --\\
+\opt{uc} & Commands that can be undone & --\\
+\opt{ul} & Size of the undo buffer in bytes & --\\
+\addlinespace\multicolumn{3}{@{}l}{\emph{Tabs}}\\
+\opt{ta} & Columns between tab stops & 2\\
+\opt{rt} & Use real tab characters & 1\\
+\opt{tb} & Code of the character that fills a tab when \opt{rt} is off & 32\\
+\opt{bt} & Change blanks to tabs when writing & 0\\
+\addlinespace\multicolumn{3}{@{}l}{\emph{Files}}\\
+\opt{bk} & Keep the old file as \file{.bak} & 1\\
+\opt{ab} & Write a \file{.bk2} file from time to time & 1\\
+\opt{sv} & Keystrokes between those writes & 500\\
+\opt{hb} & Remove the high bit of each character read; damages UTF-8 text & 0\\
+\opt{mp} & Look for files in \texttt{MEPATH} & --\\
+\addlinespace\multicolumn{3}{@{}l}{\emph{Screen}}\\
+\opt{fg} & Text color, 0--15 & 7\\
+\opt{bg} & Background color, 0--7; the status line has the two reversed & 0\\
+\opt{hs} & Columns to scroll sideways; must not be 0 & 40\\
+\opt{vs} & Lines of overlap when moving by a screen & 0\\
+\opt{er} & Wait for a key after a message & 1\\
+\opt{bl} & Sound the bell at prompts & 0\\
+\addlinespace\multicolumn{3}{@{}l}{\emph{No effect on Linux}}\\
+\multicolumn{2}{@{}l}{\opt{ns}, \opt{kr}, \opt{kd}, \opt{ds} (PC display and keyboard)} & \\
+\bottomrule
+\end{longtable}
+
+
+
+%======================================================================
+\chapter{The macro language}\label{ch:lang}\index{macro language}
+
+\section{Compiling and loading}\label{sec:loading}\index{maccomp@\texttt{maccomp}}
+
+\begin{code}
+maccomp NAME          # reads NAME, writes NAME.exm
+\end{code}
+
+\texttt{-s} prints the compiled code and the symbols. An error is reported with
+the file and line.
+
+A compiled file is loaded with \texttt{me -l}\emph{NAME}, by naming it in \texttt{MEMACROS},
+or with \key{Alt-P} while editing. On loading, all its functions become known to
+ME, and the one named \cmd{init} is run once.
+
+\begin{note}
+\hd{Do not edit text in \texttt{init}.} When a macro is loaded with \texttt{-l} before
+the file name, or by \texttt{MEMACROS}, its \texttt{init} runs before there is any text. A function
+that needs the text then stops with \scr{The macro needs a file, but none is
+open yet}, and no more macros are loaded. Use \texttt{init} to assign keys, set variables and
+options, and add hooks.
+\end{note}
+
+A function can be run by a key, by \key{Alt-P} and its name, by a hook
+(Section~\ref{sec:hooks}) or by another function, even one in a different file.
+At the \key{Alt-P} prompt arguments may follow the name, separated by blanks.
+
+\begin{note}
+Files with the ending \file{.EXM} compiled under DOS cannot be loaded. Compile
+their source again.
+\end{note}
+
+\section{A first look}
+
+%!macro STAMP
+\begin{code}
+/* STAMP - Alt-S inserts the date and time */
+#define WHEN  "Changed "
+
+int nstamps;                    /* a global variable */
+
+init()
+{
+  nstamps = 0;
+  assign_key("stamp", "ALT-S");
+}
+
+stamp()
+{
+  string s;                     /* a local variable */
+
+  s = sprintf("%s%s %s", WHEN, date(), time());
+  insert(s);
+  nstamps++;
+  message("%d stamps so far", nstamps);
+  get_tty_char();               /* wait, so that it can be read */
+}
+\end{code}
+
+If you know C you can read this. The differences are described below.
+
+\section{Program structure}
+
+A file has \texttt{\#define} and \texttt{\#include} lines, then global
+variables, then functions. A function has no return type:
+
+%!macro FACT
+\begin{code}
+fact(n)
+  int n;                        /* the parameters are declared here */
+{
+  if (n <= 1)
+    return 1;
+  return n * fact(n - 1);
+}
+
+greeting(name)
+  string name;
+{
+  return strcat("Hello ", name);
+}
+
+hello()
+{
+  insert(greeting("reader"));
+  insert(sprintf(", 5! is %d", fact(5)));
+}
+
+init()
+{
+  assign_key("hello", "ALT-J");
+}
+\end{code}
+
+\begin{itemize}
+\item Parameters are declared between the parenthesis and the brace, not inside
+  the parentheses.
+\item Functions may call each other in any order and may call themselves.
+\item Arguments are passed by value.
+\item Comments are \texttt{/* ... */}.
+\item \texttt{\#define NAME value} has no parameters.
+  \texttt{\#include mekeys.h} needs no quotes; that file, supplied with the
+  samples, has names for all of the keys.
+\end{itemize}
+
+\section{Variables}\index{variables}
+
+\begin{keys}
+\texttt{int} & A 32-bit whole number.\\
+\texttt{unsigned} & The same without a sign.\\
+\texttt{string} & Text of any practical length. Strings are values: \texttt{=} copies
+  them and \texttt{==} compares their text.\\
+\texttt{long} & A 64-bit number, of little use: see below.\\
+\end{keys}
+
+Any of them can be an array: \texttt{int a[10]; string names[50];} with
+subscripts from 0. Declare variables at the top of the file or at the start of a
+function. A name that is not declared is taken as an \texttt{int}; watch out
+for misspelled names.
+
+\begin{note}
+\hd{Avoid \texttt{long}.} Arithmetic on \texttt{long} variables fails with
+\scr{Interpeter stack underflow}, as it does in the DOS version. They can only
+be assigned and printed.
+\end{note}
+
+Constants are decimal (\texttt{42}), hexadecimal (\texttt{0x2A}), characters
+(\texttt{'a'}) and strings (\texttt{"text"}). Within quotes, \verb|\n| is a new
+line, \verb|\t| a tab, \verb|\b| a backspace, \verb|\r| a carriage return, \verb|\f| a form feed and
+\verb|\E| the Esc character; \verb|\"| and \verb|\\| are the characters themselves.
+
+\section{Operators}
+
+\begin{keys}
+\verb|+ - * / %| & Arithmetic. \texttt{+} does not join strings; use
+  \texttt{strcat} or \texttt{sprintf}.\\
+\verb|== != < <= > >=| & Comparison of numbers or of strings.\\
+\verb/&& || !/ & Logic.\\
+\verb/& | ^ ~ << >>/ & Bits.\\
+\verb|= += -= *= /= %=| & Assignment.\\
+\verb|i++  i--| & Add or subtract one. Use them as statements, not within a larger
+  expression.\\
+\end{keys}
+
+\section{Statements}
+
+\begin{keys}
+\texttt{if (e) s else s} & \\
+\texttt{while (e) s} & There is no \texttt{do}.\\
+\texttt{for (e; e; e) s} & \\
+\texttt{switch (e) \{ ... \}} & With \texttt{case}, \texttt{default} and
+  \texttt{break}. Cases may be strings: \texttt{case "yes":}\\
+\texttt{break}, \texttt{continue} & \\
+\texttt{goto name;} & With \texttt{name:} before a statement.\\
+\texttt{return}, \texttt{return e} & \\
+\end{keys}
+
+There are no structures, pointers or preprocessor conditions.
+
+\section{Using the editor's commands}\label{sec:edcmds}
+
+The commands in Appendix~\ref{app:commands} not marked * are also functions:
+
+\begin{code}
+gobof();            /* first line of the file */
+down();
+delline();
+\end{code}
+
+A command that would ask something takes the answers as arguments, in the order
+of its questions:
+
+\begin{code}
+goline(25);
+fsearch("^main(");
+fsubst("colour", "color", 0);     /* 0: do not ask for approval */
+writefile("copy.txt");
+readfile("header.txt");
+open_window("notes");             /* "" for the same file */
+ignore_case(1);
+\end{code}
+
+Many return whether they worked. \texttt{down()} returns 0 on the last line and
+\texttt{fsearch()} returns 0 when nothing is found, so loops look like this:
+
+%!macro COUNT
+\begin{code}
+/* COUNT - Alt-J counts the lines which contain a pattern */
+init()
+{
+  assign_key("count_lines", "ALT-J");
+}
+
+count_lines()
+{
+  string pat;
+  int n;
+
+  pat = get_tty_str("Count lines with: ");
+  if (pat == "")
+    return;
+
+  n = 0;
+  save_position();
+  gobof();
+  gobol();
+  while (fsearch(pat))
+  {
+    n++;
+    if (!down())
+      break;
+    gobol();
+  }
+  restore_position();
+  message("%d lines", n);
+  get_tty_char();
+}
+\end{code}
+
+\texttt{fsubst} returns the number of replacements.
+
+Commands on blocks need marks. Mark one end with \texttt{mark()} or, for a rectangle,
+\texttt{colmark()}; go to the other end; and call \texttt{block\_command} or
+\texttt{column\_command} with the letter that you would type at the prompt:
+
+%!macro UPWORD
+\begin{code}
+/* UPWORD - Alt-J makes the rest of the word upper case,
+            Alt-K copies the rest of the line */
+init()
+{
+  assign_key("upword",   "ALT-J");
+  assign_key("copyrest", "ALT-K");
+}
+
+upword()
+{
+  int c;
+  string s;
+
+  s = "";
+  while (!is_eol() && isalnum(c = currchar()))
+  {
+    s = strcat(s, chr(toupper(c)));
+    delchar();
+  }
+  insert(s);
+}
+
+copyrest()
+{
+  mark();
+  goeol();
+  left();
+  block_command('c');
+}
+\end{code}
+
+\section{Talking to the user}
+
+\texttt{message} shows a line at the bottom of the screen, and
+\texttt{get\_tty\_str} and \texttt{get\_tty\_char} ask for a line or a key. The
+screen is redrawn when a macro ends, which removes the message, so wait for a
+key after a message that is to be read.
+
+%!macro ASK
+\begin{code}
+init() { assign_key("ask", "ALT-J"); }
+
+ask()
+{
+  string name;
+  int c;
+
+  name = get_tty_str("Your name: ");
+  message("Insert it, %s? (y/n)", name);
+  c = get_tty_char();
+  if (c == 'y' || c == 'Y')
+    insert(name);
+}
+\end{code}
+
+\texttt{get\_tty\_char} returns the code of a key, so it can also be compared
+with the names in \file{mekeys.h}.
+
+\section{Assigning keys}\label{sec:keynames}
+
+\texttt{assign\_key(function, key, ...)} assigns a command or function to a key.
+The key can be given in three ways:
+
+\begin{itemize}
+\item by name: \texttt{"F5"}, \texttt{"SHIFT-F7"}, \texttt{"CTRL-T"},
+  \texttt{"ALT-A"}, \texttt{"CTRL-PGDN"};
+\item by code: \texttt{20} for Ctrl-T (Appendix~\ref{app:codes});
+\item as a character: \texttt{'\{'}.
+\end{itemize}
+
+The names of special keys are \texttt{BACKSPACE}, \texttt{BACKTAB},
+\texttt{DEL}, \texttt{DOWN}, \texttt{END}, \texttt{ENTER}, \texttt{ESC},
+\texttt{HOME}, \texttt{INS}, \texttt{LEFT}, \texttt{PGDN}, \texttt{PGUP},
+\texttt{RIGHT}, \texttt{TAB} and \texttt{UP}.
+
+Several keys make a sequence. After this, \key{Ctrl-T} \key{e} goes to the end of the
+file:
+
+%!macro SEQ
+\begin{code}
+init()
+{
+  assign_key("goeof", "CTRL-T", 'e');
+  assign_key("gobof", "CTRL-T", 'b');
+}
+\end{code}
+
+An empty name, \texttt{assign\_key("", 'x')}, makes the key insert itself again.
+The result is 1 if it worked and 0 if the function or the key is not known.
+
+\begin{note}
+\hd{Ctrl keys that are really other keys.} \key{Ctrl-I} is \key{Tab},
+\key{Ctrl-M} is \key{Enter}, \key{Ctrl-H} is \key{Backspace} on many terminals,
+and \key{Ctrl-[} is \key{Esc}. Do not reassign these by mistake.
+\end{note}
+
+\section{Hooks}\label{sec:hooks}\index{hooks}
+
+A hook makes ME call your function when something happens:
+\texttt{add\_hook(event, "function")} sets it and \texttt{delete\_hook(event)}
+removes it.
+
+\begin{keys}
+\hd{Event} & \hd{When}\\\midrule\endhead
+0 & A character was inserted.\\
+1 & ME is about to exit.\\
+2 & A key without a command was pressed.\\
+3 & \key{Ctrl-\bs} was pressed.\\
+7 & ME was started without a file.\\
+8, 9 & Before, after a command from the keyboard.\\
+10 & During \texttt{sleep}.\\
+30 & \key{Alt-H} was pressed at a prompt. The function gets the prompt as its argument and
+  returns the answer.\\
+31 & ME is waiting for a key.\\
+\end{keys}
+
+%!macro DASH
+\begin{code}
+/* DASH - changes "->" to "=>" while you type */
+init()
+{
+  add_hook(9, "dash");
+}
+
+dash()
+{
+  int col;
+
+  col = currcol();
+  if (col > 2 && substr(currline(), col - 2, 2) == "->")
+  {
+    setcount(1);
+    left();
+    left();
+    delchar();
+    insert("=");
+    setcol(col);
+  }
+}
+\end{code}
+
+In a function for event 0 or 9, call \texttt{setcount(1)} before a command that
+takes a repeat count, such as \texttt{delchar()}; otherwise the command does
+nothing. Event 0 is raised before the cursor moves on, so do not change the text there; use event 9.
+Keep functions for events 0, 8, 9 and 31 short, as they run all the time.
+
+\section{When a macro fails}
+
+\begin{keys}
+\scr{syntax error} & Usually a missing \texttt{;} or quote on that line or the one before.\\
+\scr{function x not found} & A misspelled name, or a macro file that is not loaded.\\
+\scr{wrong number of arguments to a primitive} & See Chapter~\ref{ch:functions}.\\
+\scr{needs a file, but none is open yet} & \texttt{init} uses the text; see Section~\ref{sec:loading}.\\
+\scr{stack underflow} & \texttt{+} used on strings, or arithmetic on a \texttt{long}.\\
+\end{keys}
+
+If it does not stop, press \key{Ctrl-\bs}. To see what it does, put in
+\texttt{message(...); get\_tty\_char();} at the place in question.
+
+Changes made by a macro can be undone like any others.
+
+%======================================================================
+\chapter{Function reference}\label{ch:functions}
+
+Names of the functions in Section~\ref{sec:prims} may be written in capitals or small letters; the
+names of your own functions and of those in Section~\ref{sec:cfuncs} may not. In
+the tables \texttt{s}, \texttt{t} and names in capitals are strings and the others are
+numbers. Truth is 1 and falsehood 0. Positions in strings and columns count from 1.
+
+\section{Built-in functions}\label{sec:prims}
+
+\subsection*{Text and cursor}
+\begin{funcs}
+insert(s) & Inserts text at the cursor. \verb|\n| splits the line.\\
+currchar() & Code of the character under the cursor.\\
+currline() & Text of the current line.\\
+currlinenum(), currcol() & Position of the cursor.\\
+lastlinenum() & Number of lines.\\
+setcol(n) & Moves to column n.\\
+is\_bol(), is\_eol() & Is the cursor at the start, end of the line?\\
+is\_bof(), is\_eof() & Is it at the start, end of the file?\\
+save\_position() & Remembers the position on a stack.\\
+restore\_position() & Returns to it.\\
+clear\_positions() & Forgets all positions.\\
+\end{funcs}
+
+\subsection*{Strings}
+\begin{funcs}
+strlen(s) & Length.\\
+strcat(s, t) & The two joined.\\
+substr(s, pos, len) & Part of a string.\\
+index(s, t) & Position of t in s, or 0.\\
+search\_string(s, PAT) & Position at which the pattern matches in s, or $-1$.\\
+repstr(s, n) & s repeated n times.\\
+ltrim(s), rtrim(s) & Without blanks at the start, end.\\
+sprintf(FMT, ...) & Formatted text. \verb|%d|, \verb|%ld|, \verb|%s| and \verb|%%| are
+  known; widths are not.\\
+itoa(n), atoi(s) & Number to text and back.\\
+chr(n), tonum(s) & Character with code n; code of the first character.\\
+date(), time() & \texttt{mm/dd/yy} and \texttt{hh:mm:ss}.\\
+\end{funcs}
+
+\subsection*{Keyboard and messages}
+\begin{funcs}
+message(FMT, ...) & Shows a message on the bottom line, until the screen is redrawn.\\
+get\_tty\_str(FMT, ...) & Asks for a line of text.\\
+get\_tty\_char() & Waits for a key and returns its code.\\
+get\_raw\_char() & The same, for a key pressed on the keyboard only.\\
+ungetc(n) & Puts a key back, to be read as if it had been pressed.\\
+bell() & Sounds the bell.\\
+setprompt(n) & 1 makes commands in the macro ask their questions.\\
+setcount(n) & Repeat count for the next command.\\
+command(n) & Runs the command with key code n. \texttt{command(136)} is undo.\\
+assign\_key(NAME, key, ...) & See Section~\ref{sec:keynames}.\\
+get\_key\_assignment(n, ...) & Name of the function on a key.\\
+keyboard\_push() & Copies the keyboard assignments and uses the copy; at most 8 deep.\\
+keyboard\_pop(n) & Returns to the earlier assignments. n = 1 discards the copy.\\
+keyboard\_defaults() & Restores the original assignments.\\
+keyboard\_id(), keyboard\_set(id) & Identify and choose a set of assignments.\\
+\end{funcs}
+
+\subsection*{Blocks}
+\begin{funcs}
+block\_command(c) & Ends a block begun with \texttt{mark()}; c is
+  \texttt{'d'}, \texttt{'p'}, \texttt{'a'}, \texttt{'c'}, \texttt{'i'} or \texttt{'w'}.\\
+column\_command(c) & The same for \texttt{colmark()}.\\
+marked\_line(), marked\_col() & Position of the mark.\\
+is\_linemarked() & Is the current line marked?\\
+getbufnum(), setbufnum(n) & Current pick buffer.\\
+\end{funcs}
+
+\subsection*{Buffers}\index{buffers}
+A buffer holds a file, whether or not a window shows it. Buffers are known by a
+number, the \emph{id}.
+\begin{funcs}
+currbuf() & Id of the current buffer.\\
+create\_buffer(NAME) & Makes a buffer, reading the file if it exists.\\
+find\_buffer(NAME) & Id of the buffer with that file.\\
+next\_buffer(id) & The next in the list, which is circular.\\
+setcurrbuf(id) & Works in that buffer without showing it.\\
+show\_buffer(id) & Shows it in the current window.\\
+delete\_buffer(id) & Removes it.\\
+filename() & File name of the current buffer.\\
+buffer\_modified() & Has the current buffer been changed?\\
+get\_buffer\_modified(id) & Has that buffer been changed?\\
+set\_buffer\_modified(id, n) & Sets this; returns the old value.\\
+\end{funcs}
+
+\subsection*{Windows}
+\begin{funcs}
+create\_window(r1, c1, r2, c2) & Makes a window with these corners. A fifth argument gives its color.\\
+attach\_window(win, buf) & Shows a buffer in a window.\\
+get\_window\_size() & Number of rows.\\
+set\_window\_color(n) & Text color plus 16 times the background color.\\
+\end{funcs}
+
+\subsection*{System}
+\begin{funcs}
+getenv(NAME) & Value of an environment variable.\\
+set\_filespec(PAT) & Begins a list of the files that match, as in \texttt{"*.c"}.\\
+next\_filespec() & The next of them, or \texttt{""}.\\
+delete\_file(NAME) & Deletes a file, without asking.\\
+os\_command(s) & Runs a shell command and returns its exit status.\\
+change\_option(NAME, n) & Sets an option, as in \texttt{change\_option("ta", 8)}.\\
+\end{funcs}
+
+\section{C functions}\label{sec:cfuncs}
+
+These must be written in small letters.
+
+\begin{funcs}
+fast\_insert(s) & Inserts a string without the usual processing; use it for one line of text.\\
+currrow() & Row of the cursor on the screen.\\
+get\_option(NAME) & Value of an option, or $-1$.\\
+get\_lastkey() & The last key pressed.\\
+get\_os() & \texttt{"UNIX"} on Linux.\\
+is\_interpreting() & Is a macro running?\\
+add\_hook(n, NAME), delete\_hook(n) & See Section~\ref{sec:hooks}.\\
+\addlinespace
+strupper(s), strlower(s) & In capitals, in small letters.\\
+toupper(c), tolower(c) & The same for a character code.\\
+isalpha(c), isdigit(c), isalnum(c), isspace(c), isupper(c), islower(c),
+  ispunct(c), isxdigit(c), isprint(c), isgraph(c), iscntrl(c), isascii(c) &
+  Not 0 if the character is of that kind.\\
+\addlinespace
+set\_word\_delimiter(s, n) & With n = 0 the characters of s become part of
+  words, with 1 they separate words. \texttt{set\_word\_delimiter("\_", 0)} suits C.\\
+clr\_word\_delimiter(n) & Sets this for all characters.\\
+reset\_word\_delimiter() & Letters and digits form words again.\\
+\addlinespace
+access(NAME, 0) & 0 if the file exists, else $-1$.\\
+chdir(DIR), mkdir(DIR), rmdir(DIR) & Work with directories.\\
+getcwd() & The current directory.\\
+unlink(NAME) & Deletes a file, without asking.\\
+\addlinespace
+clear\_screen() & Clears the screen.\\
+display(row, col, maxcol, color, s) & Writes directly to the screen; rows and columns count from 0.\\
+move\_cursor(row, col) & Moves the cursor on the screen only.\\
+sleep(n) & Waits n ticks, of which there are 18 in a second.\\
+get\_window\_id(), remove\_window(id) & Identify, remove a window.\\
+get\_window\_color() & Color of the window.\\
+\end{funcs}
+
+\texttt{peekb}, \texttt{pokeb}, \texttt{peekw}, \texttt{pokew},
+\texttt{interrupt}, \texttt{get\_shiftstate}, \texttt{getdrive} and
+\texttt{setdrive} exist so that old macros load, but they do nothing useful on Linux.
+
+%======================================================================
+\chapter{Sample macros}\label{ch:samples}\index{sample macros}
+
+The source is in \file{share/me/MACROS}, or \file{MACROS} in the source
+directory. Compile a copy in a directory of your own:
+
+\begin{code}
+cp /usr/local/share/me/MACROS/* .
+maccomp CINDENT
+me -lCINDENT parser.c
+\end{code}
+
+\texttt{make macros} in the source directory compiles all of them into
+\file{build}.
+
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{0.23\linewidth}
+  >{\raggedright\arraybackslash}p{0.52\linewidth}@{}}
+\toprule
+\hd{File} & \hd{Keys} & \hd{Purpose}\\\midrule\endhead
+\file{ABBREV} & \key{Space}, \key{Alt-I}, \key{Alt-A} & Expands abbreviations as you type; adds one; loads a list\\
+\file{ABBREV2} & \key{Alt-E}, \key{Alt-I}, \key{Alt-A} & The same, expanding only on request\\
+\file{ACHART} & \key{Ctrl-A} & Table of characters\\
+\file{BOX} & \key{Ctrl-B} & Draws a box between a mark and the cursor\\
+\file{C} & \key{Ctrl-F}, \key{Ctrl-E} & Inserts an empty \texttt{for} or \texttt{if}\\
+\file{CINDENT} & \key{Enter} & Indents C code\\
+\file{COLOR} & \key{Alt-C} & Menu of colors\\
+\file{COLS} & \key{Ctrl-C}, \key{Ctrl-P} & Copies and pastes columns\\
+\file{COMMENTS} & \key{Alt-C}, \key{Alt-A} & Adds or aligns a comment; aligns all in the file\\
+\file{COMPMAC} & \key{Ctrl-F3} & Compiles the macro being edited\\
+\file{COMPRESS} & \key{Alt-C} & Reduces repeated blanks\\
+\file{CTAGS} & \key{Ctrl-T} & Goes to a function by means of a \file{TAGS} file\\
+\file{DRAW} & \key{Alt-D} & Draws lines with the arrow keys\\
+\file{EXIT} & hook 1 & Copies files to \texttt{BAKDIR} on exit\\
+\file{FINDFUNC} & \key{Alt-F} & Finds a C function\\
+\file{GLOBSUB} & \key{Ctrl-G} & Makes the replacements listed in a file\\
+\file{HELPME} & \key{Alt-H} & Help from a menu\\
+\file{ISRCH} & \key{Ctrl-S} & Searches as you type\\
+\file{MENUBAR} & \key{Ctrl-B} & Menu bar defined in a file\\
+\file{MISC} & several & Scrolling, copying from the line above, braces\\
+\file{SELECTB} & \key{Alt-D} & Chooses a buffer from a list\\
+\file{SRCHLIST} & \key{Ctrl-S} & Lists all lines with a pattern\\
+\file{SRCHMARK} & \key{Alt-M} & Marks up to a character\\
+\file{VI\_BRACE} & hook 0 & Shows the matching brace as you type\\
+\file{WHATCHAR} & \key{Ctrl-Q} & Shows the code of a character\\
+\file{WORDSTAR} & many & Keys of the WordStar program\\
+\file{WP} & \key{Alt-K}, \key{Alt-J}, \key{Ctrl-C} & Reformats, justifies a paragraph; centers a line\\
+\bottomrule
+\end{longtable}
+
+\begin{itemize}
+\item Two files that use the same key cannot be used together unless you change
+  the \texttt{assign\_key} call in one of them.
+\item \file{BOX} does not stop if the box ends on the last line of the
+  file. Add a line first, or press \key{Ctrl-\bs}.
+\item \file{DIRED}, \file{DIRED2}, \file{MSCCOMP} and \file{GENMAKE} depend on
+  DOS programs and need changes before they are useful on Linux. \file{COMPMAC}
+  and \file{CTAGS} do in part.
+\item \file{UNDO} is an early example; the built-in undo is better.
+\end{itemize}
+
+%======================================================================
+\chapter{Differences from the DOS version}\label{ch:linux}
+
+\begin{itemize}
+\item \hd{Keys.} The grey \key{*} (next window), \key{Ctrl} with it (previous window)
+  and \key{Shift-5} on the keypad (delete to end of line) have no
+  dependable equivalent in a terminal. Use \key{Ctrl-N}, \key{Ctrl-P} and \key{Ctrl-K}. Undo, on the grey minus key,
+  is on \key{Ctrl-/}. \key{F11} and \key{F12} have the codes 197 and 198.
+\item \hd{Break} is \key{Ctrl-\bs}.
+\item \hd{Screen.} The size is that of the terminal when ME starts. Do not change it
+  while ME is running. \key{Ctrl-E} (43 lines) shows only a message. There is no mouse support.
+\item \hd{Memory.} Text is not swapped to disk, lines can be longer, and undo
+  keeps far more.
+\item \hd{Files.} Lines may end in LF, and names are case-sensitive.
+\item \hd{Macros} have 32-bit integers. Their compiled files are not
+  interchangeable with those of DOS.
+\end{itemize}
+
+\appendix
+%======================================================================
+\chapter{Key chart}\label{app:keys}\index{key chart}
+
+\section*{Function keys}
+{\small
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{0.20\linewidth}
+  >{\raggedright\arraybackslash}p{0.23\linewidth}
+  >{\raggedright\arraybackslash}p{0.22\linewidth}
+  >{\raggedright\arraybackslash}p{0.17\linewidth}@{}}
+\toprule
+ & \hd{Alone} & \hd{Shift} & \hd{Alt} & \hd{Ctrl}\\\midrule\endhead
+F1 & Delete line & Key of a command & Command of a key & Show shell screen\\
+F2 & Insert line above & Add line below & & \\
+F3 & Play recording & Recording to source & & \\
+F4 & Record, stop & Assign recording & Assign command & \\
+F5 & Search & Search back & Ignore case & \\
+F6 & Replace & Replace back & & \\
+F7 & Mark & Mark rectangle & Mark line & Choose pick buffer\\
+F8 & Cut & Cut and append & Mark lines to here & Remove marks\\
+F9 & Paste & Copy & Duplicate line & \\
+F10 & Write file & Insert file & Show key codes & Change file name\\
+\bottomrule
+\end{longtable}}
+
+\section*{Alt and Ctrl keys}
+{\small
+\begin{longtable}{@{}ll@{\hspace{2em}}ll@{}}
+\toprule
+\key{Alt-B} & Set bookmark & \key{Alt-1} & Close window\\
+\key{Alt-C} & Window colors & \key{Alt-2} & Split horizontally\\
+\key{Alt-G} & Go to line & \key{Alt-3} & Show free memory\\
+\key{Alt-H} & Help & \key{Alt-4} & Split vertically\\
+\key{Alt-M} & Right margin & \key{Alt-7} & Accept 8-bit codes\\
+\key{Alt-O} & Options & \key{Alt-9} & Change window size\\
+\key{Alt-P} & Load or run macro & \key{Alt-+} & Enlarge window\\
+\key{Alt-Q} & Quote next key & \key{Alt--} & Restore windows\\
+\key{Alt-R} & Redraw & \key{Ctrl-B} & Matching brace\\
+\key{Alt-T} & Set tabs & \key{Ctrl-D} & Exit\\
+\key{Alt-U} & Restore deleted lines & \key{Ctrl-W} & Word wrap\\
+\key{Alt-V} & Version & \key{Ctrl-X} & Capture command output\\
+\key{Alt-W} & Write pick buffer & \key{Ctrl-/} & Undo\\
+\key{Ctrl-K} & Delete to end of line & \key{Ctrl-N}, \key{Ctrl-P} & Next, previous window\\
+\key{Alt-X} & Shell command & \key{Ctrl-\bs} & Interrupt\\
+\bottomrule
+\end{longtable}}
+
+\Needspace{16\baselineskip}
+\section*{Cursor keys}
+\begin{longtable}{@{}lll@{\hspace{1.5em}}l@{}}
+\toprule
+ & \hd{Alone} & \hd{Ctrl} & \hd{Shift}\\\midrule
+\key{Home} & Start of line & Top of window & \\
+\key{End} & End of line & Bottom of window & \\
+\key{PgUp} & Previous screen & Previous paragraph & First line\\
+\key{PgDn} & Next screen & Next paragraph & Last line\\
+\key{Left} & Left & Previous word & \\
+\key{Right} & Right & Next word & \\
+\key{Ins} & Insert mode & & \\
+\key{Del} & Delete character & & Delete word\\
+\bottomrule
+\end{longtable}
+
+\key{Esc} \emph{number} repeats the next command. \key{Esc} \key{Ctrl-D} leaves
+the file and edits another.
+
+The file \file{KEYCHART} and the help pages exchange the
+meanings of \key{Home} and \key{Ctrl-Home}, and of \key{End} and \key{Ctrl-End}. The chart above is
+right.
+
+%======================================================================
+\chapter{Command names}\label{app:commands}\index{commands}
+
+These names are used with \key{Alt-F4}, \key{Alt-P}, \key{Shift-F1} and
+\texttt{assign\_key}, and as functions in macros. Those marked * can be assigned and
+run with \key{Alt-P} but not called as functions.
+
+{\small
+\begin{longtable}{@{}>{\ttfamily}l>{\raggedright\arraybackslash}p{0.26\linewidth}
+  >{\ttfamily}l>{\raggedright\arraybackslash}p{0.25\linewidth}@{}}
+\toprule
+append\_line & Add line below & left & Left\\
+assign\_key & Assign command & mark & Mark\\
+assn\_keymac & Assign recording & markgroup & Mark lines to here\\
+backspace & Delete left & markline & Mark line\\
+bookmark & Set bookmark & name\_to\_key* & Key of a command\\
+bottom & Bottom of window & new\_undo* & Undo\\
+brace\_match & Matching brace & nextpara & Next paragraph\\
+capture & Record, stop & nextscreen & Next screen\\
+capture\_dos & Capture command output & nextwindow & Next window\\
+change\_color & Window colors & nextword & Next word\\
+change\_filename & Change file name & open\_vertical & Split vertically\\
+change\_window\_size & Change window size & open\_window & Split horizontally\\
+chg\_picknum & Choose pick buffer & options & Options menu\\
+clear\_mark & Remove marks & os\_command & Shell command\\
+close\_window & Close window & paste & Paste\\
+colmark & Mark rectangle & play\_macro & Play recording\\
+copy & Copy & prevpara & Previous paragraph\\
+cut & Cut & prevscreen & Previous screen\\
+cut\_append & Cut and append & prevwindow & Previous window\\
+delchar & Delete character & prevword & Previous word\\
+deleol & Delete to end of line & quote & Quote next key\\
+delline & Delete line & readfile & Insert file\\
+delword & Delete word & reedit & Edit another file\\
+domacro & Load or run macro & refresh & Redraw screen\\
+down & Down & right & Right\\
+duplicate & Duplicate line & right\_margin & Set right margin\\
+exit & Exit, close window & rsearch & Search back\\
+explode\_window & Enlarge window & rsubst & Replace back\\
+fsearch & Search & set\_tabs & Set tabs\\
+fsubst & Replace & show\_binding & Command of a key\\
+gen\_macro & Recording to source & show\_dos\_screen* & Show shell screen\\
+gobof & First line & show\_memory & Show free memory\\
+gobol & Start of line & test\_keys & Show key codes\\
+goeof & Last line & toggle\_7\_bit & Accept 8-bit codes\\
+goeol & End of line & undo & Restore deleted lines\\
+goline & Go to line & unexplode\_window & Restore windows\\
+help & Help & up & Up\\
+home & Top of window & version & Show version\\
+ignore\_case & Ignore case & wordwrap & Word wrap on or off\\
+inschar* & Insert mode on or off & writefile & Write file\\
+insline & Insert line above & writepick & Write pick buffer\\
+\bottomrule
+\end{longtable}}
+
+%======================================================================
+\chapter{Key codes}\label{app:codes}\index{key codes}
+
+\key{Alt-F10} shows the code of any key. \file{MEKEYS.H} defines names for
+them, such as \texttt{ALT\_J} and \texttt{SH\_F3}.
+
+\begin{longtable}{@{}lr@{\hspace{2.5em}}lr@{}}
+\toprule
+\hd{Key} & \hd{Code} & \hd{Key} & \hd{Code}\\\midrule\endhead
+\key{Ctrl-A}--\key{Ctrl-Z} & 1--26 & \key{Up}, \key{Down} & 200, 208\\
+\key{Esc} & 27 & \key{Left}, \key{Right} & 203, 205\\
+\key{F1}--\key{F10} & 187--196 & \key{Home}, \key{End} & 199, 207\\
+\key{F11}, \key{F12} & 197, 198 & \key{PgUp}, \key{PgDn} & 201, 209\\
+\key{Shift-F1}--\key{F10} & 212--221 & \key{Ins}, \key{Del} & 210, 211\\
+\key{Ctrl-F1}--\key{F10} & 222--231 & \key{Ctrl-Left}, \key{Right} & 243, 244\\
+\key{Alt-F1}--\key{F10} & 232--241 & \key{Ctrl-Home}, \key{End} & 247, 245\\
+\key{Alt-1}--\key{Alt-8} & 248--255 & \key{Ctrl-PgUp}, \key{PgDn} & 132, 246\\
+\key{Alt-9}, \key{Alt-0} & 128, 129 & \key{Shift-PgUp}, \key{PgDn} & 135, 154\\
+\key{Alt--}, \key{Alt-+} & 130, 131 & \key{Shift-Del} & 156\\
+\key{Ctrl-/} & 136 & \key{Shift-Tab} & 143\\
+\bottomrule
+\end{longtable}
+
+The letters with \key{Alt} follow the rows of the keyboard:
+
+\begin{longtable}{@{}ll@{}}
+\toprule
+\texttt{Q W E R T Y U I O P} & 144--153\\
+\texttt{A S D F G H J K L} & 158--166\\
+\texttt{Z X C V B N M} & 172--178\\
+\bottomrule
+\end{longtable}
+
+%======================================================================
+\chapter{Troubleshooting}\label{app:trouble}
+
+\begin{description}[style=nextline,leftmargin=1.5em]
+\item[\key{F1}, \key{F10} or \key{Alt} keys open the terminal's menu.]
+  Turn off the menu shortcuts in the terminal's settings.
+\item[A key does nothing, or types odd characters.]
+  Check it with \key{Alt-F10}. Assign the command to a key that works.
+\item[\scr{Illegal Command}]
+  No command is assigned to that key. Nothing was changed.
+\item[What I type replaces the text.]
+  ME is in overstrike mode. Press \key{Ins}, or set \opt{in} to 1.
+\item[The columns of a file are out of line.]
+  It was written with another tab width. Set \opt{ta}, usually to 8.
+\item[A search does not find text that is there.]
+  Searches do not wrap: go to the first line. A colon, question mark, \scr{+} or \scr{*} in
+  the text must be preceded by a backslash.
+\item[Colors are hard to read.]
+  Set \opt{fg} and \opt{bg} in \file{CONFIG.ME}.
+\item[The screen is disturbed.]
+  \key{Alt-R} draws it again. If the terminal window was resized, save, exit and
+  start again.
+\item[\scr{Can't open macro file}]
+  It is not compiled, or not in a directory where ME looks
+  (Section~\ref{sec:sysfiles}). The file must end in \file{.exm}, in small
+  letters.
+\item[There is a \file{.bk2} file.]
+  ME did not end normally. Compare the file with yours; it may have newer text.
+\end{description}
+
+\printindex
+\end{document}

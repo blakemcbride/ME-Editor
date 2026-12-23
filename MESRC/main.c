@@ -83,7 +83,8 @@ main(argc, argv)
    else
    {
 useit:
-     HookRun(EVENT_START_NOFILE);
+     if (!fMacroLoadError)      /* it may be the hook which failed */
+       HookRun(EVENT_START_NOFILE);
      if (!CurrBuffer)
      {
        usage(fname);

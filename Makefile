@@ -82,8 +82,16 @@ install: all macros
 	install -m 644 HELP/* $(DATA)/HELP
 	install -m 644 $(B)/macros/*.exm $(filter-out MACROS/HELP,$(wildcard MACROS/*)) $(DATA)/MACROS
 
+# the user's manual, needs LaTeX
+manual: $(B)/manual.pdf
+
+$(B)/manual.pdf: DOC/manual.tex
+	@mkdir -p $(B)/doc
+	latexmk -pdf -interaction=nonstopmode -halt-on-error -outdir=$(abspath $(B))/doc $< >/dev/null
+	cp $(B)/doc/manual.pdf $@
+
 clean:
 	rm -rf build
 
-.PHONY: all macros check install clean
+.PHONY: all macros check install manual clean
 .DELETE_ON_ERROR:

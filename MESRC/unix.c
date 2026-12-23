@@ -870,7 +870,8 @@ pascal kb()
 
   ScreenFlush();
   if ((c = ReadKey()) == 0)
-    HookRun(EVENT_IDLE);
+    if (CurrBuffer)             /* not before there is a file */
+      HookRun(EVENT_IDLE);
   return c;
 }
 
