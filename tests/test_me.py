@@ -524,6 +524,12 @@ compiler('error leaves no file', 't()\n{\n  goto x;\n}\n',
          'T(4) : Undefined label x', 1)
 
 
+compiler('continue outside a loop', 't()\n{\n  switch (1) { case 1: continue; }\n}\n',
+         'T(3) : continue is not in a loop', 1)
+compiler('break outside a loop', 't()\n{\n  break;\n}\n',
+         'T(3) : break is not in a loop or switch', 1)
+
+
 def nested(n):
     return 't() { insert(' + 'itoa(atoi(' * n + '"7"' + '))' * n + '); }\n'
 
@@ -566,6 +572,15 @@ macro('define used again at its end',
       '#define LAST n\nint n;\n#define SUM LAST + LAST\n'
       't() { n = 3; insert(itoa(SUM+LAST)); insert(itoa(LAST)); }',
       A, [], b'93' + A)
+for name, loop in (
+        ('for', 'for (i = 1; i <= 5; i++) { %s }'),
+        ('while', 'i = 0; while (i < 5) { i++; %s }'),
+        ('loops', 'for (j = 1; j <= 1; j++) { for (i = 1; i <= 5; i++) { %s }'
+         ' if (j == 1) continue; insert("BAD"); }')):
+    macro('continue in a switch, ' + name, 'int i, j;\nt() { ' + loop % (
+        'switch (i) { case 2: continue; case 3: switch (1) { case 1: continue; }'
+        ' case 4: break; default: insert("d"); } if (i == 5) continue; '
+        'insert(itoa(i));') + ' }', A, [], b'd14d' + A)
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

@@ -1585,8 +1585,7 @@ In the table \emph{e} is an expression and \emph{s} a statement or a block
 \texttt{for (e; e; e) s} & Start, condition, step. Each may be left out; without a condition it does not end.\\
 \texttt{switch (e) \{ \}} & See below.\\
 \texttt{break;} & Leaves the innermost loop or \texttt{switch}.\\
-\texttt{continue;} & Goes on with the next round of the loop. \hd{Not inside a
-  \texttt{switch}}, where it does not work correctly.\\
+\texttt{continue;} & Goes on with the next round of the innermost loop, also from inside a \texttt{switch}.\\
 \texttt{goto name;} & Continues at \texttt{name:}, which stands before a statement in the same function.\\
 \texttt{return;} & Leaves the function.\\
 \texttt{return e;} & Leaves it with a result.\\

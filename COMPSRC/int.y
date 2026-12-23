@@ -23,6 +23,7 @@ int TypeOfCall;
 int nparams;
 int GlobalsOn = 0;     /* set to TRUE if we're processing global decls */
 int LoopLevel = 0;     /* current level of loop nesting (for breaks)   */
+int LoopDepth = 0;     /* the same without switches (for continues)    */
 int ParseState = 0;
 
 SWITCHSTMT *CurrSwitch;
@@ -251,10 +252,10 @@ stmt    : ';'
 cond    : '(' expr ')'    { $$ = $2; }
         ;
 
-for     : FOR             { LoopLevel++; }
+for     : FOR             { LoopLevel++;  LoopDepth++; }
         ;
 
-while   : WHILE           { LoopLevel++; }
+while   : WHILE           { LoopLevel++;  LoopDepth++; }
         ;
 
 /*
@@ -519,6 +520,8 @@ struct
 addbreak(stmt)
   int stmt;
 {
+  if (LoopLevel == 0)
+    execerror("break is not in a loop or switch", NULL);
   if (brsp >= MAXBREAKS)
   {
     execerror("Maximum number of break statements exceeded.", NULL);
@@ -548,6 +551,8 @@ struct
 addContinue(stmt)
   int stmt;
 {
+  if (LoopDepth == 0)
+    execerror("continue is not in a loop", NULL);
   if (contsp >= MAXBREAKS)
   {
     execerror("Maximum number of continue statements exceeded.", NULL);
@@ -561,9 +566,11 @@ addContinue(stmt)
 resolveContinues(loopstart)
   int  loopstart;
 {
-  for (contsp--; contsp>=0 && ContinueList[contsp].level==LoopLevel; contsp--)
+  /* Those with a higher level are in a switch within the loop */
+  for (contsp--; contsp>=0 && ContinueList[contsp].level>=LoopLevel; contsp--)
     Prog[ContinueList[contsp].contstmt+1] = loopstart;
   contsp++;
+  LoopDepth--;
 }
 
 generate_cases()
