@@ -100,6 +100,21 @@ edit('file high bytes', bytes(range(1, 256)).replace(b'\n', b'') + b'\nq\n',
 edit('file null bytes', b'a\n\0b\0\n', [' ', 'X'], b'X\n\0b\0\n')
 edit('file utf-8 input', A, [INS, 'é'], 'é'.encode() + A)
 edit('file empty', b'', [INS, 'new'], b'new\n')
+edit('file emptied', A, ['\x1b', '5', DELLINE], b'')
+edit('file emptied and written', A, ['\x1b', '5', DELLINE, WRITE, '\r'], b'')
+
+
+@test('file new and empty is not asked about')
+def _(d):
+    equal(Me(['g'], d).keys(INS, 'a', BS, EXIT).end(), 0)
+    equal(os.listdir(d), [])
+
+
+@test('file emptied has a backup')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    equal(Me(['f'], d).keys('\x1b', '5', DELLINE).save(), 0)
+    equal(open(d + '/f.bak', 'rb').read(), A)
 
 
 @test('file permissions, link and backup')

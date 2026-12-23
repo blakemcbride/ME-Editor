@@ -847,7 +847,8 @@ answer returns to editing.
 
 ME notices whether lines end in LF or in CR~LF and writes the file the same way. If the last line has no
 line end, that is kept too. A saved file keeps its permissions, and a link
-remains a link. An empty buffer is not written.
+remains a link. If all of the text is
+deleted, the file becomes empty; but ME does not ask to save a new file with nothing in it.
 
 ME is not suited to binary files, and warns about files with NUL
 characters.\index{binary files}

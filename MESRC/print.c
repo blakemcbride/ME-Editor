@@ -212,18 +212,19 @@ int pascal write_file(got_filename, wbuf)
 #endif
 {
   char c, fname[MAXCHARS];
-  int  fd;
+  int  fd, is_empty;
 #ifdef UNIX
   int  fd_error;
 #endif
 
 #ifdef VM
   LINE *p;
-  if (firstline == lastline && (MEM_DEREF_LINE(p, firstline)) && p->numchars == 0)
+  is_empty = (wbuf == firstline && firstline == lastline &&
+              (MEM_DEREF_LINE(p, firstline)) && p->numchars == 0);
 #else
-  if (firstline == lastline && firstline->numchars == 0)
+  is_empty = (wbuf == firstline && firstline == lastline &&
+              firstline->numchars == 0);
 #endif /* VM */
-    return(YES);    /* NULL file - don't save anything */
 
   if (!got_filename)
   {
@@ -239,6 +240,8 @@ int pascal write_file(got_filename, wbuf)
 
     if (!CurrBuffer->buf_modified)    /* not modified? - don't ask user */
       return(YES);
+    if (is_empty && access(currfile, F_OK) != 0)
+      return(YES);                    /* a new file, but nothing is in it */
 
     getarg(&c, "File was modified - save it? ( y(yes)/ n(no) )", 1);
     if (tolower(c) == 'y') {
@@ -275,14 +278,14 @@ a:    err("the write is aborted");
   FileFlags = CurrBuffer->file_flags;
   if (wbuf != firstline)
     FileFlags &= ~FILE_NO_FINAL_NL;
-  fd_error = (file_write(fd, wbuf) == ERR);
+  fd_error = (!is_empty && file_write(fd, wbuf) == ERR);
   if (close(fd) != 0 || fd_error)
   {
     err("Error writing file");
     return(NO);
   }
 #else
-  if (file_write(fd, wbuf) == ERR)
+  if (!is_empty && file_write(fd, wbuf) == ERR)
     err("Error writing file");
   close(fd);
 #endif
