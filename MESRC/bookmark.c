@@ -65,12 +65,12 @@ pascal _go_bookmark(c)
 /* <BOOKMARK> marks a line by a lower case letter */
 pascal set_bkmk()
 {
-  char arg, buf[4];
+  char arg, buf[80];
 
-  if (!getarg(buf, "name the bookmark 'a' - 'z' : ", Is_Interpreting ? 2 : 1))
+  /* In a macro the letter is followed by a '\r', which must be read too */
+  if (!getarg(buf, "name the bookmark 'a' - 'z' : ",
+              Is_Interpreting ? sizeof(buf) : 1))
     return;
-  if (Is_Interpreting)		/* Swallow the trailing '\r' if in a macro */
-    ngetc();
   arg = tolower(buf[0]);
   if (!islower(arg))
     err("illegal name");

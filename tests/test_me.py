@@ -581,6 +581,8 @@ for name, loop in (
         'switch (i) { case 2: continue; case 3: switch (1) { case 1: continue; }'
         ' case 4: break; default: insert("d"); } if (i == 5) continue; '
         'insert(itoa(i));') + ' }', A, [], b'd14d' + A)
+macro('bookmark', 't() { down(); bookmark("a"); bookmark("B"); gobof(); '
+      'goline("a"); insert("X"); }', A, ['Y'], b'one\nXY' + A[5:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

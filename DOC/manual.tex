@@ -1892,8 +1892,7 @@ Goes to column 1 of a line. \texttt{where} is a number or a string: \texttt{"\$"
 two before it, \texttt{"+5"} and \texttt{"-5"} are relative. Result: 1, or 0 if there is no such
 line. With a letter, as in \texttt{goline("a")}, it goes to that bookmark and has no result.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{bookmark}{letter}\end{tabular}}]\index{bookmark@\texttt{bookmark}}
-Sets a bookmark. In a macro this command needs an additional \key{Enter}: write
-\texttt{ungetc(13); bookmark("a");}. For use within one macro \texttt{save\_position} is simpler.
+Sets a bookmark, as in \texttt{bookmark("a")}. For use within one macro \texttt{save\_position} is simpler.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{brace\_match}{}\end{tabular}}]\index{bracematch@\texttt{brace\_match}}
 From a brace or parenthesis to its partner. Result: 1, or 0 if it has none. If the cursor
 is not on one, there is no result; check \texttt{currchar()} first.
