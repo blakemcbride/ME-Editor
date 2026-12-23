@@ -29,6 +29,7 @@
 \newcommand{\scr}[1]{\texttt{#1}}
 \newcommand{\bs}{\textbackslash}
 \newcommand{\hd}[1]{\textbf{#1}}
+\newcommand{\fnsig}[3]{\mbox{\normalfont\small\texttt{#1\textbf{#2}(#3)}}}
 \DefineVerbatimEnvironment{code}{Verbatim}{fontsize=\small,xleftmargin=1.5em}
 \newtcolorbox{note}{colback=black!4,colframe=black!45,boxrule=0.4pt,arc=1pt,
   left=6pt,right=6pt,top=4pt,bottom=4pt}
@@ -69,7 +70,7 @@ ME was written for MS-DOS. This manual describes the version that runs on
 If ME is new to you, read Chapter~\ref{ch:start} and work through the tutorial
 in Chapter~\ref{ch:tutorial} at the keyboard. It takes about an hour. The
 chapters after it describe each part of the editor in full, and
-Chapters~\ref{ch:lang}--\ref{ch:samples} cover the macro language. The key chart
+Chapters~\ref{ch:macros}--\ref{ch:samples} teach and define the macro language and list all of its functions. The key chart
 in Appendix~\ref{app:keys} is the page to keep at hand.
 
 \section{Conventions}
@@ -204,8 +205,8 @@ grape    purple   80
 lemon    yellow    9
 \end{code}
 
-Notice that \scr{mode:O} became \scr{mode:O*}. The \scr{*} means that the file
-has changes which are not saved.
+Notice that \scr{mode:O} became \scr{mode:O*}. The \scr{*} means that the
+text was changed.
 
 Now save it. Press \key{F10}. ME asks
 
@@ -213,12 +214,13 @@ Now save it. Press \key{F10}. ME asks
 file to write to : fruit
 \end{code}
 
-The name shown is the default; press \key{Enter} to accept it. The \scr{*}
-disappears. Press \key{Ctrl-D} to leave ME.
+The name shown is the default; press \key{Enter} to accept it. Press
+\key{Ctrl-D} to leave ME. The \scr{*} stays until then, and ME asks once more
+whether to save; press \key{y}.
 
 \begin{note}
-\hd{What you learned.} \key{F10} \key{Enter} saves, \key{Ctrl-D} exits. The
-status line shows the column, the line, and whether there are unsaved changes.
+\hd{What you learned.} \key{F10} \key{Enter} saves, \key{Ctrl-D} \key{y} exits. The
+status line shows the column, the line, and whether the text was changed.
 \end{note}
 
 %----------------------------------------------------------------------
@@ -617,7 +619,7 @@ of the line before it.\index{indenting}
 
 \section{Undo}\index{undo}
 
-\key{Ctrl-/} or \key{Ctrl-\_} takes back the last command that changed the text.
+\key{Ctrl-/} or \key{Ctrl-\_} takes back the last command, a change of the text or a movement of the cursor.
 Press it again to go further back. A run of the same simple edits, such as typing
 a word, counts as one. Each buffer has its own history. There is no redo.
 
@@ -836,7 +838,7 @@ answer returns to editing.
 
 \begin{itemize}
 \item With \opt{bk} on, the old contents are kept as \file{name.bak} when a file
-  is saved.
+  is saved on leaving it, but not with \key{F10}.
 \item With \opt{ab} on, the changed text is written to \file{name.bk2} after
   every \opt{sv} keystrokes. ME removes this file when it exits normally. If it
   is there after a crash, it is your most recent copy.
@@ -883,8 +885,7 @@ edge to be moved, move it with the arrow keys, and press \key{Enter}.
 background, \key{+} and \key{-} step through the colors, and \key{Esc} ends. To
 change the colors for good use the options \opt{fg} and \opt{bg}.
 
-A window has no connection to the life of a file: \key{Alt-1} closes the window
-only, while \key{Ctrl-D} also finishes with the file. There can be at most 24 windows.
+If the file is in no other window and was changed, \key{Alt-1} asks whether to save it, as \key{Ctrl-D} does. There can be at most 24 windows.
 
 %======================================================================
 \chapter{Running other programs}\index{shell commands}
@@ -919,7 +920,7 @@ exits.
 
 \key{Shift-F3} asks for a file and a name and appends a function to the file. It is a
 good way to begin a macro: record the keys, write them out, and edit the result. Compile it as
-described in Chapter~\ref{ch:lang}.
+described in Chapter~\ref{ch:macros}.
 
 \section{Assigning commands to keys}\label{sec:assign}\index{key assignment}
 
@@ -996,270 +997,135 @@ dash means that the option is not in the file.
 
 
 %======================================================================
-\chapter{The macro language}\label{ch:lang}\index{macro language}
+\chapter{Writing macros}\label{ch:macros}\index{macro language}
 
-\section{Compiling and loading}\label{sec:loading}\index{maccomp@\texttt{maccomp}}
+A macro is a program that runs inside the editor. It can call every editing
+command, look at the text, ask questions, run other programs, work on several
+files, and be called by a key or when something happens. This chapter shows how
+to write and use macros. Chapter~\ref{ch:lang} defines the language, and
+Chapters~\ref{ch:edfuncs} and \ref{ch:functions} describe every function.
 
+\section{The steps}\label{sec:loading}\index{maccomp@\texttt{maccomp}}
+
+\begin{enumerate}
+\item \hd{Write} the source in a text file. Its name needs no ending; the samples
+  use capitals, as in \file{COMMENT}.
+\item \hd{Compile} it:
 \begin{code}
-maccomp NAME          # reads NAME, writes NAME.exm
+maccomp COMMENT       # reads COMMENT, writes COMMENT.exm
 \end{code}
+  A mistake is reported with the file and line, as in \scr{COMMENT(6) : syntax
+  error}, and nothing is written.
+\item \hd{Load} the \file{.exm} file into ME, in one of the ways below.
+\item \hd{Run} it.
+\end{enumerate}
 
-\texttt{-s} prints the compiled code and the symbols. An error is reported with
-the file and line.
-
-A compiled file is loaded with \texttt{me -l}\emph{NAME}, by naming it in \texttt{MEMACROS},
-or with \key{Alt-P} while editing. On loading, all its functions become known to
-ME, and the one named \cmd{init} is run once.
-
-\begin{note}
-\hd{Do not edit text in \texttt{init}.} When a macro is loaded with \texttt{-l} before
-the file name, or by \texttt{MEMACROS}, its \texttt{init} runs before there is any text. A function
-that needs the text then stops with \scr{The macro needs a file, but none is
-open yet}, and no more macros are loaded. Use \texttt{init} to assign keys, set variables and
-options, and add hooks.
-\end{note}
-
-A function can be run by a key, by \key{Alt-P} and its name, by a hook
-(Section~\ref{sec:hooks}) or by another function, even one in a different file.
-At the \key{Alt-P} prompt arguments may follow the name, separated by blanks.
+While you work on a macro you can stay in ME: save the source with \key{F10}, compile
+it with \key{Ctrl-X} \texttt{maccomp COMMENT} \key{Enter}, and load it again with
+\key{Alt-P} \texttt{COMMENT} \key{Enter}. The new functions replace the old
+ones, and \texttt{init} assigns the keys again.
 
 \begin{note}
 Files with the ending \file{.EXM} compiled under DOS cannot be loaded. Compile
 their source again.
 \end{note}
 
-\section{A first look}
+\subsection*{A first example}
 
-%!macro STAMP
+%!macro COMMENT
 \begin{code}
-/* STAMP - Alt-S inserts the date and time */
-#define WHEN  "Changed "
-
-int nstamps;                    /* a global variable */
+/* COMMENT - Alt-J makes the line a C comment, or a comment a line */
 
 init()
 {
-  nstamps = 0;
-  assign_key("stamp", "ALT-S");
+  assign_key("comment", "ALT-J");
 }
 
-stamp()
+comment()
 {
-  string s;                     /* a local variable */
-
-  s = sprintf("%s%s %s", WHEN, date(), time());
-  insert(s);
-  nstamps++;
-  message("%d stamps so far", nstamps);
-  get_tty_char();               /* wait, so that it can be read */
-}
-\end{code}
-
-If you know C you can read this. The differences are described below.
-
-\section{Program structure}
-
-A file has \texttt{\#define} and \texttt{\#include} lines, then global
-variables, then functions. A function has no return type:
-
-%!macro FACT
-\begin{code}
-fact(n)
-  int n;                        /* the parameters are declared here */
-{
-  if (n <= 1)
-    return 1;
-  return n * fact(n - 1);
-}
-
-greeting(name)
-  string name;
-{
-  return strcat("Hello ", name);
-}
-
-hello()
-{
-  insert(greeting("reader"));
-  insert(sprintf(", 5! is %d", fact(5)));
-}
-
-init()
-{
-  assign_key("hello", "ALT-J");
-}
-\end{code}
-
-\begin{itemize}
-\item Parameters are declared between the parenthesis and the brace, not inside
-  the parentheses.
-\item Functions may call each other in any order and may call themselves.
-\item Arguments are passed by value.
-\item Comments are \texttt{/* ... */}.
-\item \texttt{\#define NAME value} has no parameters.
-  \texttt{\#include mekeys.h} needs no quotes; that file, supplied with the
-  samples, has names for all of the keys.
-\end{itemize}
-
-\section{Variables}\index{variables}
-
-\begin{keys}
-\texttt{int} & A 32-bit whole number.\\
-\texttt{unsigned} & The same without a sign.\\
-\texttt{string} & Text of any practical length. Strings are values: \texttt{=} copies
-  them and \texttt{==} compares their text.\\
-\texttt{long} & A 64-bit number, of little use: see below.\\
-\end{keys}
-
-Any of them can be an array: \texttt{int a[10]; string names[50];} with
-subscripts from 0. Declare variables at the top of the file or at the start of a
-function. A name that is not declared is taken as an \texttt{int}; watch out
-for misspelled names.
-
-\begin{note}
-\hd{Avoid \texttt{long}.} Arithmetic on \texttt{long} variables fails with
-\scr{Interpeter stack underflow}, as it does in the DOS version. They can only
-be assigned and printed.
-\end{note}
-
-Constants are decimal (\texttt{42}), hexadecimal (\texttt{0x2A}), characters
-(\texttt{'a'}) and strings (\texttt{"text"}). Within quotes, \verb|\n| is a new
-line, \verb|\t| a tab, \verb|\b| a backspace, \verb|\r| a carriage return, \verb|\f| a form feed and
-\verb|\E| the Esc character; \verb|\"| and \verb|\\| are the characters themselves.
-
-\section{Operators}
-
-\begin{keys}
-\verb|+ - * / %| & Arithmetic. \texttt{+} does not join strings; use
-  \texttt{strcat} or \texttt{sprintf}.\\
-\verb|== != < <= > >=| & Comparison of numbers or of strings.\\
-\verb/&& || !/ & Logic.\\
-\verb/& | ^ ~ << >>/ & Bits.\\
-\verb|= += -= *= /= %=| & Assignment.\\
-\verb|i++  i--| & Add or subtract one. Use them as statements, not within a larger
-  expression.\\
-\end{keys}
-
-\section{Statements}
-
-\begin{keys}
-\texttt{if (e) s else s} & \\
-\texttt{while (e) s} & There is no \texttt{do}.\\
-\texttt{for (e; e; e) s} & \\
-\texttt{switch (e) \{ ... \}} & With \texttt{case}, \texttt{default} and
-  \texttt{break}. Cases may be strings: \texttt{case "yes":}\\
-\texttt{break}, \texttt{continue} & \\
-\texttt{goto name;} & With \texttt{name:} before a statement.\\
-\texttt{return}, \texttt{return e} & \\
-\end{keys}
-
-There are no structures, pointers or preprocessor conditions.
-
-\section{Using the editor's commands}\label{sec:edcmds}
-
-The commands in Appendix~\ref{app:commands} not marked * are also functions:
-
-\begin{code}
-gobof();            /* first line of the file */
-down();
-delline();
-\end{code}
-
-A command that would ask something takes the answers as arguments, in the order
-of its questions:
-
-\begin{code}
-goline(25);
-fsearch("^main(");
-fsubst("colour", "color", 0);     /* 0: do not ask for approval */
-writefile("copy.txt");
-readfile("header.txt");
-open_window("notes");             /* "" for the same file */
-ignore_case(1);
-\end{code}
-
-Many return whether they worked. \texttt{down()} returns 0 on the last line and
-\texttt{fsearch()} returns 0 when nothing is found, so loops look like this:
-
-%!macro COUNT
-\begin{code}
-/* COUNT - Alt-J counts the lines which contain a pattern */
-init()
-{
-  assign_key("count_lines", "ALT-J");
-}
-
-count_lines()
-{
-  string pat;
-  int n;
-
-  pat = get_tty_str("Count lines with: ");
-  if (pat == "")
-    return;
-
-  n = 0;
-  save_position();
-  gobof();
-  gobol();
-  while (fsearch(pat))
-  {
-    n++;
-    if (!down())
-      break;
-    gobol();
-  }
-  restore_position();
-  message("%d lines", n);
-  get_tty_char();
-}
-\end{code}
-
-\texttt{fsubst} returns the number of replacements.
-
-Commands on blocks need marks. Mark one end with \texttt{mark()} or, for a rectangle,
-\texttt{colmark()}; go to the other end; and call \texttt{block\_command} or
-\texttt{column\_command} with the letter that you would type at the prompt:
-
-%!macro UPWORD
-\begin{code}
-/* UPWORD - Alt-J makes the rest of the word upper case,
-            Alt-K copies the rest of the line */
-init()
-{
-  assign_key("upword",   "ALT-J");
-  assign_key("copyrest", "ALT-K");
-}
-
-upword()
-{
-  int c;
   string s;
 
-  s = "";
-  while (!is_eol() && isalnum(c = currchar()))
-  {
-    s = strcat(s, chr(toupper(c)));
-    delchar();
-  }
-  insert(s);
-}
+  s = currline();
+  if (s == "")
+    return;
 
-copyrest()
-{
-  mark();
-  goeol();
-  left();
-  block_command('c');
+  gobol();
+  deleol();
+  if (substr(s, 1, 3) == "/* ")
+    insert(substr(s, 4, strlen(s) - 6));
+  else
+    insert(sprintf("/* %s */", s));
+  gobol();
+  down();
 }
 \end{code}
+
+Type it in, compile it, and start ME with \texttt{me -lCOMMENT} \emph{file}.
+Each \key{Alt-J} turns a line into a comment and goes to the next line; on a
+line that is a comment already, it takes the comment away. \key{Ctrl-/} undoes what a
+macro did, like any other change.
+
+\texttt{init} and \texttt{comment} are functions. ME runs \texttt{init} when it
+loads the file. \texttt{currline}, \texttt{substr}, \texttt{strlen} and \texttt{sprintf} are
+built-in functions; \texttt{gobol}, \texttt{deleol} and \texttt{down} are
+editor commands, the same that \key{Home}, \key{Ctrl-K} and \key{Down} run.
+
+\section{Loading}\index{loading macros}
+
+\begin{keys}
+\texttt{me -lCOMMENT file} & Loads it before the file is opened. The option can be given several times.\\
+\texttt{MEMACROS} & This environment variable names the macros to load every time:
+  \texttt{export MEMACROS="COMMENT;MYKEYS"}\\
+\key{Alt-P} & Asks for a name and loads that file.\\
+\texttt{domacro("COMMENT")} & Loads it from another macro.\\
+\end{keys}
+
+ME looks for the file in the places listed in Section~\ref{sec:sysfiles}. To have
+your macros available everywhere, copy the \file{.exm} files to a directory of
+your own and put that directory in the environment variable \texttt{ME}, together with the
+installed one.
+
+Loading makes all functions of the file known, and then runs the one named
+\cmd{init}, if there is one. \texttt{init} is run once only and is then forgotten, so each file can have
+its own. Loaded functions stay until ME ends. If two files have a function of the same name, the one
+loaded last is used.
+
+\begin{note}
+\hd{Do not use the text in \texttt{init}.} When a macro is loaded with
+\texttt{-l} before the file name, or by \texttt{MEMACROS}, its \texttt{init} runs
+before there is any text. A function that needs the text then stops with
+\scr{The macro needs a file, but none is open yet}, and no more macros are
+loaded. Use \texttt{init} to assign keys, set variables and options, and add
+hooks.
+\end{note}
+
+\section{Running}\index{running macros}
+
+A function can be run
+
+\begin{itemize}
+\item \hd{by a key}, to which \texttt{assign\_key} (Section~\ref{sec:keynames})
+  or \key{Alt-F4} assigned it;
+\item \hd{by name}, with \key{Alt-P}. Arguments may follow the name, separated by blanks:
+  \texttt{times 3 abc} calls \texttt{times(3, "abc")}. An argument that begins with a
+  digit is passed as a number, any other as a string;
+\item \hd{by an event}, with \texttt{add\_hook} (Section~\ref{sec:hooks});
+\item \hd{by another function}, also one in a different file, if that has been
+  loaded by then;
+\item \hd{from a macro by a name in a string}: \texttt{domacro("times 3 abc")}.
+\end{itemize}
+
+A repeat count, \key{Esc} \key{5} and then the key, runs the macro five times.
+
+While a macro runs, the text it inserts pushes the existing text to the right,
+even in overstrike mode. The mode is put back at the end.
 
 \section{Talking to the user}
 
-\texttt{message} shows a line at the bottom of the screen, and
-\texttt{get\_tty\_str} and \texttt{get\_tty\_char} ask for a line or a key. The
-screen is redrawn when a macro ends, which removes the message, so wait for a
-key after a message that is to be read.
+\texttt{message} shows a line at the bottom of the screen.
+\texttt{get\_tty\_str} asks for a line of text and \texttt{get\_tty\_char} waits
+for a key. The screen is redrawn when a macro ends, and that removes the message; so wait
+for a key after a message that is to be read.
 
 %!macro ASK
 \begin{code}
@@ -1278,25 +1144,559 @@ ask()
 }
 \end{code}
 
-\texttt{get\_tty\_char} returns the code of a key, so it can also be compared
-with the names in \file{mekeys.h}.
+\texttt{get\_tty\_str} returns \texttt{""} when the user presses only
+\key{Enter}, or \key{Esc}. \texttt{get\_tty\_char} returns the code of the key; compare it
+with a character, as here, or with one of the names in \file{mekeys.h}
+(Section~\ref{sec:keynames}).
 
-\section{Assigning keys}\label{sec:keynames}
+\section{Working through a file}
 
-\texttt{assign\_key(function, key, ...)} assigns a command or function to a key.
-The key can be given in three ways:
+Moving and searching commands return 0 when they fail, so that a loop can end.
+This macro finds every line with a pattern:
+
+%!macro COUNT
+\begin{code}
+/* COUNT - Alt-J counts the lines which contain a pattern */
+init()
+{
+  assign_key("count_lines", "ALT-J");
+}
+
+count_lines()
+{
+  string pat;
+  int n;
+
+  pat = get_tty_str("Count lines with: ");
+  if (pat == "")
+    return;
+
+  n = 0;                        /* needed: see "Variables" */
+  save_position();
+  gobof();
+  gobol();
+  while (fsearch(pat))
+  {
+    n++;
+    if (!down())                /* that was the last line */
+      break;
+    gobol();
+  }
+  restore_position();
+  message("%d lines", n);
+  get_tty_char();
+}
+\end{code}
+
+Two habits are worth copying. \texttt{save\_position} and
+\texttt{restore\_position} leave the cursor where the user had it. And \texttt{gobof} goes to the
+first line without changing the column, so \texttt{gobol} follows.
+
+To change text rather than find it, one call may do:
+\texttt{gobof(); gobol(); fsubst("colour", "color", 0);} replaces everywhere
+and returns the number of replacements.
+
+\section{Changing text}
+
+Characters are read with \texttt{currchar}, removed with \texttt{delchar}, and
+inserted with \texttt{insert}:
+
+%!macro UPWORD
+\begin{code}
+/* UPWORD - Alt-J makes the rest of the word upper case */
+init()
+{
+  assign_key("upword", "ALT-J");
+}
+
+upword()
+{
+  int c;
+  string s;
+
+  s = "";
+  setcount(1);
+  while (!is_eol() && isalnum(c = currchar()))
+  {
+    s = strcat(s, chr(toupper(c)));
+    delchar();
+  }
+  insert(s);
+}
+\end{code}
+
+\texttt{setcount(1)} is there for the user who gives a repeat count:
+\texttt{delchar} would otherwise delete that many characters every time.
+
+\section{Blocks}\index{blocks in macros}
+
+Mark one end with \texttt{mark()} or, for a rectangle, \texttt{colmark()}; go to
+the other end; and call \texttt{block\_command} or \texttt{column\_command} with
+the letter you would type at the prompt.
+The character under the cursor at the end belongs to the block.
+
+%!macro BLOCKS
+\begin{code}
+/* BLOCKS - Alt-J copies the rest of the line to the pick buffer,
+            Alt-K cuts the paragraph */
+init()
+{
+  assign_key("copyrest", "ALT-J");
+  assign_key("cutpara",  "ALT-K");
+}
+
+copyrest()
+{
+  if (is_eol())
+    return;
+  mark();
+  goeol();
+  left();
+  block_command('c');
+}
+
+cutpara()
+{
+  markline();                   /* mark whole lines */
+  while (down() && currline() != "")
+    ;
+  if (currline() == "")
+    up();
+  markgroup();                  /* up to this one */
+  cut();
+}
+\end{code}
+
+\section{Several files}\index{buffers}
+
+A \emph{buffer} holds a file, whether or not a window shows it. A macro can read
+a file into a new buffer, work on it unseen, write it, and remove it:
+
+%!macro ADDHEAD
+\begin{code}
+/* ADDHEAD - Alt-J puts a first line in all files that match a pattern */
+init()
+{
+  assign_key("addhead", "ALT-J");
+}
+
+addhead()
+{
+  string pat, name, head;
+  int old, buf, n;
+
+  pat  = get_tty_str("Files: ");
+  head = get_tty_str("First line: ");
+  if (pat == "" || head == "")
+    return;
+
+  n = 0;
+  old = currbuf();
+  set_filespec(pat);
+  while ((name = next_filespec()) != "")
+  {
+    buf = create_buffer(name);
+    setcurrbuf(buf);
+    insert(strcat(head, "\n"));
+    writefile(name);
+    setcurrbuf(old);
+    delete_buffer(buf);
+    n++;
+  }
+  message("%d files changed", n);
+  get_tty_char();
+}
+\end{code}
+
+To show the user a result, collect it in a new buffer and open that with
+\texttt{show\_buffer}. This one lists all lines with a pattern:
+
+%!macro LISTER
+\begin{code}
+/* LISTER - Alt-J lists the lines which contain a pattern in a window */
+init()
+{
+  assign_key("lister", "ALT-J");
+}
+
+lister()
+{
+  string pat, s;
+  int src, list, more;
+
+  pat = get_tty_str("List lines with: ");
+  if (pat == "")
+    return;
+
+  src  = currbuf();
+  list = create_buffer("matches");
+  save_position();
+  gobof();
+  gobol();
+  more = 1;
+  while (more && fsearch(pat))
+  {
+    s = sprintf("%d: %s\n", currlinenum(), currline());
+    more = down();
+    gobol();
+    setcurrbuf(list);
+    insert(s);
+    setcurrbuf(src);
+  }
+  restore_position();
+  set_buffer_modified(list, 0);     /* do not ask to save it */
+  show_buffer(list);
+}
+\end{code}
+
+\section{Finding mistakes}\index{debugging macros}
 
 \begin{itemize}
-\item by name: \texttt{"F5"}, \texttt{"SHIFT-F7"}, \texttt{"CTRL-T"},
-  \texttt{"ALT-A"}, \texttt{"CTRL-PGDN"};
-\item by code: \texttt{20} for Ctrl-T (Appendix~\ref{app:codes});
-\item as a character: \texttt{'\{'}.
+\item Show what is going on: put
+  \texttt{message("n is \%d", n); get\_tty\_char();} at the place in question.
+\item If the macro does not stop, press \key{Ctrl-\bs}. ME asks whether to save the files
+  and whether to continue.
+\item \texttt{maccomp -s} prints the variables and the compiled code. A name in
+  the list that you do not know is a misspelled variable.
+\item Section~\ref{sec:errors} explains all messages.
 \end{itemize}
 
-The names of special keys are \texttt{BACKSPACE}, \texttt{BACKTAB},
-\texttt{DEL}, \texttt{DOWN}, \texttt{END}, \texttt{ENTER}, \texttt{ESC},
-\texttt{HOME}, \texttt{INS}, \texttt{LEFT}, \texttt{PGDN}, \texttt{PGUP},
-\texttt{RIGHT}, \texttt{TAB} and \texttt{UP}.
+The mistakes that C programmers make most often:
+
+\begin{itemize}
+\item expecting a local variable to start at 0 (it keeps its last value);
+\item joining strings with \texttt{+} instead of \texttt{strcat} or \texttt{sprintf};
+\item starting an array at 0 instead of 1;
+\item declaring parameters inside the parentheses;
+\item writing \texttt{//} comments, \texttt{do} loops, \texttt{?:} or
+  initial values such as \texttt{int n = 1;}, none of which exist;
+\item relying on \texttt{\&\&} not to evaluate its right side;
+\item using the result of a command that has none.
+\end{itemize}
+
+%======================================================================
+\chapter{The macro language}\label{ch:lang}
+
+The language is a small C. This chapter is its full definition.
+
+\section{Files}\index{macro language!files}
+
+A source file contains, in any order, directives, declarations of global
+variables, and functions:
+
+%!macro FACT
+\begin{code}
+/* FACT - Alt-J inserts a factorial */
+#include mekeys.h
+#define LIMIT  12
+
+int calls;                      /* a global variable */
+
+fact(n)
+  int n;                        /* the parameter is declared here */
+{
+  calls++;
+  if (n <= 1)
+    return 1;
+  return n * fact(n - 1);
+}
+
+show()
+{
+  int n;                        /* a local variable */
+
+  n = atoi(get_tty_str("Factorial of: "));
+  if (n > LIMIT)
+    n = LIMIT;
+  calls = 0;
+  insert(sprintf("%d! is %d", n, fact(n)));
+  insert(sprintf(" (%d calls)", calls));
+}
+
+init()
+{
+  assign_key("show", ALT_J);
+}
+\end{code}
+
+Line ends and blanks have no meaning except in directives and strings.
+Comments are \texttt{/* ... */} and do not nest. \texttt{//} is not a comment.
+
+\section{Names}
+
+A name consists of letters, digits and \texttt{\_}, and does not begin with a digit.
+The name of a function can be at most 21 characters long.
+
+Capitals and small letters differ in the names of variables, of your own functions
+and of the C functions (Section~\ref{sec:cfuncs}). They do not differ in reserved words, editor
+commands and built-in functions: \texttt{CURRLINE()} is \texttt{currline()}.
+Hence a variable cannot be called \texttt{Index} or \texttt{Date}, as those are
+functions.
+
+The reserved words are:\index{reserved words}
+
+\begin{code}
+break   case   continue  default  else   for     goto      if
+int     long   return    string   struct switch  unsigned  while
+\end{code}
+
+Do not give a function the name of a variable. It cannot have the name of a command or
+built-in function.
+
+\section{Constants}\index{constants}
+
+\begin{keys}
+\texttt{42} & Decimal number. A leading zero does not make it octal.\\
+\texttt{0x2A} & Hexadecimal number.\\
+\texttt{'a'} & The code of a character.\\
+\texttt{"text"} & A string, on one line, of at most 1023 characters. Adjacent strings are not joined.\\
+\end{keys}
+
+In characters and strings a backslash has a special meaning:
+
+\begin{keys}
+\verb|\n| & New line (10).\\
+\verb|\t| & Tab (9).\\
+\verb|\b|, \verb|\r|, \verb|\f| & Backspace (8), carriage return (13), form feed (12).\\
+\verb|\E| & The Esc character (27).\\
+\verb|\\|, \verb|\"|, \verb|\'| & The character itself, as with any other that is not listed.\\
+\verb|\0065| & In strings only: the character with this \emph{decimal} code. Write a zero and exactly three digits.\\
+\end{keys}
+
+A pattern uses backslashes of its own, which must be doubled in a string: the
+pattern \verb|\(ab\)| is written \verb|"\\(ab\\)"|.
+
+There are no constants with a decimal point.
+
+\section{Types and variables}\index{variables}
+
+\begin{keys}
+\texttt{int} & A whole number from $-2147483648$ to $2147483647$. A result
+  outside this range wraps around.\\
+\texttt{string} & Text of up to 1023 characters. What does not fit is cut off.\\
+\texttt{unsigned} & Accepted, also as \texttt{unsigned int}, but treated as \texttt{int}.\\
+\texttt{long} & A 64-bit number that can only be assigned, compared and printed with
+  \verb|%ld|. Arithmetic on it stops the macro. Use \texttt{int}.\\
+\end{keys}
+
+\begin{code}
+int  i, count;
+string name;
+int  width[20];                 /* an array */
+string names[50];
+\end{code}
+
+\begin{itemize}
+\item Declarations of globals stand outside the functions; those of locals stand at the start of
+  a function's body, not in inner blocks. A variable cannot be given a value where it is declared.
+\item Numbers start as 0 and strings as \texttt{""} when the file is loaded.
+\item \hd{A local variable keeps its value between calls.} Set it before
+  you use it.
+\item A name that is not declared becomes a local \texttt{int} without
+  a message. Watch out for misspelled names.
+\item Globals can be used only in their own file. Declare them at its top.
+  To share a value between files, use a function.
+\item A variable takes the type of what is assigned to it: after
+  \texttt{int x; x = "abc";} it holds a string.
+\end{itemize}
+
+\subsection*{Strings}
+
+Strings are values, not pointers. \texttt{=} copies, \texttt{==} compares the
+text, and a function can return one. Take them apart with \texttt{substr} and put
+them together with \texttt{strcat} or \texttt{sprintf}. Positions count from 1:
+
+\begin{code}
+for (i = 1;  i <= strlen(s);  i++)
+  if (substr(s, i, 1) == ",")
+    n++;
+\end{code}
+
+A line of the file can be longer than a string; \texttt{currline()} then returns
+its first 1023 characters.
+
+\subsection*{Arrays}\index{arrays}
+
+\begin{itemize}
+\item \hd{The first element is number 1.} \texttt{int a[5];} has \texttt{a[1]} to \texttt{a[5]}.
+\item A subscript of 0 or less stops the macro with \scr{Bad subscript value for array}. One
+  that is too large uses the last element.
+\item There is one dimension only. An array cannot be passed to a function; make it global.
+\item \texttt{++}, \texttt{+=} and the like cannot be used on an element: write
+  \texttt{a[i] = a[i] + 1;}
+\end{itemize}
+
+\subsection*{Structures}\index{structures}
+
+\begin{code}
+struct point { int row; int col; };
+
+point.row = currlinenum();
+\end{code}
+
+This declares one group of variables named \texttt{point.row} and
+\texttt{point.col}, not a type. There are no arrays of structures and no pointers to them.
+
+\section{Operators}\index{operators}
+
+From the strongest to the weakest; operators in one row are applied from
+left to right, except for the last row.
+
+\begin{keys}
+\verb|++  --| & Add or subtract 1, before or after a variable. \texttt{i++} gives the old value, \texttt{++i} the new one.\\
+\verb|!  ~  -| & Not, all bits inverted, negative.\\
+\verb|*  /  %| & Multiply, divide, remainder. Division drops the fraction.\\
+\verb|+  -| & Add, subtract.\\
+\verb|<<  >>| & Shift bits.\\
+\verb|<  <=  >  >=| & Compare.\\
+\verb|==  !=| & Equal, not equal.\\
+\verb|&| & And, bit by bit.\\
+\verb|^| & Exclusive or, bit by bit.\\
+\verb/|/ & Or, bit by bit.\\
+\verb|&&| & And.\\
+\verb/||/ & Or.\\
+\verb|=  +=  -=  *=  /=  %=| & Assign. The value of the assignment can be used, as in
+  \texttt{while ((s = f()) != "")} or \texttt{a = b = 0;}\\
+\end{keys}
+
+\begin{itemize}
+\item A comparison, \texttt{!}, \texttt{\&\&} and \texttt{||} give 1 or 0. In a
+  condition any number but 0 is true, and any string but \texttt{""} is true.
+\item \hd{Both sides of \texttt{\&\&} and \texttt{||} are always evaluated.} If
+  the right side must not run, use a second \texttt{if}.
+\item Comparisons work on numbers and on strings. Strings are compared by the codes of their characters, so
+  \texttt{"Z" < "a"} is true. If one side is a number and the other a string, they are compared as strings.
+\item The other operators work on numbers only. Used on a string they stop the macro
+  with \scr{stack underflow}; this holds for \texttt{\&\&} and \texttt{||} too, so write
+  \texttt{s != "" \&\& n}.
+\item There is no \texttt{?:} and no comma operator.
+\end{itemize}
+
+\section{Statements}\index{statements}
+
+In the table \emph{e} is an expression and \emph{s} a statement or a block
+\texttt{\{ ... \}}.
+
+\begin{keys}
+\texttt{e;} & Evaluates it: an assignment or a call.\\
+\texttt{if (e) s} & \\
+\texttt{if (e) s else s} & An \texttt{else} belongs to the nearest \texttt{if}.\\
+\texttt{while (e) s} & Repeats while e is true.\\
+\texttt{for (e; e; e) s} & Start, condition, step. Each may be left out; without a condition it does not end.\\
+\texttt{switch (e) \{ \}} & See below.\\
+\texttt{break;} & Leaves the innermost loop or \texttt{switch}.\\
+\texttt{continue;} & Goes on with the next round of the loop. \hd{Not inside a
+  \texttt{switch}}, where it does not work correctly.\\
+\texttt{goto name;} & Continues at \texttt{name:}, which stands before a statement in the same function.\\
+\texttt{return;} & Leaves the function.\\
+\texttt{return e;} & Leaves it with a result.\\
+\texttt{;} & Does nothing.\\
+\end{keys}
+
+There is no \texttt{do} loop.
+
+\begin{code}
+switch (answer)
+{
+  case "yes":
+  case "y":
+    save = 1;
+    break;
+  case "no":
+    save = 0;
+    break;
+  default:
+    bell();
+}
+\end{code}
+
+Each \texttt{case} has one constant: a number, a character or a string, but not
+a negative number. Execution continues into the next case unless there is a
+\texttt{break}.
+
+\section{Functions}\label{sec:funcs}\index{functions}
+
+\begin{code}
+name(param1, param2)
+  int param1;
+  string param2;
+{
+  /* declarations of locals, then statements */
+}
+\end{code}
+
+\begin{itemize}
+\item No type stands before the name. The parameters are declared between the
+  parenthesis and the brace.
+\item Functions may be used before they are defined, and may be in another file. Whether
+  one exists is found out only when it is called.
+\item Arguments are passed by value: a function cannot change the
+  variables of its caller.
+\item An argument that is left out has the value from the previous call, at first 0 or
+  \texttt{""}. Extra arguments are ignored.
+\item \hd{A function used in an expression must return a value.} If it
+  ends without \texttt{return e}, the macro stops with \scr{stack underflow} or uses a
+  wrong value. A result that is not used is dropped.
+\item If a file defines a function twice, the second is used, without a message.
+\end{itemize}
+
+\subsection*{Recursion}\index{recursion}
+
+A function may call itself, but there is only one set of its parameters and locals, which
+the inner call overwrites. In \texttt{n * fact(n - 1)} the value of
+\texttt{n} is taken before the call and all is well.
+\texttt{fact(n - 1) * n} gives the wrong result.
+
+\begin{note}
+\hd{A function that calls itself without end crashes the editor}, and changes that were
+not saved are lost.
+\end{note}
+
+\section{Directives}\index{define@\texttt{\#define}}\index{include@\texttt{\#include}}
+
+\begin{keys}
+\texttt{\#define NAME text} & Replaces the name by the rest of the line from here
+  on, but not within strings. Put parentheses around sums. It has no parameters, and the text may
+  not contain the name itself.\\
+\texttt{\#include file} & Reads another source file at this place. The name may also be
+  in \texttt{"..."} or \texttt{<...>}, which means the same. The file is looked
+  for in the current directory, in that of the including file, and in the directories
+  of \texttt{ME}.\\
+\end{keys}
+
+There is no \texttt{\#if} or \texttt{\#ifdef}.
+
+\file{mekeys.h}, which comes with the samples, defines names for the keys.
+
+\section{The compiler}\label{sec:maccomp}
+
+\begin{code}
+maccomp [-s] [-d] FILE
+\end{code}
+
+writes \file{FILE.exm} in the directory of the source. \texttt{-s} prints the compiled code and the symbols;
+\texttt{-d} prints how the source is parsed and is of use only for work on the
+compiler. Without a file the compiler asks for one. The exit status is 0 if it
+worked and 1 if not.
+
+\section{Assigning keys}\label{sec:keynames}\index{key assignment}
+
+\texttt{assign\_key(function, key, ...)} assigns a command or a function, named in
+a string, to a key. The key can be given in three ways:
+
+\begin{itemize}
+\item by name, in a string: \texttt{"F5"}, \texttt{"SHIFT-F7"}, \texttt{"CTRL-T"},
+  \texttt{"ALT-A"}, \texttt{"CTRL-PGDN"};
+\item by code: \texttt{20} for Ctrl-T (Appendix~\ref{app:codes}), or
+  \texttt{CTRL\_T} from \file{mekeys.h};
+\item as a character: \texttt{'\{'}. A character in a string, \texttt{"\{"}, does not work.
+\end{itemize}
+
+The parts \texttt{CTRL-}, \texttt{ALT-} and \texttt{SHIFT-} can also be written \verb|^|,
+\texttt{ALT-} and \texttt{SH-}; capitals do not matter. The names of special keys are
+\texttt{BACKSPACE}, \texttt{BACKTAB}, \texttt{DEL}, \texttt{DOWN}, \texttt{END},
+\texttt{ENTER}, \texttt{ESC}, \texttt{HOME}, \texttt{INS}, \texttt{LEFT},
+\texttt{PGDN}, \texttt{PGUP}, \texttt{RIGHT}, \texttt{TAB} and \texttt{UP}.
 
 Several keys make a sequence. After this, \key{Ctrl-T} \key{e} goes to the end of the
 file:
@@ -1310,8 +1710,11 @@ init()
 }
 \end{code}
 
+The first key of a sequence has no function of its own any more.
+
 An empty name, \texttt{assign\_key("", 'x')}, makes the key insert itself again.
-The result is 1 if it worked and 0 if the function or the key is not known.
+The result is 1 if it worked and 0 if the function or the key is not known. A function must be loaded
+before it is assigned; those in the same file are.
 
 \begin{note}
 \hd{Ctrl keys that are really other keys.} \key{Ctrl-I} is \key{Tab},
@@ -1319,25 +1722,30 @@ The result is 1 if it worked and 0 if the function or the key is not known.
 and \key{Ctrl-[} is \key{Esc}. Do not reassign these by mistake.
 \end{note}
 
-\section{Hooks}\label{sec:hooks}\index{hooks}
+\section{Hooks}\label{sec:hooks}\index{hooks}\index{events}
 
-A hook makes ME call your function when something happens:
+A hook makes ME call your function when something happens.
 \texttt{add\_hook(event, "function")} sets it and \texttt{delete\_hook(event)}
-removes it.
+removes it. There is one function for each event; a second replaces the first. If the
+function is not known, nothing happens and there is no message.
 
 \begin{keys}
-\hd{Event} & \hd{When}\\\midrule\endhead
-0 & A character was inserted.\\
+\hd{Event} & \hd{When the function is called}\\\midrule\endhead
+0 & A character was typed into the text. The cursor is still on it.\\
 1 & ME is about to exit.\\
-2 & A key without a command was pressed.\\
+2 & A key without a command was pressed. The function runs instead of the
+  message \scr{Illegal Command}.\\
 3 & \key{Ctrl-\bs} was pressed.\\
-7 & ME was started without a file.\\
-8, 9 & Before, after a command from the keyboard.\\
-10 & During \texttt{sleep}.\\
-30 & \key{Alt-H} was pressed at a prompt. The function gets the prompt as its argument and
-  returns the answer.\\
-31 & ME is waiting for a key.\\
+7 & ME was started without a file name.\\
+8 & Before each command from the keyboard.\\
+9 & After each command from the keyboard.\\
+10 & Again and again during \texttt{sleep}.\\
+30 & \key{Alt-H} was pressed at a prompt. See below.\\
+31 & Again and again while ME waits for a key.\\
 \end{keys}
+
+\texttt{get\_lastkey()} tells which key it was. The numbers 4, 5, 6, 11, 12 and 13 were
+intended for help, wrong answers, idle time and the mouse, but ME never uses them.
 
 %!macro DASH
 \begin{code}
@@ -1364,171 +1772,511 @@ dash()
 }
 \end{code}
 
-In a function for event 0 or 9, call \texttt{setcount(1)} before a command that
-takes a repeat count, such as \texttt{delchar()}; otherwise the command does
-nothing. Event 0 is raised before the cursor moves on, so do not change the text there; use event 9.
-Keep functions for events 0, 8, 9 and 31 short, as they run all the time.
+\begin{itemize}
+\item In a function for event 9 the repeat count is 0. Call \texttt{setcount(1)} before a
+  command that uses it (see \texttt{setcount}), or the command does nothing.
+\item Event 0 comes before the cursor moves on, so do not change the text
+  there; use event 9.
+\item Functions for events 0, 8, 9, 10 and 31 run all the time. Keep them short.
+\end{itemize}
 
-\section{When a macro fails}
+\hd{Event 30} lets a macro answer a prompt. The function gets what has been
+typed so far as its argument, and returns the answer as a string:
+
+%!macro ANSWER
+\begin{code}
+/* ANSWER - Alt-H at a prompt for a file enters the name of this file */
+init()
+{
+  add_hook(30, "answer");
+}
+
+answer(typed)
+  string typed;
+{
+  return filename();
+}
+\end{code}
+
+\section{Limits}\index{limits}
+
+\begin{longtable}{@{}lr@{}}
+\toprule
+Characters in a string, a line of \texttt{message} or an answer & 1023\\
+Characters in the name of a function & 21\\
+Values in one calculation, together with those of its callers & 64\\
+Calls within the arguments of other calls & 10\\
+Arguments of a built-in function & 9\\
+Arguments of a C function & 8\\
+Keyboards saved with \texttt{keyboard\_push} & 8\\
+\bottomrule
+\end{longtable}
+
+\section{Messages}\label{sec:errors}\index{error messages}
+
+\subsection*{From the compiler}
 
 \begin{keys}
-\scr{syntax error} & Usually a missing \texttt{;} or quote on that line or the one before.\\
-\scr{function x not found} & A misspelled name, or a macro file that is not loaded.\\
-\scr{wrong number of arguments to a primitive} & See Chapter~\ref{ch:functions}.\\
-\scr{needs a file, but none is open yet} & \texttt{init} uses the text; see Section~\ref{sec:loading}.\\
-\scr{stack underflow} & \texttt{+} used on strings, or arithmetic on a \texttt{long}.\\
+\scr{syntax error} & Usually a missing \texttt{;}, parenthesis or quote on that line or the
+  one before, or a word such as \texttt{do} that does not exist. A variable with the name of a function also gives it.\\
+\scr{missing quote in line n} & A string must end on its line.\\
+\scr{Undefined label x} & A \texttt{goto} to a label that is not in the function.\\
+\scr{Label multiply defined} & \\
+\scr{Can't open file x} & The \texttt{\#include} file was not found.\\
+\scr{Unexpected EOF encountered} & Usually a missing \texttt{\}}.\\
+\scr{MAXIMUM NESTING OF FUNCTIONS EXCEEDED} & Too many calls inside calls; use a variable.\\
 \end{keys}
 
-If it does not stop, press \key{Ctrl-\bs}. To see what it does, put in
-\texttt{message(...); get\_tty\_char();} at the place in question.
+\subsection*{While a macro runs}
 
-Changes made by a macro can be undone like any others.
+These stop the macro. What it did so far remains, and can be undone.
 
+\begin{keys}
+\scr{function x not found} & A misspelled name, or a file that is not loaded.\\
+\scr{wrong number of arguments to a primitive} & See the function in Section~\ref{sec:prims}.\\
+\scr{Interpeter stack underflow} & A value was needed and there was none: the function or
+  command has no result; an operator was used on a string; or arithmetic on a \texttt{long}.\\
+\scr{Interpreter stack too deep} & Too many unfinished calculations, usually in recursion.\\
+\scr{Bad subscript value for array} & Less than 1.\\
+\scr{Division by zero} & \\
+\scr{Too many arguments to \ldots} & See Limits.\\
+\scr{create\_window needs 4 arguments} & \\
+\scr{The macro needs a file, but none is open yet} & \texttt{init} uses the text; see Section~\ref{sec:loading}.\\
+\end{keys}
+
+\subsection*{When loading}
+
+\begin{keys}
+\scr{Can't open macro file} & It is not compiled, or not where ME looks (Section~\ref{sec:sysfiles}).\\
+\scr{That macro file is damaged} & Compile it again.\\
+\end{keys}
+
+%======================================================================
+\chapter{Editor commands as functions}\label{ch:edfuncs}\label{sec:edcmds}
+
+Every command in this chapter does what its key does; the earlier chapters
+describe it in full. What is said here is what matters when a macro calls it.
+
+\begin{itemize}
+\item A type before the name is that of the result. \hd{A command without a type has no result,}
+  and using one in an expression stops the macro.
+\item A command that would ask something takes the answers as arguments, in the order of its
+  questions, and then asks nothing. Numbers and strings may both be given:
+  \texttt{goline(25)} and \texttt{goline("25")} are the same.
+\item If an answer is missing, the command waits for the user to type it, without showing the question.
+\item A single key that a command waits for can be supplied beforehand with \texttt{ungetc}.
+\item \emph{Result: moved} means 1 if the cursor moved and 0 if it could not.
+\end{itemize}
+
+
+\subsection*{Moving}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{up}{}\\\fnsig{int }{down}{}\end{tabular}}]\index{up@\texttt{up}}\index{down@\texttt{down}}
+One line up, down. Result: moved. \texttt{down()} is 0 on the last line, which ends many loops.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{left}{}\\\fnsig{int }{right}{}\end{tabular}}]\index{left@\texttt{left}}\index{right@\texttt{right}}
+One character. At the end of a line they go to the next or previous line. No result can be relied on
+at the start of the first and the end of the last line, so test with \texttt{is\_bol} or \texttt{is\_eol} instead.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{nextword}{}\\\fnsig{int }{prevword}{}\end{tabular}}]\index{nextword@\texttt{nextword}}\index{prevword@\texttt{prevword}}
+To the start of a word. Result: moved. What a word is can be changed with \texttt{set\_word\_delimiter}.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{nextpara}{}\\\fnsig{int }{prevpara}{}\end{tabular}}]\index{nextpara@\texttt{nextpara}}\index{prevpara@\texttt{prevpara}}
+To the next, previous paragraph. Result: moved.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{gobol}{}\\\fnsig{}{goeol}{}\end{tabular}}]\index{gobol@\texttt{gobol}}\index{goeol@\texttt{goeol}}
+Start of the line; behind its last character.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{gobof}{}\\\fnsig{}{goeof}{}\end{tabular}}]\index{gobof@\texttt{gobof}}\index{goeof@\texttt{goeof}}
+First, last line. \texttt{gobof} keeps the column; add \texttt{gobol()} for the start of the text.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{home}{}\\\fnsig{}{bottom}{}\end{tabular}}]\index{home@\texttt{home}}\index{bottom@\texttt{bottom}}
+First, last line in the window.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{nextscreen}{}\\\fnsig{}{prevscreen}{}\end{tabular}}]\index{nextscreen@\texttt{nextscreen}}\index{prevscreen@\texttt{prevscreen}}
+One window forward, back.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{goline}{where}\end{tabular}}]\index{goline@\texttt{goline}}
+Goes to column 1 of a line. \texttt{where} is a number or a string: \texttt{"\$"} is the last line, \texttt{"\$-2"}
+two before it, \texttt{"+5"} and \texttt{"-5"} are relative. Result: 1, or 0 if there is no such
+line. With a letter, as in \texttt{goline("a")}, it goes to that bookmark and has no result.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{bookmark}{letter}\end{tabular}}]\index{bookmark@\texttt{bookmark}}
+Sets a bookmark. In a macro this command needs an additional \key{Enter}: write
+\texttt{ungetc(13); bookmark("a");}. For use within one macro \texttt{save\_position} is simpler.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{brace\_match}{}\end{tabular}}]\index{bracematch@\texttt{brace\_match}}
+From a brace or parenthesis to its partner. Result: 1, or 0 if it has none. If the cursor
+is not on one, there is no result; check \texttt{currchar()} first.
+\end{description}
+
+\subsection*{Inserting and deleting}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{insert}{text}\end{tabular}}]\index{insert@\texttt{insert}}
+Inserts a string or a number at the cursor, and leaves the cursor behind it. \verb|\n| splits the line.
+Text to the right moves over, even in overstrike mode. If the cursor is beyond the end of the line, blanks fill the gap.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{insline}{}\\\fnsig{}{append\_line}{}\end{tabular}}]\index{insline@\texttt{insline}}\index{appendline@\texttt{append\_line}}
+New empty line above, below. The cursor goes to it.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{duplicate}{}\end{tabular}}]\index{duplicate@\texttt{duplicate}}
+Copies the line below itself and goes to the copy. Call it with a count of 1.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{delchar}{}\\\fnsig{}{backspace}{}\end{tabular}}]\index{delchar@\texttt{delchar}}\index{backspace@\texttt{backspace}}
+Character under, before the cursor. At the end or start of a line they join lines.
+They obey \texttt{setcount}.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{delword}{}\end{tabular}}]\index{delword@\texttt{delword}}
+Up to the start of the next word. Obeys \texttt{setcount}.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{deleol}{}\end{tabular}}]\index{deleol@\texttt{deleol}}
+From the cursor to the end of the line.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{delline}{}\end{tabular}}]\index{delline@\texttt{delline}}
+The line, or the marked lines. Obeys \texttt{setcount}.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{undo}{}\end{tabular}}]\index{undo@\texttt{undo}}
+Inserts the lines last deleted with \texttt{delline} above the current one. For
+the undo of \key{Ctrl-/} call \texttt{command(136)}.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{quote}{}\end{tabular}}]\index{quote@\texttt{quote}}
+Inserts the next key from the keyboard as a character.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{wordwrap}{}\end{tabular}}]\index{wordwrap@\texttt{wordwrap}}
+Turns word wrap on or off.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{right\_margin}{column}\end{tabular}}]\index{rightmargin@\texttt{right\_margin}}
+Sets the right margin for word wrap.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{set\_tabs}{stops}\end{tabular}}]\index{settabs@\texttt{set\_tabs}}
+Sets tab stops, as in \texttt{set\_tabs("9 17 33")}.
+\end{description}
+
+\subsection*{Searching and replacing}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{fsearch}{pattern}\\\fnsig{int }{rsearch}{pattern}\end{tabular}}]\index{fsearch@\texttt{fsearch}}\index{rsearch@\texttt{rsearch}}
+Forward from the cursor, or backward. The cursor goes to the match. Result: the
+position in the line, from 1, or 0 if nothing was found; the cursor then stays. A match at the
+cursor counts, so move on before searching for the same pattern again. An empty string searches for the last pattern,
+and starts behind the cursor.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{fsubst}{pattern, text, ask}\\\fnsig{int }{rsubst}{pattern, text, ask}\end{tabular}}]\index{fsubst@\texttt{fsubst}}\index{rsubst@\texttt{rsubst}}
+Replaces from the cursor to the end, or back to the start, of the text. \texttt{ask} is 0 to replace all, and 1 to
+ask the user at every match. In \texttt{text}, \texttt{\&} stands for what was
+matched. Result: the number of replacements. The cursor stays.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{ignore\_case}{n}\end{tabular}}]\index{ignorecase@\texttt{ignore\_case}}
+1: capitals and small letters are the same in searches; 0: they differ.
+\end{description}
+
+\subsection*{Blocks}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{mark}{}\\\fnsig{}{colmark}{}\end{tabular}}]\index{mark@\texttt{mark}}\index{colmark@\texttt{colmark}}
+Marks one end of a stream of text, of a rectangle. Go to the other end and call \texttt{block\_command}
+or \texttt{column\_command}. A second \texttt{mark()} asks the user what to do.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{markline}{}\\\fnsig{}{markgroup}{}\end{tabular}}]\index{markline@\texttt{markline}}\index{markgroup@\texttt{markgroup}}
+Marks the current line; all lines from the first marked one to this.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{clear\_mark}{}\end{tabular}}]\index{clearmark@\texttt{clear\_mark}}
+Removes all marks.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{cut}{}\\\fnsig{}{copy}{}\\\fnsig{}{cut\_append}{}\end{tabular}}]\index{cut@\texttt{cut}}\index{copy@\texttt{copy}}\index{cutappend@\texttt{cut\_append}}
+The marked lines, or the current line, go to the current pick buffer; \texttt{cut\_append}
+adds them to what is there. They obey \texttt{setcount}.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{paste}{}\end{tabular}}]\index{paste@\texttt{paste}}
+Inserts the pick buffer: lines above the current one, text at the cursor. For a rectangle it needs
+an answer: \texttt{ungetc('i')}, \texttt{'o'} or \texttt{'p'} before it. Obeys \texttt{setcount}.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{chg\_picknum}{n}\end{tabular}}]\index{chgpicknum@\texttt{chg\_picknum}}
+Makes n, 0 to 9, the current pick buffer. \texttt{setbufnum} does the same.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{writepick}{file}\end{tabular}}]\index{writepick@\texttt{writepick}}
+Writes the marked lines or the pick buffer to a file.
+\end{description}
+
+\subsection*{Files and windows}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{readfile}{file}\end{tabular}}]\index{readfile@\texttt{readfile}}
+Inserts a file above the current line. Result: 1, or 0 if it cannot be read.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{writefile}{file}\end{tabular}}]\index{writefile@\texttt{writefile}}
+Writes the text to a file; \texttt{""} means its own name. There is no result; use \texttt{access(file, 0)} to
+see whether the file is there. The buffer still counts as changed (see \texttt{set\_buffer\_modified}).
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{change\_filename}{file}\end{tabular}}]\index{changefilename@\texttt{change\_filename}}
+Changes the name of the buffer.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{open\_window}{file}\\\fnsig{}{open\_vertical}{file}\end{tabular}}]\index{openwindow@\texttt{open\_window}}\index{openvertical@\texttt{open\_vertical}}
+Splits the window and goes to the new part. \texttt{""} shows the same file.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{close\_window}{}\\\fnsig{}{exit}{}\\\fnsig{}{reedit}{}\end{tabular}}]\index{closewindow@\texttt{close\_window}}\index{exit@\texttt{exit}}\index{reedit@\texttt{reedit}}
+Close the window; close it or, if it is the only one, exit; exit and edit another file. If there are
+changes, they ask as usual. The answer can be an argument: \texttt{exit("y")}. ME exits when the macro has ended.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{nextwindow}{}\\\fnsig{}{prevwindow}{}\end{tabular}}]\index{nextwindow@\texttt{nextwindow}}\index{prevwindow@\texttt{prevwindow}}
+Go to another window.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{explode\_window}{}\\\fnsig{}{unexplode\_window}{}\end{tabular}}]\index{explodewindow@\texttt{explode\_window}}\index{unexplodewindow@\texttt{unexplode\_window}}
+Full screen, and back.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{change\_window\_size}{}\\\fnsig{}{change\_color}{}\end{tabular}}]\index{changewindowsize@\texttt{change\_window\_size}}\index{changecolor@\texttt{change\_color}}
+As with the keys; the user presses the keys.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{refresh}{}\end{tabular}}]\index{refresh@\texttt{refresh}}
+Draws the screen again.
+\end{description}
+
+\subsection*{Programs, macros and the rest}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{os\_command}{command}\end{tabular}}]\index{oscommand@\texttt{os\_command}}
+Runs a shell command on the normal screen. Result: its exit status, 0 for success.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{capture\_dos}{command}\end{tabular}}]\index{capturedos@\texttt{capture\_dos}}
+Runs a command and puts its output in a buffer \file{capture.out}, which becomes current. Result: the exit status.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{domacro}{text}\\\fnsig{}{loadmacro}{text}\end{tabular}}]\index{domacro@\texttt{domacro}}\index{loadmacro@\texttt{loadmacro}}
+Two names for the same. If \texttt{text} begins with the name of a command or loaded function, runs it, with arguments:
+\texttt{domacro("times 3 abc")}. Otherwise loads the macro file of that name.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{capture}{}\\\fnsig{}{play\_macro}{}\\\fnsig{}{assn\_keymac}{}\end{tabular}}]\index{capture@\texttt{capture}}\index{playmacro@\texttt{play\_macro}}\index{assnkeymac@\texttt{assn\_keymac}}
+Start and stop recording, play the recording, assign it.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{gen\_macro}{file, name}\end{tabular}}]\index{genmacro@\texttt{gen\_macro}}
+Writes the recording as a function to a source file.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{options}{line, ...}\end{tabular}}]\index{options@\texttt{options}}
+Sets options, as in \texttt{options("ta 4", "")}; the empty string ends it. \texttt{change\_option} is simpler.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{show\_binding}{}\\\fnsig{}{test\_keys}{}\\\fnsig{}{help}{}\\\fnsig{}{version}{}\\\fnsig{}{show\_memory}{}\end{tabular}}]\index{showbinding@\texttt{show\_binding}}\index{testkeys@\texttt{test\_keys}}\index{help@\texttt{help}}\index{version@\texttt{version}}\index{showmemory@\texttt{show\_memory}}
+Show information to the user.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{toggle\_7\_bit}{}\end{tabular}}]\index{toggle7bit@\texttt{toggle\_7\_bit}}
+Whether codes above 127 are accepted from the keyboard.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{toggle\_ega}{}\\\fnsig{}{ctags}{}\end{tabular}}]\index{toggleega@\texttt{toggle\_ega}}\index{ctags@\texttt{ctags}}
+Do nothing on Linux.
+\end{description}
 %======================================================================
 \chapter{Function reference}\label{ch:functions}
 
-Names of the functions in Section~\ref{sec:prims} may be written in capitals or small letters; the
-names of your own functions and of those in Section~\ref{sec:cfuncs} may not. In
-the tables \texttt{s}, \texttt{t} and names in capitals are strings and the others are
-numbers. Truth is 1 and falsehood 0. Positions in strings and columns count from 1.
+A type before the name is that of the result; a function without one has no
+result and cannot be used in an expression. In an argument list the type of each argument is shown.
+A number given where a string is expected is converted. A string given where a number is expected is converted if it
+begins with a digit; otherwise the code of its first character is used, so \texttt{chr("A")} is the same as \texttt{chr('A')}.
+
+Columns, lines and positions in strings count from 1, unless stated otherwise. Yes is 1 and no is 0.
 
 \section{Built-in functions}\label{sec:prims}
 
-\subsection*{Text and cursor}
-\begin{funcs}
-insert(s) & Inserts text at the cursor. \verb|\n| splits the line.\\
-currchar() & Code of the character under the cursor.\\
-currline() & Text of the current line.\\
-currlinenum(), currcol() & Position of the cursor.\\
-lastlinenum() & Number of lines.\\
-setcol(n) & Moves to column n.\\
-is\_bol(), is\_eol() & Is the cursor at the start, end of the line?\\
-is\_bof(), is\_eof() & Is it at the start, end of the file?\\
-save\_position() & Remembers the position on a stack.\\
-restore\_position() & Returns to it.\\
-clear\_positions() & Forgets all positions.\\
-\end{funcs}
+Capitals do not matter in these names. The number of arguments must be right, except
+where three dots are shown.
+
+\subsection*{The text at the cursor}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{currchar}{}\end{tabular}}]\index{currchar@\texttt{currchar}}
+Code of the character under the cursor. At the end of the line it is 0.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{currline}{}\end{tabular}}]\index{currline@\texttt{currline}}
+The current line.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{currlinenum}{}\\\fnsig{int }{currcol}{}\\\fnsig{int }{lastlinenum}{}\end{tabular}}]\index{currlinenum@\texttt{currlinenum}}\index{currcol@\texttt{currcol}}\index{lastlinenum@\texttt{lastlinenum}}
+Line and column of the cursor; number of lines. A tab counts with its full width
+in columns, but as one character in \texttt{currline()}.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{setcol}{int column}\end{tabular}}]\index{setcol@\texttt{setcol}}
+Moves the cursor within the line. If the option \opt{fs} is on it may go beyond the end of the line. Result:
+the column reached.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{is\_bol}{}\\\fnsig{int }{is\_eol}{}\end{tabular}}]\index{isbol@\texttt{is\_bol}}\index{iseol@\texttt{is\_eol}}
+Is the cursor at the start, end of the line?
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{is\_bof}{}\\\fnsig{int }{is\_eof}{}\end{tabular}}]\index{isbof@\texttt{is\_bof}}\index{iseof@\texttt{is\_eof}}
+Is it on the first, last line? The column does not matter.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{save\_position}{}\\\fnsig{}{restore\_position}{}\end{tabular}}]\index{saveposition@\texttt{save\_position}}\index{restoreposition@\texttt{restore\_position}}
+Remember the cursor on a stack, and return to the last one remembered. They may be nested. They are
+right even if lines before the position were deleted or inserted. Without a saved position nothing happens.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{clear\_positions}{}\end{tabular}}]\index{clearpositions@\texttt{clear\_positions}}
+Forgets all saved positions.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{filename}{}\end{tabular}}]\index{filename@\texttt{filename}}
+Name of the file in the current buffer.
+\end{description}
 
 \subsection*{Strings}
-\begin{funcs}
-strlen(s) & Length.\\
-strcat(s, t) & The two joined.\\
-substr(s, pos, len) & Part of a string.\\
-index(s, t) & Position of t in s, or 0.\\
-search\_string(s, PAT) & Position at which the pattern matches in s, or $-1$.\\
-repstr(s, n) & s repeated n times.\\
-ltrim(s), rtrim(s) & Without blanks at the start, end.\\
-sprintf(FMT, ...) & Formatted text. \verb|%d|, \verb|%ld|, \verb|%s| and \verb|%%| are
-  known; widths are not.\\
-itoa(n), atoi(s) & Number to text and back.\\
-chr(n), tonum(s) & Character with code n; code of the first character.\\
-date(), time() & \texttt{mm/dd/yy} and \texttt{hh:mm:ss}.\\
-\end{funcs}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{strlen}{string s}\end{tabular}}]\index{strlen@\texttt{strlen}}
+Number of characters.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{strcat}{string s, string t}\end{tabular}}]\index{strcat@\texttt{strcat}}
+Both joined. For more than two, \texttt{sprintf} is easier.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{substr}{string s, int pos, int len}\end{tabular}}]\index{substr@\texttt{substr}}
+\texttt{len} characters from position \texttt{pos}. Less if the string ends before; \texttt{""} if it begins behind the end.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{index}{string s, string t}\end{tabular}}]\index{index@\texttt{index}}
+Position of the first \texttt{t} in \texttt{s}, or 0. \texttt{index("hello", "l")} is 3.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{search\_string}{string s, string pattern}\end{tabular}}]\index{searchstring@\texttt{search\_string}}
+The same with a pattern as in Section~\ref{sec:patterns}. \hd{This one counts from 0}, and gives $-1$ if there is no match.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{repstr}{string s, int n}\end{tabular}}]\index{repstr@\texttt{repstr}}
+\texttt{s} repeated \texttt{n} times: \texttt{repstr("-", 72)} is a rule.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{ltrim}{string s}\\\fnsig{string }{rtrim}{string s}\end{tabular}}]\index{ltrim@\texttt{ltrim}}\index{rtrim@\texttt{rtrim}}
+Without blanks and tabs at the start, end.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{sprintf}{string format, ...}\end{tabular}}]\index{sprintf@\texttt{sprintf}}
+Text with values put in: \verb|%d| for a number, \verb|%s| for a string, \verb|%ld| for a \texttt{long}, \verb|%%| for a percent
+sign. Nothing else is known; there are no widths. A number given for \verb|%s| is converted.
+To align columns, add \texttt{repstr(" ", 10 - strlen(s))}.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{itoa}{int n}\\\fnsig{int }{atoi}{string s}\end{tabular}}]\index{itoa@\texttt{itoa}}\index{atoi@\texttt{atoi}}
+Number to text; text to number. \texttt{atoi} stops at the first character that does
+not belong to a number, and gives 0 if there is none.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{chr}{int code}\\\fnsig{int }{tonum}{string s}\end{tabular}}]\index{chr@\texttt{chr}}\index{tonum@\texttt{tonum}}
+String of one character; code of the first character. \texttt{tonum("")} is 0.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{date}{}\\\fnsig{string }{time}{}\end{tabular}}]\index{date@\texttt{date}}\index{time@\texttt{time}}
+\texttt{12/31/26} (month, day, year) and \texttt{23:59:59}.
+\end{description}
 
-\subsection*{Keyboard and messages}
-\begin{funcs}
-message(FMT, ...) & Shows a message on the bottom line, until the screen is redrawn.\\
-get\_tty\_str(FMT, ...) & Asks for a line of text.\\
-get\_tty\_char() & Waits for a key and returns its code.\\
-get\_raw\_char() & The same, for a key pressed on the keyboard only.\\
-ungetc(n) & Puts a key back, to be read as if it had been pressed.\\
-bell() & Sounds the bell.\\
-setprompt(n) & 1 makes commands in the macro ask their questions.\\
-setcount(n) & Repeat count for the next command.\\
-command(n) & Runs the command with key code n. \texttt{command(136)} is undo.\\
-assign\_key(NAME, key, ...) & See Section~\ref{sec:keynames}.\\
-get\_key\_assignment(n, ...) & Name of the function on a key.\\
-keyboard\_push() & Copies the keyboard assignments and uses the copy; at most 8 deep.\\
-keyboard\_pop(n) & Returns to the earlier assignments. n = 1 discards the copy.\\
-keyboard\_defaults() & Restores the original assignments.\\
-keyboard\_id(), keyboard\_set(id) & Identify and choose a set of assignments.\\
-\end{funcs}
+\subsection*{Messages and the keyboard}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{message}{string format, ...}\end{tabular}}]\index{message@\texttt{message}}
+Shows a line at the bottom of the screen, with values as in \texttt{sprintf}. It stays until the screen is redrawn.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{get\_tty\_str}{string format, ...}\end{tabular}}]\index{getttystr@\texttt{get\_tty\_str}}
+Shows this text and lets the user type a line. \texttt{""} if the user pressed only \key{Enter}, or cancelled.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{get\_tty\_char}{}\end{tabular}}]\index{getttychar@\texttt{get\_tty\_char}}
+Waits for a key and gives its code (Appendix~\ref{app:codes}).
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{get\_raw\_char}{}\end{tabular}}]\index{getrawchar@\texttt{get\_raw\_char}}
+The key pressed at this moment, or 0 if there is none; it does not wait. Keys from \texttt{ungetc} are not seen.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{ungetc}{int key}\end{tabular}}]\index{ungetc@\texttt{ungetc}}
+Puts a key in front of those to be read next, by this macro or, after it has ended, by the editor.
+With several, the last comes out first: \texttt{ungetc('b'); ungetc('a');} types \scr{ab}.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{bell}{}\end{tabular}}]\index{bell@\texttt{bell}}
+Sounds the bell.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{setprompt}{int n}\end{tabular}}]\index{setprompt@\texttt{setprompt}}
+With 1, commands show their questions even though a macro runs. 0 is normal.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{setcount}{int n}\end{tabular}}]\index{setcount@\texttt{setcount}}
+Sets the repeat count for \texttt{delchar}, \texttt{backspace}, \texttt{delword}, \texttt{delline},
+\texttt{cut}, \texttt{copy}, \texttt{cut\_append} and \texttt{paste}. It is not only for the next
+command: it holds until changed or until the macro ends, except that \texttt{delword} sets it back to 1. At the start of a macro
+it is the count that the user gave, usually 1. Other commands do not use it; write a loop.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{command}{int key}\end{tabular}}]\index{command@\texttt{command}}
+Does what is built into ME for the key with this code, for commands that have no function: \texttt{command(136)} is
+undo, \texttt{command(210)} switches insert mode.
+\end{description}
 
-\subsection*{Blocks}
-\begin{funcs}
-block\_command(c) & Ends a block begun with \texttt{mark()}; c is
-  \texttt{'d'}, \texttt{'p'}, \texttt{'a'}, \texttt{'c'}, \texttt{'i'} or \texttt{'w'}.\\
-column\_command(c) & The same for \texttt{colmark()}.\\
-marked\_line(), marked\_col() & Position of the mark.\\
-is\_linemarked() & Is the current line marked?\\
-getbufnum(), setbufnum(n) & Current pick buffer.\\
-\end{funcs}
+\subsection*{Key assignments}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{assign\_key}{string function, key, ...}\end{tabular}}]\index{assignkey@\texttt{assign\_key}}
+Assigns a function or command to a key or sequence of keys. See Section~\ref{sec:keynames}. Result: did it work?
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{get\_key\_assignment}{int key}\end{tabular}}]\index{getkeyassignment@\texttt{get\_key\_assignment}}
+Name of the function on a key; \texttt{"self\_insert"} for a character, \texttt{""} for none or for the first key of a sequence.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{keyboard\_push}{}\end{tabular}}]\index{keyboardpush@\texttt{keyboard\_push}}
+Saves all key assignments; changes from then on are made to a copy. Result: the number of
+the copy, or $-1$ if there are 8 already. Use it for a mode with its own keys.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{keyboard\_pop}{int discard}\end{tabular}}]\index{keyboardpop@\texttt{keyboard\_pop}}
+Returns to those saved. With 1 the copy is thrown away, with 0 it is kept for \texttt{keyboard\_set}. Result: the number of the
+one now in use, or $-1$ if nothing was saved.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{keyboard\_id}{}\\\fnsig{int }{keyboard\_set}{int number}\end{tabular}}]\index{keyboardid@\texttt{keyboard\_id}}\index{keyboardset@\texttt{keyboard\_set}}
+Number of the assignments in use, the first being 0; use others. Result: the number, or $-1$ if there is none such.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{keyboard\_defaults}{}\end{tabular}}]\index{keyboarddefaults@\texttt{keyboard\_defaults}}
+Restores the original keys of ME.
+\end{description}
 
-\subsection*{Buffers}\index{buffers}
-A buffer holds a file, whether or not a window shows it. Buffers are known by a
-number, the \emph{id}.
-\begin{funcs}
-currbuf() & Id of the current buffer.\\
-create\_buffer(NAME) & Makes a buffer, reading the file if it exists.\\
-find\_buffer(NAME) & Id of the buffer with that file.\\
-next\_buffer(id) & The next in the list, which is circular.\\
-setcurrbuf(id) & Works in that buffer without showing it.\\
-show\_buffer(id) & Shows it in the current window.\\
-delete\_buffer(id) & Removes it.\\
-filename() & File name of the current buffer.\\
-buffer\_modified() & Has the current buffer been changed?\\
-get\_buffer\_modified(id) & Has that buffer been changed?\\
-set\_buffer\_modified(id, n) & Sets this; returns the old value.\\
-\end{funcs}
+\subsection*{Blocks and pick buffers}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{block\_command}{int c}\end{tabular}}]\index{blockcommand@\texttt{block\_command}}
+Ends a block begun with \texttt{mark()}, at the cursor. \texttt{'c'} copies it, \texttt{'p'} moves it to the pick buffer,
+\texttt{'a'} the same but adds it, \texttt{'d'} deletes it, \texttt{'i'} indents its lines and \texttt{'w'} writes it to a file. The last
+two ask the user for more. Give the letter in single quotes.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{column\_command}{int c}\end{tabular}}]\index{columncommand@\texttt{column\_command}}
+The same for a rectangle begun with \texttt{colmark()}. To delete or move one, answer the question that follows
+beforehand: \texttt{ungetc('d')} removes the column and \texttt{ungetc('b')} leaves blanks.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{marked\_line}{}\\\fnsig{int }{marked\_col}{}\end{tabular}}]\index{markedline@\texttt{marked\_line}}\index{markedcol@\texttt{marked\_col}}
+Position of the mark; \texttt{marked\_line()} is 0 if there is none.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{is\_linemarked}{}\end{tabular}}]\index{islinemarked@\texttt{is\_linemarked}}
+Is the current line marked with \texttt{markline} or \texttt{markgroup}?
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{getbufnum}{}\\\fnsig{int }{setbufnum}{int n}\end{tabular}}]\index{getbufnum@\texttt{getbufnum}}\index{setbufnum@\texttt{setbufnum}}
+Number of the current pick buffer; choose another, from 0 to 9. \texttt{setbufnum} gives 0 for a wrong number, otherwise 1.
+\end{description}
+
+\subsection*{Buffers}
+Buffers are known by a number, the \emph{id}. See ``Several files'' in Chapter~\ref{ch:macros}. When a file is not found,
+or an id does not exist, the result is 0 unless stated.
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{currbuf}{}\end{tabular}}]\index{currbuf@\texttt{currbuf}}
+Id of the current buffer.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{create\_buffer}{string file}\end{tabular}}]\index{createbuffer@\texttt{create\_buffer}}
+Reads a file into a new buffer, or makes an empty one if there is no such file. It does not become current. Result: its
+id. A second call for the same file makes a second buffer, so try \texttt{find\_buffer} first.
+\texttt{"\$0"} to \texttt{"\$9"} give the pick buffers, whose ids are negative.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{find\_buffer}{string file}\end{tabular}}]\index{findbuffer@\texttt{find\_buffer}}
+Id of the buffer with this file. The name must be written as when it was opened.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{next\_buffer}{int id}\end{tabular}}]\index{nextbuffer@\texttt{next\_buffer}}
+The one after it. After the last comes the first again.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{setcurrbuf}{int id}\end{tabular}}]\index{setcurrbuf@\texttt{setcurrbuf}}
+Makes it current without showing it. Return to the first buffer before the macro ends. Result: the id.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{show\_buffer}{int id}\end{tabular}}]\index{showbuffer@\texttt{show\_buffer}}
+Makes it current and shows it in a window. Result: the id.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{delete\_buffer}{int id}\end{tabular}}]\index{deletebuffer@\texttt{delete\_buffer}}
+Removes it with its windows, without asking about changes. \hd{Removing the current buffer crashes the editor}; go to another with \texttt{setcurrbuf} first. Result: was there such a buffer?
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{buffer\_modified}{}\\\fnsig{int }{get\_buffer\_modified}{int id}\end{tabular}}]\index{buffermodified@\texttt{buffer\_modified}}\index{getbuffermodified@\texttt{get\_buffer\_modified}}
+Has the current, that buffer been changed? $-1$ if it does not exist.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{set\_buffer\_modified}{int id, int n}\end{tabular}}]\index{setbuffermodified@\texttt{set\_buffer\_modified}}
+Sets this mark. With 0 ME does not ask to save it. Result: the old value.
+\end{description}
 
 \subsection*{Windows}
-\begin{funcs}
-create\_window(r1, c1, r2, c2) & Makes a window with these corners. A fifth argument gives its color.\\
-attach\_window(win, buf) & Shows a buffer in a window.\\
-get\_window\_size() & Number of rows.\\
-set\_window\_color(n) & Text color plus 16 times the background color.\\
-\end{funcs}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{create\_window}{int row1, int col1, int row2, int col2, ...}\end{tabular}}]\index{createwindow@\texttt{create\_window}}
+Makes a window with these corners and gives its id. A fifth argument is the color. It shows nothing before \texttt{attach\_window}.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{attach\_window}{int window, int buffer}\end{tabular}}]\index{attachwindow@\texttt{attach\_window}}
+Shows a buffer in the window and makes both current.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{get\_window\_size}{}\end{tabular}}]\index{getwindowsize@\texttt{get\_window\_size}}
+Number of rows of the current window.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{set\_window\_color}{int color}\end{tabular}}]\index{setwindowcolor@\texttt{set\_window\_color}}
+Color of the text plus 16 times that of the background. Result: the old color. The colors are: 0 black, 1 blue, 2 green, 3 cyan, 4 red,
+5 magenta, 6 brown, 7 white. Add 8 to the text color to make it bright.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{set\_window\_size}{int rows}\end{tabular}}]\index{setwindowsize@\texttt{set\_window\_size}}
+Does nothing.
+\end{description}
 
 \subsection*{System}
-\begin{funcs}
-getenv(NAME) & Value of an environment variable.\\
-set\_filespec(PAT) & Begins a list of the files that match, as in \texttt{"*.c"}.\\
-next\_filespec() & The next of them, or \texttt{""}.\\
-delete\_file(NAME) & Deletes a file, without asking.\\
-os\_command(s) & Runs a shell command and returns its exit status.\\
-change\_option(NAME, n) & Sets an option, as in \texttt{change\_option("ta", 8)}.\\
-\end{funcs}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{getenv}{string name}\end{tabular}}]\index{getenv@\texttt{getenv}}
+Value of an environment variable, or \texttt{""}.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{set\_filespec}{string pattern}\end{tabular}}]\index{setfilespec@\texttt{set\_filespec}}
+Begins a list of files, as in \texttt{"*.c"}. Result: are there any?
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{next\_filespec}{}\end{tabular}}]\index{nextfilespec@\texttt{next\_filespec}}
+The next name, without its directory, or \texttt{""} at the end.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{delete\_file}{string file}\end{tabular}}]\index{deletefile@\texttt{delete\_file}}
+Deletes a file, without asking.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{change\_option}{string name, int value}\end{tabular}}]\index{changeoption@\texttt{change\_option}}
+Sets an option of Chapter~\ref{ch:options}: \texttt{change\_option("ta", 4)}. Yes and no are 1 and 0. The name must be in small letters.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{tabs}{string stops}\end{tabular}}]\index{tabs@\texttt{tabs}}
+Sets irregular tab stops, like \texttt{set\_tabs}.
+\end{description}
 
 \section{C functions}\label{sec:cfuncs}
 
-These must be written in small letters.
+These names must be written in small letters. ME does not check the number and types of the arguments: \hd{a
+wrong call can crash the editor.} A function which appears here without a type gives a number of no use.
 
-\begin{funcs}
-fast\_insert(s) & Inserts a string without the usual processing; use it for one line of text.\\
-currrow() & Row of the cursor on the screen.\\
-get\_option(NAME) & Value of an option, or $-1$.\\
-get\_lastkey() & The last key pressed.\\
-get\_os() & \texttt{"UNIX"} on Linux.\\
-is\_interpreting() & Is a macro running?\\
-add\_hook(n, NAME), delete\_hook(n) & See Section~\ref{sec:hooks}.\\
-\addlinespace
-strupper(s), strlower(s) & In capitals, in small letters.\\
-toupper(c), tolower(c) & The same for a character code.\\
-isalpha(c), isdigit(c), isalnum(c), isspace(c), isupper(c), islower(c),
-  ispunct(c), isxdigit(c), isprint(c), isgraph(c), iscntrl(c), isascii(c) &
-  Not 0 if the character is of that kind.\\
-\addlinespace
-set\_word\_delimiter(s, n) & With n = 0 the characters of s become part of
-  words, with 1 they separate words. \texttt{set\_word\_delimiter("\_", 0)} suits C.\\
-clr\_word\_delimiter(n) & Sets this for all characters.\\
-reset\_word\_delimiter() & Letters and digits form words again.\\
-\addlinespace
-access(NAME, 0) & 0 if the file exists, else $-1$.\\
-chdir(DIR), mkdir(DIR), rmdir(DIR) & Work with directories.\\
-getcwd() & The current directory.\\
-unlink(NAME) & Deletes a file, without asking.\\
-\addlinespace
-clear\_screen() & Clears the screen.\\
-display(row, col, maxcol, color, s) & Writes directly to the screen; rows and columns count from 0.\\
-move\_cursor(row, col) & Moves the cursor on the screen only.\\
-sleep(n) & Waits n ticks, of which there are 18 in a second.\\
-get\_window\_id(), remove\_window(id) & Identify, remove a window.\\
-get\_window\_color() & Color of the window.\\
-\end{funcs}
+\subsection*{Characters and strings}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{isalpha}{int c}\\\fnsig{int }{isdigit}{int c}\\\fnsig{int }{isalnum}{int c}\\\fnsig{int }{isspace}{int c}\end{tabular}}]\index{isalpha@\texttt{isalpha}}\index{isdigit@\texttt{isdigit}}\index{isalnum@\texttt{isalnum}}\index{isspace@\texttt{isspace}}
+Letter; digit; either; blank, tab or line end. Not 0 if so, but not always 1. The argument is a code, as
+from \texttt{currchar()}, not a string.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{isupper}{int c}\\\fnsig{int }{islower}{int c}\\\fnsig{int }{ispunct}{int c}\\\fnsig{int }{isxdigit}{int c}\end{tabular}}]\index{isupper@\texttt{isupper}}\index{islower@\texttt{islower}}\index{ispunct@\texttt{ispunct}}\index{isxdigit@\texttt{isxdigit}}
+Capital; small letter; punctuation; hexadecimal digit.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{isprint}{int c}\\\fnsig{int }{isgraph}{int c}\\\fnsig{int }{iscntrl}{int c}\\\fnsig{int }{isascii}{int c}\end{tabular}}]\index{isprint@\texttt{isprint}}\index{isgraph@\texttt{isgraph}}\index{iscntrl@\texttt{iscntrl}}\index{isascii@\texttt{isascii}}
+Printable; printable but not blank; control character; below 128.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{toupper}{int c}\\\fnsig{int }{tolower}{int c}\end{tabular}}]\index{toupper@\texttt{toupper}}\index{tolower@\texttt{tolower}}
+Code of the capital, small letter.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{strupper}{string s}\\\fnsig{string }{strlower}{string s}\end{tabular}}]\index{strupper@\texttt{strupper}}\index{strlower@\texttt{strlower}}
+The string in capitals, small letters. The variable itself does not change.
+\end{description}
 
-\texttt{peekb}, \texttt{pokeb}, \texttt{peekw}, \texttt{pokew},
-\texttt{interrupt}, \texttt{get\_shiftstate}, \texttt{getdrive} and
-\texttt{setdrive} exist so that old macros load, but they do nothing useful on Linux.
+\subsection*{Editor}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{fast\_insert}{string s}\end{tabular}}]\index{fastinsert@\texttt{fast\_insert}}
+Puts text at the cursor. Unlike \texttt{insert} it obeys the insert mode: in overstrike mode it replaces what is there.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{currrow}{}\end{tabular}}]\index{currrow@\texttt{currrow}}
+Row of the cursor on the screen.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{get\_option}{string name}\end{tabular}}]\index{getoption@\texttt{get\_option}}
+Value of an option, or $-1$. The name must be in small letters.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{get\_lastkey}{}\end{tabular}}]\index{getlastkey@\texttt{get\_lastkey}}
+Code of the last key pressed.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{add\_hook}{int event, string function}\\\fnsig{}{delete\_hook}{int event}\end{tabular}}]\index{addhook@\texttt{add\_hook}}\index{deletehook@\texttt{delete\_hook}}
+See Section~\ref{sec:hooks}.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{set\_word\_delimiter}{string chars, int n}\end{tabular}}]\index{setworddelimiter@\texttt{set\_word\_delimiter}}
+With 0 these characters become part of words, with 1 they separate words, for \texttt{nextword}, \texttt{prevword} and \texttt{delword}.
+\texttt{set\_word\_delimiter("\_", 0)} suits C.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{clr\_word\_delimiter}{int n}\end{tabular}}]\index{clrworddelimiter@\texttt{clr\_word\_delimiter}}
+Sets this for all characters.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{reset\_word\_delimiter}{}\end{tabular}}]\index{resetworddelimiter@\texttt{reset\_word\_delimiter}}
+Letters and digits form words again.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{get\_os}{}\end{tabular}}]\index{getos@\texttt{get\_os}}
+\texttt{"UNIX"} on Linux.
+\end{description}
+
+\subsection*{Screen}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{display}{int row, int col, int lastcol, int color, string s}\end{tabular}}]\index{display@\texttt{display}}
+Writes on the screen, not in the text. Rows and columns count from 0. It is overwritten when the screen is redrawn.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{move\_cursor}{int row, int col}\end{tabular}}]\index{movecursor@\texttt{move\_cursor}}
+Moves the cursor on the screen only.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{clear\_screen}{}\end{tabular}}]\index{clearscreen@\texttt{clear\_screen}}
+Clears the screen; \texttt{refresh()} brings the text back.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{sleep}{int ticks}\end{tabular}}]\index{sleep@\texttt{sleep}}
+Waits. There are 18 ticks in a second.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{get\_window\_id}{}\\\fnsig{int }{get\_window\_color}{}\end{tabular}}]\index{getwindowid@\texttt{get\_window\_id}}\index{getwindowcolor@\texttt{get\_window\_color}}
+Of the current window.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{remove\_window}{int id}\end{tabular}}]\index{removewindow@\texttt{remove\_window}}
+Removes a window. Its buffer stays.
+\end{description}
+
+\subsection*{Files}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{access}{string file, int mode}\end{tabular}}]\index{access@\texttt{access}}
+0 if the file exists, with mode 0; if it can be written, with 2; if it can be read, with 4. Otherwise $-1$.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{unlink}{string file}\end{tabular}}]\index{unlink@\texttt{unlink}}
+Deletes a file. 0 if it worked, $-1$ if not; the same is true of the next three.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{mkdir}{string dir}\\\fnsig{int }{rmdir}{string dir}\\\fnsig{int }{chdir}{string dir}\end{tabular}}]\index{mkdir@\texttt{mkdir}}\index{rmdir@\texttt{rmdir}}\index{chdir@\texttt{chdir}}
+Make, remove, go to a directory. After \texttt{chdir}, files that were opened with relative names are saved in the new directory.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{getcwd}{}\end{tabular}}]\index{getcwd@\texttt{getcwd}}
+The current directory.
+\end{description}
+
+\subsection*{Without effect}
+\begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{is\_interpreting}{}\\\fnsig{}{get\_command}{}\\\fnsig{}{peekb}{}\\\fnsig{}{pokeb}{}\\\fnsig{}{peekw}{}\\\fnsig{}{pokew}{}\\\fnsig{}{interrupt}{}\\\fnsig{}{get\_shiftstate}{}\\\fnsig{}{getdrive}{}\\\fnsig{}{setdrive}{}\\\fnsig{}{vidsetcursor}{}\end{tabular}}]\index{isinterpreting@\texttt{is\_interpreting}}\index{getcommand@\texttt{get\_command}}\index{peekb@\texttt{peekb}}\index{pokeb@\texttt{pokeb}}\index{peekw@\texttt{peekw}}\index{pokew@\texttt{pokew}}\index{interrupt@\texttt{interrupt}}\index{getshiftstate@\texttt{get\_shiftstate}}\index{getdrive@\texttt{getdrive}}\index{setdrive@\texttt{setdrive}}\index{vidsetcursor@\texttt{vidsetcursor}}
+These exist so that macros written for DOS load. They give 0, \texttt{""} or another fixed value.
+\end{description}
 
 %======================================================================
 \chapter{Sample macros}\label{ch:samples}\index{sample macros}
@@ -1683,7 +2431,7 @@ right.
 
 These names are used with \key{Alt-F4}, \key{Alt-P}, \key{Shift-F1} and
 \texttt{assign\_key}, and as functions in macros. Those marked * can be assigned and
-run with \key{Alt-P} but not called as functions.
+run with \key{Alt-P} but not called as functions; for the others see Chapter~\ref{ch:edfuncs}.
 
 {\small
 \begin{longtable}{@{}>{\ttfamily}l>{\raggedright\arraybackslash}p{0.26\linewidth}
