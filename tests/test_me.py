@@ -480,6 +480,17 @@ TESTS.append(('file opened twice, in MEPATH', open_twice(
     ['f'], [INS, 'X', ALT2, 'f\r', 'Y'], 's/f')))
 
 
+for n, keys, want in (
+        ('', 'aaa bbb ccc', b'aaa bbb \nccc'),
+        ('long first word', 'abcdefghijklmn op qr', b'abcdefghijklmn \nop qr'),
+        ('long words', 'abcdefghijkl mnopqrstuvwx yz',
+         b'abcdefghijkl \nmnopqrstuvwx \nyz'),
+        ('indented', '   abcdefghijkl mn', b'   abcdefghijkl \nmn'),
+        ('one word', 'abcdefghijklmnop', b'abcdefghijklmnop')):
+    edit('word wrap key ' + n, b'\n', [alt('m'), '10\r', '\x17', INS] + list(keys),
+         want + b'\n', env={'ME': ROOT, 'MEFLAGS': '-ai0'})
+
+
 edit('save, then delete the only line', b'abc\n', ['X', WRITE, '\r', DELLINE],
      b'')
 

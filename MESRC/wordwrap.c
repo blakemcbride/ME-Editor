@@ -22,6 +22,7 @@ pascal do_wordwrap()
   int  newcol;
 #ifdef UNIX
   char *buf;
+  int  first;
 #else
   char buf[256];
 #endif
@@ -37,6 +38,23 @@ pascal do_wordwrap()
   /* Move backwards until we are at the first word before the margin */
   for (col = linecol(currentline, lineidx(currentline, RightMargin));
          col && !isspace(currtext[lineidx(currentline, col)]);  col--)  ;
+
+#ifdef UNIX
+  /* If the first word reaches over the margin, there is no blank to wrap at */
+  /* before it. Then take the last blank before the word after it, as soon   */
+  /* as that one is begun.                                                   */
+  for (first = 0;  isspace(currtext[first]);  first++)  ;
+  if (!col || lineidx(currentline, col) < first)
+  {
+    for (col = RightMargin;
+         col < startcol && !isspace(currtext[lineidx(currentline, col)]);
+         col++)  ;
+    while (col < startcol && isspace(currtext[lineidx(currentline, col+1)]))
+      col++;
+    if (col >= startcol - 1)
+      return;
+  }
+#endif
 
   /* If we were sucessful, we make a copy of the overflow text, move the */
   /* cursor back over the trailing blanks, and delete to the end of the  */
