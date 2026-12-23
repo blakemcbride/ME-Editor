@@ -405,6 +405,10 @@ DATUM *pascal express(p)
   int    ops_are_numeric;
   char   *addr;
 
+#ifdef UNIX
+  CheckBreak();                 /* for a macro which is run many times */
+#endif
+
   for ( ;  (op = Prog2[p]) != STOP;  p++)
   {
     switch (op)
@@ -540,6 +544,9 @@ DATUM *pascal express(p)
       case JZ       :
       case JNZ      :
       case JMP      :
+#ifdef UNIX
+                    CheckBreak();    /* so that no loop can lock us up */
+#endif
                     p++;
                     if (op != JMP)
                     {

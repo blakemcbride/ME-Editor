@@ -913,6 +913,7 @@ void CheckBreak()
     ShowPrompts = YES;
     GetRawInput = OnStatusLine = Highlite = ClrToEOL = NO;
     bp = -1;
+    GlobalCount = 1;            /* the next key must not be repeated */
     MEinterrupt(YES);
   }
 }

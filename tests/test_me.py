@@ -748,6 +748,30 @@ macro('marked_line after inserting above it',
       't() { gobof(); down(); mark(); gobof(); insline(); insline(); '
       'insert(itoa(marked_line())); clear_mark(); }',
       A, [], b'4\n\n' + A)
+for name, loop in (('while', 'while (1) i = 1;'), ('for', 'for (;;) ;'),
+                   ('if', 'again: if (i < 1) goto again;')):
+    macro('endless loop is interrupted, ' + name,
+          'int i;\nt() { i = 0; insert("a"); ' + loop + ' }', A,
+          ['\x1c', 'y', 'X'], b'aX' + A[1:])
+
+
+macro('repeated without end is interrupted', 't() { }', A,
+      ['\x1b', '2000000000', '\x1b[23~', '\x1c', 'y', 'X'], b'X' + A[1:])
+
+
+@test('macro in an endless loop, text saved on SIGTERM')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    open(d + '/T', 'w').write('t() { insert("Q"); while (1) ; }\n'
+                              'init() { assign_key("t", "F11"); }\n')
+    subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
+                   capture_output=True, timeout=10)
+    m = Me(['-lT', 'f'], d).keys('\x1b[23~')
+    m.p.send_signal(signal.SIGTERM)
+    m.end()
+    equal(open(d + '/f.bk2', 'rb').read(), b'Q' + A)
+
+
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '
