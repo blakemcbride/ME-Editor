@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Tests of the Linux build of ME.
+
+  python3 tests/test_me.py [word ...]     only the tests with these words
+
+Two kinds of tests:
+ * dos_results.json has editing macros with the file that the original DOS
+   ME.EXE wrote after running each. The Linux build must write the same.
+ * The keyboard tests below run ME in a pseudo-terminal and type at it.
+
+ME_BINARY names another editor binary to test, such as a sanitizer build.
+"""
+import json, os, signal, stat, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
+from medrive import *
+
+MACCOMP = ROOT + '/build/maccomp'
+A = b'one\ntwo\nthree\nfour\nfive\n'
+SH_F6, SH_F7, ALT_F7, ALT_F8, ALT_F9, SH_F10 = (
+    '\x1b[17;2~', '\x1b[18;2~', '\x1b[18;3~', '\x1b[19;3~', '\x1b[20;3~',
+    '\x1b[21;2~')
+TESTS = []
+
+
+def test(name):
+    def add(f):
+        TESTS.append((name, f))
+        return f
+    return add
+
+
+def equal(got, want):
+    if got != want:
+        raise AssertionError('got  %.400r\n    want %.400r' % (got, want))
+
+
+def edit(name, before, keys, after, **kw):
+    """Edits a file with some keys; it must then contain 'after'."""
+    def f(d):
+        open(d + '/f', 'wb').write(before)
+        m = Me(['f'], d, **kw).keys(*keys)
+        m.keys(EXIT)
+        if m.p.poll() is None:              # asks only if it was modified
+            m.keys('y')
+        equal(m.end(), 0)
+        equal(open(d + '/f', 'rb').read(), after)
+    TESTS.append((name, f))
+
+
+# ---------------------------------------------------- the same as in DOS
+dos = json.load(open(ROOT + '/tests/dos_results.json'))
+
+
+def macro_source(body):
+    return ('init()\n{\n  int n, i;\n  string s;\n  ' +
+            body.replace('; ', ';\n  ') + '\n'
+            '  insert(sprintf("[%d,%d,%d]", currlinenum(), currcol(),'
+            ' lastlinenum()));\n'
+            '  clear_mark();\n  writefile("OUT");\n'
+            '  set_buffer_modified(currbuf(), 0);\n  ungetc(4);\n}\n')
+
+
+def dos_test(t):
+    def f(d):
+        open(d + '/CONFIG.ME', 'w').write(dos['config'])
+        open(d + '/T', 'w').write(macro_source(t['macro']))
+        open(d + '/F', 'w').write(dos['text'])
+        subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
+                       capture_output=True, timeout=10)
+        equal(Me(['F', '-lT'], d, env={'ME': d}, rows=25, cols=80).end(), 0)
+        equal(open(d + '/OUT', encoding='latin-1').read(), t['result'])
+    return f
+
+
+for t in dos['tests']:
+    TESTS.append(('dos ' + t['macro'], dos_test(t)))
+
+# ---------------------------------------------------- files stay intact
+LONG = b'\t'.join(b'%d' % i for i in range(3000)) + b'\n'
+edit('file crlf', b'a\r\nb\r\n', ['X'], b'X\r\nb\r\n')
+edit('file crlf no final newline', b'a\r\nb', ['X'], b'X\r\nb')
+edit('file mixed line ends', b'a\r\nb\nc\r\n', ['X'], b'X\r\nb\nc\r\n')
+edit('file no final newline', b'a\nb', ['X'], b'X\nb')
+edit('file long lines', A + LONG + A, ['X'], b'X' + (A + LONG + A)[1:])
+edit('file many lines', A * 60000, ['X'], b'X' + (A * 60000)[1:])
+edit('file high bytes', bytes(range(1, 256)).replace(b'\n', b'') + b'\nq\n',
+     [DOWN, 'X'], bytes(range(1, 256)).replace(b'\n', b'') + b'\nX\n')
+edit('file null bytes', b'a\n\0b\0\n', [' ', 'X'], b'X\n\0b\0\n')
+edit('file utf-8 input', A, [INS, 'é'], 'é'.encode() + A)
+edit('file empty', b'', [INS, 'new'], b'new\n')
+
+
+@test('file permissions, link and backup')
+def _(d):
+    open(d + '/real', 'wb').write(A)
+    os.chmod(d + '/real', 0o750)
+    os.symlink('real', d + '/f')
+    equal(Me(['f'], d).keys('X').save(), 0)
+    equal(open(d + '/real', 'rb').read(), b'X' + A[1:])
+    equal(stat.S_IMODE(os.stat(d + '/real').st_mode), 0o750)
+    equal(os.path.islink(d + '/f'), True)
+    equal(open(d + '/f.bak', 'rb').read(), A)
+
+
+@test('file cannot be written')
+def _(d):
+    if os.getuid() == 0:
+        return
+    open(d + '/f', 'wb').write(A)
+    os.chmod(d + '/f', 0o444)
+    m = Me(['f'], d).keys('X', EXIT, 'y', ' ')
+    equal(m.p.poll(), None)                 # still there, nothing is lost
+    m.keys(WRITE, 'g\r')
+    equal(open(d + '/g', 'rb').read(), b'X' + A[1:])
+    m.keys(EXIT)
+    m.keys('n', 'y')                        # don't save; yes, I am sure
+    m.end()
+    equal(open(d + '/f', 'rb').read(), A)
+
+
+@test('file saved on hangup')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    m = Me(['f'], d).keys('X')
+    m.p.send_signal(signal.SIGHUP)
+    m.end()
+    equal(any(open(d + '/' + n, 'rb').read() == b'X' + A[1:]
+              for n in os.listdir(d)), True)
+
+
+# ---------------------------------------------------- the keyboard
+edit('key overstrike', A, ['X'], b'X' + A[1:])
+edit('key insert', A, [INS, 'ab\rcd'], b'ab\ncd' + A)
+edit('key delete', A, [DEL, DEL], A[2:])
+edit('key backspace', A, [DOWN, BS], b'onetwo\nthree\nfour\nfive\n')
+edit('key delete line and undo', A, [DELLINE, UNDO, 'x'], b'x' + A[1:])
+edit('key search', A, [SEARCH, 'four\r', 'X'], A.replace(b'four', b'Xour'))
+edit('key search fails', A, [SEARCH, 'zzz\r', ' ', 'X'], b'X' + A[1:])
+edit('key substitute', A, [SUBST, 'o\r', '0\r', 'n'], A.replace(b'o', b'0'))
+edit('key substitute, asking', A, [SUBST, 'o\r', '0\r', 'y', 'y', 'n', 'y'],
+     b'0ne\ntwo\nthree\nf0ur\nfive\n')
+edit('key mark and pick', A, [MARK, DOWN, DOWN, MARK, 'p', PASTE],
+     b'one\ntwo\nt\nhree\nfour\nfive\n')
+edit('key rectangle', b'abcdef\nghijkl\n',
+     [RIGHT, SH_F7, RIGHT, RIGHT, DOWN, SH_F7, 'd', 'd'], b'aef\ngkl\n')
+edit('key mark lines', A, [ALT_F7, DOWN, ALT_F8, CUT, DOWN, PASTE],
+     b'three\none\ntwo\nfour\nfive\n')
+edit('key duplicate', A, [ALT_F9], b'one\n' + A)
+edit('key go to line', A, [alt('g'), '3\r', 'X'], A.replace(b'thr', b'Xhr'))
+edit('key quote', A, [INS, alt('q'), '\x01'], b'\x01' + A)
+edit('key keystroke macro', A, [CAPTURE, 'X', HOME, DOWN, CAPTURE, ' ',
+                              PLAY],
+     b'Xne\nXwo\nthree\nfour\nfive\n')
+edit('key split windows', A, [alt('2'), '\r', DELLINE, '\x1b*', DELLINE,
+                              alt('1')], b'three\nfour\nfive\n')
+edit('key split vertically', A, [RIGHT] * 30 + [alt('4'), '\r', DELLINE,
+                                                alt('1')], A[4:])
+edit('key options, version, help', A,
+     [alt('o'), '\x1b', alt('v'), ' ', alt('h'), '3', '\x1b', 'X'],
+     b'X' + A[1:])
+
+
+@test('key read file')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    open(d + '/g', 'wb').write(b'x\ny\n')
+    equal(Me(['f'], d).keys(SH_F10, 'g\r').save(), 0)
+    equal(open(d + '/f', 'rb').read(), b'x\ny\n' + A)
+
+
+@test('key shell command')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    m = Me(['f'], d).keys(alt('x'), 'echo hi > made\r', '\r', 'X')
+    equal(m.save(), 0)
+    equal(open(d + '/made').read(), 'hi\n')
+    equal(open(d + '/f', 'rb').read(), b'X' + A[1:])
+
+
+@test('key capture command output')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    m = Me(['f'], d).keys('\x18', 'echo cap; echo ture\r', WRITE, 'o\r')
+    equal(open(d + '/o', 'rb').read(), b'cap\nture\n')
+    m.p.kill()
+    m.p.wait()
+
+
+@test('start finds CONFIG.ME and help without $ME')
+def _(d):
+    if os.environ.get('ME_BINARY'):         # not in its place
+        return
+    open(d + '/f', 'wb').write(b'\tx\n')
+    m = Me(['f'], d, env={'ME': ''}).keys(alt('h'))
+    equal('FUNCTION' in m.text() or 'CURSOR' in m.text().upper(), True)
+    m.p.kill()
+    m.p.wait()
+
+
+@test('macro samples all compile')
+def _(d):
+    names = [f for f in os.listdir(ROOT + '/MACROS')
+             if f not in ('HELP', 'MEKEYS.H')]
+    equal([n for n in names
+           if not os.path.exists(ROOT + '/build/macros/%s.exm' % n)], [])
+
+
+@test('macro box sample')
+def _(d):
+    open(d + '/f', 'wb').write(b'abc\ndef\n\n')
+    m = Me(['f', '-l' + ROOT + '/build/macros/BOX'], d)
+    m.keys(SH_F7, RIGHT, RIGHT, DOWN, '\x02')
+    equal(m.save(), 0)
+    equal(open(d + '/f', 'rb').read(), b'/***\n*ab*c\n*de*f\n***/\n\n')
+
+
+def main():
+    words = sys.argv[1:]
+    todo = [t for t in TESTS if all(w in t[0] for w in words)]
+
+    def go(t):
+        with tempfile.TemporaryDirectory(prefix='metest') as d:
+            try:
+                t[1](d)
+            except Exception as e:
+                return '%s: %s' % (type(e).__name__, e)
+    failed = 0
+    with ThreadPoolExecutor(6) as pool:
+        for t, r in zip(todo, pool.map(go, todo)):
+            if r:
+                failed += 1
+                print('FAIL %s\n    %s' % (t[0], r))
+    print('%d of %d tests passed' % (len(todo) - failed, len(todo)))
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

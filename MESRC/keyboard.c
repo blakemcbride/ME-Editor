@@ -1,0 +1,783 @@
+/**********************************************************************/
+/* KEYBOARD.C - keyboard map routines for the ME editor.              */
+/*                                                                    */
+/* (C) Copyright 1986   Marc Adler     All Rights Reserved            */
+/* Source code is for PERSONAL use only.                              */
+/**********************************************************************/
+
+#include "int.h"
+#include "defs.h"
+
+#define MAXKEYS         256
+#define ESC             27
+#define SELF_INSERT_FUNC 0
+
+
+EDFUNCTIONS EdFunctions[] =
+{
+ SELF_INSERT_FUNC,   "self_insert",          self_insert,
+ 2,   "brace_match",          brace_match,
+ 4,   "exit",                 ExitEditor,
+ 5,   "toggle_ega",           set43,
+ 8,   "backspace",            Backspace,
+ 23,  "wordwrap",             toggle_wordwrap,
+ 24,  "capture_dos",          dostrap,
+ 27,  "escape",               EscapeCommand,
+ 128, "change_window_size",   UserMoveEdge,
+ 130, "unexplode_window",     unxplode_win,
+ 131, "explode_window",       xplode_currwin,
+ 132, "prevpara",             prev_para,
+ 135, "gobof",                go_firstline,
+ 136, "new_undo",             DoUndo,
+ 138, "deleol",               DeleteToEndOfLine,
+ 144, "quote",                QuoteChar,
+ 145, "writepick",            WritePickbuf,
+ 147, "refresh",              DrawAllWindows,
+ 148, "set_tabs",             user_set_tabs,
+ 150, "undo",                 undo_lines,
+ 152, "options",              option_menu,
+ 153, "domacro",              LoadMacro,
+ 154, "goeof",                go_lastline,
+ 156, "delword",              del_word,
+ 157, "nextwindow",           GotoNextWindow,
+ 162, "goline",               go_linenum,
+ 163, "help",                 help,
+ 167, "reedit",               ReEdit,
+ 173, "os_command",           do_unix_cmd,
+ 174, "change_color",         WindowChangeColor,
+ 175, "version",              ShowVersion,
+ 176, "bookmark",             set_bkmk,
+ 178, "right_margin",         set_rmargin,
+ 187, "delline",              DeleteLine,
+ 188, "insline",              insert_line,
+ 189, "play_macro",           play_macro,
+ 190, "capture",              define_macro,
+ 191, "fsearch",              SearchForward,
+ 192, "fsubst",               SubstForward,
+ 193, "mark",                 MarkStream,
+ 194, "cut",                  Cut,
+ 195, "paste",                Paste,
+ 196, "writefile",            WriteFile,
+ 199, "gobol",                beg_of_line,
+ 200, "up",                   up,
+ 201, "prevscreen",           GotoPrevScreen,
+ 202, "mouse_left",           MarkStream,       //jlh
+ 203, "left",                 left,
+ 204, "mouse_right",          markline,         //jlh
+ 205, "right",                right,
+ 206, "mouse_middle",         mark_until_cl,    //jlh
+ 207, "goeol",                end_of_line,
+ 208, "down",                 down,
+ 209, "nextscreen",           GotoNextScreen,
+ 210, "inschar",              InsertMode,
+ 211, "delchar",              DeleteChar,
+ 212, "name_to_key",          UserCommandToKey,
+ 213, "append_line",          AppendLine,
+ 214, "gen_macro",            gen_macro_from_keystrokes,
+ 215, "assn_keymac",          AssignTextmacToKey,
+ 216, "rsearch",              SearchBackward,
+ 217, "rsubst",               SubstBackward,
+ 218, "colmark",              MarkRect,
+ 219, "cut_append",           CutAndAppend,
+ 220, "copy",                 Copy,
+ 221, "readfile",             read_file,
+#if defined(DEBUG) && !defined(UNIX)
+ 222, "windebug",             WinDebug,
+ 223, "vmdebug",              DisplayPagelistInfo,
+#endif
+ 222, "show_dos_screen",      ShowDOSScreen,
+ 228, "chg_picknum",          chg_picknum,
+ 229, "clear_mark",           init_marker,
+ 231, "change_filename",      change_currfile_name,
+ 232, "show_binding",         key_to_funcname,
+ 235, "assign_key",           set_keystroke,
+ 236, "ignore_case",          chg_case_flag,
+ 238, "markline",             markline,
+ 239, "markgroup",            mark_until_cl,
+ 240, "duplicate",            DuplLine,
+ 241, "test_keys",            test_keyboard,
+ 242, "prevwindow",           GotoPrevWindow,
+ 243, "prevword",             prev_word,
+ 244, "nextword",             nextword,
+ 245, "bottom",               go_bottom,
+ 246, "nextpara",             next_para,
+ 247, "home",                 home,
+ 248, "close_window",         exit_split,
+ 249, "open_window",          split_world,
+ 250, "show_memory",          print_mem,
+ 251, "open_vertical",        UserSplitVertically,
+ 254, "toggle_7_bit",         ToggleSevenBit,
+ -1,  NULL,                   NULL
+};
+#define EDFUNCTIONSIZE	(sizeof(EdFunctions) / sizeof(EdFunctions[0]))
+
+
+int (pascal *LastCommand)();     /* the last command that we performed     */
+
+/**********************************************************************/
+/*                THE KEYMAP STRUCTURE (da-da-da-da!!!)               */
+/**********************************************************************/
+
+typedef struct _keystroke
+{
+  union
+  {
+    int            edfunction;  /* index into the EdFunctions[] array */
+    PROGDEF        *usermacro;  /* ptr to a user-defined macro        */
+    char           *textmacro;  /* ptr to a captured macro's buffer   */
+    struct _keymap *keymap;     /* ptr to another keyboard map        */
+  } uaction;
+  int   keytype;                /* which of the above is defined      */
+#define KEY_EDFUNC      1
+#define KEY_USERMAC     2
+#define KEY_TEXTMAC     3
+#define KEY_KEYMAP      4
+} KEYSTROKE;
+
+typedef struct _keymap
+{
+  KEYSTROKE     keys[MAXKEYS];  /* array of keystrokes                */
+  int           keymapID;       /* reference back to the keymap's ID  */
+} KEYMAP;
+
+KEYMAP **Keymaps;               /* Array of all the keymaps           */
+KEYMAP *CurrKeymap;             /* Ptr to the current keymap          */
+int    TotalKeymaps = 0;
+int    MaxKeymaps = 32;
+
+
+/**********************************************************************/
+/* Possible Enhancement Department -                                  */
+/*   Have buffer-specific keymaps. If you have two files into two     */
+/* different windows, each in a different language, then we may want  */
+/* the same key to invoke different macro functions depending on the  */
+/* file you are currently in. (If ya want it, let me know!)           */
+/**********************************************************************/
+
+
+/* KeymapsInit - must be called before any keymap processing is done */
+pascal KeymapsInit()
+{
+  Keymaps = (KEYMAP **) emalloc(sizeof(KEYMAP *) * MaxKeymaps);
+  KeymapCreate(NULL);
+}
+
+KEYMAP *pascal KeymapCreate(src_keymap)
+  KEYMAP *src_keymap;   /* NULL if we should create a default keymap,
+                           else a ptr to the keymap to copy             */
+{
+  KEYMAP *k;
+  
+  k = (KEYMAP *) emalloc(sizeof(KEYMAP));
+  Keymaps[k->keymapID = KeymapFindFreeSlot()] = k;
+
+  if (!src_keymap)
+    KeymapSetDefaults(k);
+  else
+    memcpy(k->keys, src_keymap->keys, sizeof(k->keys));
+
+  if (CurrKeymap == NULL)
+    CurrKeymap = k;      
+  return k;
+}
+
+pascal p_kybd_defaults(arglist)
+  DATUM *arglist[];
+{
+  KeymapSetDefaults(CurrKeymap);
+}
+
+void pascal KeymapSetDefaults(k)
+  register KEYMAP *k;
+{
+#ifdef NOTDEF
+  register int  i, j;
+  register KEYSTROKE *ky;
+
+  /* Fill the table with default entries - slot[i] = i */
+  ky = k->keys;
+  for (i = 0;  i < MAXKEYS;  ky++, i++)
+  {
+    int knum;
+
+    ky->keytype = KEY_EDFUNC;
+    if (i >= ' ' && i < 128 || i == '\r' || i == '\t')
+      ky->uaction.edfunction = SELF_INSERT_FUNC;         /* self-insert */
+    else
+    {
+/*
+      ky->uaction.edfunction = i++;
+*/
+      for (j = 1;  (knum = EdFunctions[j].keynum) != -1 && knum != i;  j++)  ;
+      ky->uaction.edfunction = (knum == i) ? j : SELF_INSERT_FUNC;
+    }
+  }
+
+#else
+  register int  i;
+  register KEYSTROKE *ky, *kyend;
+
+  for (i = 0, ky = k->keys, kyend = ky+MAXKEYS;  ky < kyend;  ky++, i++)
+  {
+    ky->keytype = KEY_EDFUNC;
+    ky->uaction.edfunction = (i >= ' ' && i < 128 || i == '\r' || i == '\t')
+							 								? SELF_INSERT_FUNC : (-1); 
+  } 
+
+  for (i = 0, ky = k->keys;  i < EDFUNCTIONSIZE - 1;  i++)
+    (ky + EdFunctions[i].keynum)->uaction.edfunction = i;
+
+#endif /* NOTDEF */
+}
+
+/* KeymapFindID - searches for a keymap with identifier 'id' */
+KEYMAP *pascal KeymapFindID(id)
+  int id;
+{
+  register int i;
+  register KEYMAP *k;
+  
+  for (i = 0;  i < MaxKeymaps;  i++)
+    if ((k = Keymaps[i]) && k->keymapID == id)
+      return(k);
+  return(NULL);
+}
+
+int pascal KeymapGetID()
+{
+  return(CurrKeymap->keymapID);
+}
+
+int pascal KeymapSetCurr(id)
+  int id;
+{
+  register KEYMAP *k;
+
+  if ((k = KeymapFindID(id)))
+  {
+    CurrKeymap = k;
+    return k->keymapID;
+  }
+  else
+    return -1;
+}
+
+int pascal KeymapFindFreeSlot()
+{
+  register int i;
+
+  for (;;)
+  {
+    /* Search the keymap array for a free slot (no pointer) */
+    for (i = 0;  i < MaxKeymaps && Keymaps[i] != NULL;  i++)  ;
+    if (i < MaxKeymaps)         /* found a free slot! */
+      return i;
+    /* If there are no free slots, double the size of the keymap array */
+    Keymaps = (KEYMAP **) RE_ALLOC((char *) Keymaps, &MaxKeymaps, sizeof(KEYMAP *));
+  }
+}
+
+
+/****************************************************************************/
+/*                     KEYBOARD STACKING ROUTINES                           */
+/****************************************************************************/
+
+#define MAX_KEYMAP_STACK   8
+
+KEYMAP  *KeymapStack[MAX_KEYMAP_STACK];
+int     KeymapSP = (-1);
+
+int pascal KeymapPush()
+{
+  int  oldID = CurrKeymap->keymapID;
+
+  if (KeymapSP < MAX_KEYMAP_STACK - 1)
+  {
+    KeymapStack[++KeymapSP] = CurrKeymap;
+    /* Give the new keymap the same ID as the pushed keymap.    */
+/*
+    Keymaps[oldID] = 
+*/
+        CurrKeymap = KeymapCreate(CurrKeymap);
+    /* Since we now have 2 entries pointing to the same keymap, */
+    /* wipe out the newer entry which KeymapCreate() just made. */
+/*
+    Keymaps[CurrKeymap->keymapID] = NULL;
+*/
+    return CurrKeymap->keymapID/* = oldID*/;
+  }
+  else
+    return ERR;
+
+}
+
+int pascal KeymapPop(destroy_currmap)
+  int  destroy_currmap;  /* YES if we should get rid of the current kbd */
+{
+  KEYMAP *k;
+
+  if (KeymapSP < 0)
+    return(ERR);
+
+  if (KeymapSP >= 0)                    /* there's something on the stack */
+  {
+    k = KeymapStack[KeymapSP--];        /* pop the last keymap off */
+    if (destroy_currmap)
+    {
+      /* The popped keymap takes the same id/slot as the current one */
+/*
+      Keymaps[k->keymapID = CurrKeymap->keymapID] = k;
+*/
+      Keymaps[CurrKeymap->keymapID] = NULL;
+      free((char *) CurrKeymap);        /* release the memory */
+    }
+    else
+    {
+      /* The popped keymap takes a different id/slot as the current one */
+/*
+      Keymaps[k->keymapID = KeymapFindFreeSlot()] = k;
+*/
+    }
+    CurrKeymap = k;     /* The popped kbd is always the current one */
+  }
+  return(k->keymapID);
+}
+
+/****************************************************************************/
+/*                  KEYSTROKE ASSIGNMENT ROUTINES                           */
+/****************************************************************************/
+
+/* modes for KeymapTraverse */
+#define EXAMINE 0
+#define CREATE  1
+
+
+pascal p_assign_key(arglist)
+  DATUM *arglist[];
+{
+  char *funcname;
+  char keys[16];
+  int  i, k;
+
+  if (arglist[0] == NULL || arglist[0]->type != STRING)
+  {
+    push(NUMBER, 0, NULL);
+    return;
+  }
+  funcname = arglist[0]->sval;
+
+  /* Go through the vararg list of keystrokes and place them in the array */
+  for (i = 1;  arglist[i];  i++)
+  {
+    if (arglist[i]->type == STRING)
+      k = KeynameToInt(arglist[i]->sval);
+    else
+      k = arglist[i]->u_num.nval & 0xFF;
+    if (k <= 0 || i >= sizeof(keys))    /* there is no such key */
+    {
+      push(NUMBER, 0, NULL);
+      return;
+    }
+    keys[i-1] = k;
+  }
+  keys[i-1] = '\0';
+
+  push(NUMBER, AssignKey(funcname, keys), NULL);
+}
+
+int pascal AssignKey(funcname, keys)
+  char *funcname;
+  UCHAR *keys;
+{
+  KEYSTROKE *ky;
+  int i;
+  int defining_textmac = NO;
+  PROGDEF *p;
+
+  /* A trick!!! If the first byte in keys[] is 168,then this is a signal */
+  /* that funcname is really a pointer to a keystroke-macro buffer, and  */
+  /* that we want to assign this keystroke macro to a key.               */
+  if (*keys == 168)
+  {
+    keys++;
+    defining_textmac = YES;
+  }
+
+  if (!*keys)
+    return(0);
+  ky = KeymapTraverse(keys, CREATE);
+
+  /* If the key is already bound to a kybd macro, delete the macro */
+  if (ky->keytype == KEY_TEXTMAC)
+  {
+    free(ky->uaction.textmacro);
+    ky->uaction.textmacro = NULL;
+    ky->keytype = KEY_EDFUNC;           /* in case funcname is unknown */
+    ky->uaction.edfunction = (-1);
+  }
+
+  if (defining_textmac)
+  {
+    ky->keytype = KEY_TEXTMAC;
+    ky->uaction.textmacro = funcname;
+    return(1);
+  }
+
+  /* A null funcname should unbind the key (ie - assign_key("", 'c')) */
+  if (!*funcname)
+  {
+    ky->keytype = KEY_EDFUNC;
+    ky->uaction.edfunction = SELF_INSERT_FUNC;
+  }
+  else if ((p = find_program(funcname)) != NULL)
+  {
+    ky->keytype = KEY_USERMAC;
+    ky->uaction.usermacro = p;
+  }
+  else if ((i = find_cmd_name(funcname)) >= 0)
+  {
+    ky->keytype = KEY_EDFUNC;
+    ky->uaction.edfunction = i;
+  }
+  else
+    return(0);
+
+  return(1);
+}
+
+pascal AssignTextmacToKey()
+{
+  char keys[10];
+  extern   char *capture_buf;
+  
+  if (KeybdMacroExists())
+  {
+    keys[0] = 168;    /* signal to AssignKey() that we're doing a text macro */
+    PromptForKeystrokes(&keys[1]);
+    if (keys[1])
+      AssignKey(strsave(capture_buf), keys);
+  }
+}
+
+/*
+  GetKeyAssignment() -
+    Given a series of keys, returns the name of the command or macro
+    which is bound to the key sequence.
+*/
+UCHAR *pascal GetKeyAssignment(keys)
+  UCHAR *keys;
+{
+  KEYSTROKE *ky = KeymapTraverse(keys, EXAMINE);
+  int i;
+  
+  switch (ky->keytype)
+  {
+    case KEY_EDFUNC     :
+      return ((i=ky->uaction.edfunction) >= 0) ? EdFunctions[i].funcname : "";
+    case KEY_TEXTMAC    :
+      return(ky->uaction.textmacro);
+    case KEY_USERMAC    :
+      return(ky->uaction.usermacro->progname);
+    default             :
+      return("");
+  }
+}
+
+KEYSTROKE *pascal KeymapTraverse(keys, create_new)
+  UCHAR *keys;
+  int      create_new;
+{
+  KEYMAP *km;
+  KEYSTROKE *ks;
+  unsigned key;
+  static KEYSTROKE nokey;       /* its keytype is none of the known ones */
+
+  ks = &nokey;
+  for (km = CurrKeymap;  (key = *keys++) != '\0';  )
+  {
+    /* Get a ptr to the keystroke structure for the current key */
+
+    ks = &km->keys[key];
+    /* If there are more keystrokes remaining in the string, then the key */
+    /* that we're looking at is part of a multi-keystroke sequence. This  */
+    /* means that the entry for this key should point to another keymap.  */
+    /* If it doesn't, then we create a new keymap and force the key to    */
+    /* to it.                                                             */
+    if (*keys && ks->keytype != KEY_KEYMAP)
+    {
+      if (create_new)
+      {
+        ks->keytype = KEY_KEYMAP;
+        ks->uaction.keymap = KeymapCreate(NULL);
+      }
+      else
+        return &nokey;
+    }
+    /* Get a pointer to the new current keymap */
+    km = ks->uaction.keymap;
+  }
+
+  /* return a pointer to the keystroke structure at the bottom of the path */
+  return ks;
+}
+
+pascal CommandDispatch()
+{
+  register int c, i;
+  KEYMAP *km;
+  KEYSTROKE *ks;
+  int (pascal *cmd)(); 
+  extern char EightBitAccept;
+  
+  for (km = CurrKeymap;  (ks = &km->keys[c = ngetc()])->keytype == KEY_KEYMAP;
+                                                       km = ks->uaction.keymap)
+    ;
+  
+  switch (ks->keytype)
+  {
+    case KEY_TEXTMAC :
+      ReplayMacro(ks->uaction.textmacro);
+      break;
+
+    case KEY_USERMAC :
+      ExecUserMacro(ks->uaction.usermacro);
+      break;
+    case KEY_EDFUNC  :
+      HookRun(EVENT_PRECOMMAND);
+      i = ks->uaction.edfunction;
+      cmd = (i >= 0) ? EdFunctions[i].funcaddr : BadCommand;
+
+      if (EightBitAccept && (c & 0x80) && (cmd != ToggleSevenBit))
+        cmd = self_insert;
+
+      if (cmd != DoUndo)
+        UndoStartCommand(CurrBuffer);
+  
+      if (cmd == self_insert)
+        while (GlobalCount--)
+          get_text(insmode, c);
+      else
+        (*cmd)();
+      LastCommand = cmd;  /* set LastCmd AFTER cmd is done */
+
+      if (LastCommand != DoUndo)
+        UndoEndCommand(CurrBuffer);
+  
+      HookRun(EVENT_POSTCOMMAND);
+      break;
+
+    default          :
+      BadCommand();
+      break;
+  }
+  
+  GlobalCount = 1;
+}
+
+pascal FunccodeDispatch(funccode)
+  int funccode;
+{
+  register int j, knum;
+  int (pascal *p)();
+
+#ifdef NOTDEF
+
+  for (j = 1;  (knum = EdFunctions[j].keynum) != -1 && knum != funccode;  j++)  ;
+  if (knum == funccode && (p = EdFunctions[j].funcaddr) != NULL)
+    (*p)();
+
+#else
+  int low, mid, high;
+
+  low = 0;                     /* set the limits */
+  high = EDFUNCTIONSIZE - 2;   /* without the terminator */
+
+  while (low <= high)
+  {
+    knum = EdFunctions[mid = (low+high) / 2].keynum;
+    if (knum > funccode)
+      high = mid - 1;
+    else  if (knum < funccode)
+      low = mid + 1;
+    else
+      break;
+  }
+
+  if (knum == funccode && (p = EdFunctions[mid].funcaddr) != NULL)
+    (*p)();
+
+#endif
+}
+
+
+pascal EscapeCommand()
+{
+  int c;
+
+  if (isdigit(c = raw_ngetc()))
+  {
+    GlobalCount = getintarg(c);
+    CommandDispatch();
+  }
+  else if (c == CTRL_D)
+    nungetc(_REEDIT);
+  else
+  {
+    nungetc(c);
+    CommandDispatch();
+  }
+}
+
+int pascal find_cmd_name(funcname)
+  char *funcname;
+{
+  register int j;
+  char     *cmdname;
+  
+  for (j=0; (cmdname=EdFunctions[j].funcname) && strcmp(funcname,cmdname); j++)  ;
+    ;
+  return (cmdname) ? j : -1;
+}
+
+pascal IsKeyTypeable(key)
+  int  key;
+{
+  char keys[2];
+  KEYSTROKE *ks;
+
+  keys[0] = key;
+  keys[1] = '\0';
+  /* Return TRUE if the key points to the self_insert() function */
+  ks = KeymapTraverse(keys, EXAMINE);
+  return ks->keytype == KEY_EDFUNC && ks->uaction.edfunction == SELF_INSERT_FUNC;
+}
+
+
+pascal PromptForKeystrokes(keys)
+  char *keys;
+{
+  int  key;
+  int  row, col;
+  int  n = 0;           /* the callers have room for 8 keys */
+
+  message("Press the key(s) to assign the macro to - press <ESC> to end", NO);
+  scrnwhr(&row, &col);
+  REV_VIDEO;
+
+  for (;;)
+  {
+    while ((key = kb()) == 0) ;
+    if (key == ESC || ++n > 8) break;
+    tty_outc(*keys++ = key, CurrWindow->color);
+  }
+  *keys = '\0';
+  Rev_VIDEO_OFF;
+  fix_cursor();
+}
+
+pascal BadCommand()
+{
+  if (!HookRun(EVENT_BAD_KEY))
+    err("Illegal Command");
+}
+
+
+/***************************************************************************/
+/*                                                                         */
+/*                    COMMAND-NAME To KEY ROTUINES                         */
+/*                                                                         */
+/***************************************************************************/
+
+pascal p_UserCommandToKey(arglist)
+  DATUM *arglist[];
+{
+  CommandNameToKey(arglist[0]->sval, TRUE);
+}
+
+pascal UserCommandToKey()
+{
+  char cmdname[MAXCHARS];
+  if (getarg(cmdname, "Command or macro name: ", MAXCHARS) && *cmdname)
+    CommandNameToKey(cmdname, FALSE);
+}
+
+/*
+  CommandNameToKey() -
+    Given the name of an editor command or macro, returns the keystrokes
+    which are bound to it.
+*/
+pascal CommandNameToKey(cmdname, bCalledInMacro)
+  char    *cmdname;
+  BOOLEAN bCalledInMacro;
+{
+  BYTE keys[16], *k;
+
+  memset(keys, '\0', sizeof(keys));
+
+  if (_CommandNameToKey(cmdname, CurrKeymap, keys) < 0)
+  {
+    if (bCalledInMacro) 
+      push(STRING, 0, "");
+    else
+      err("No key is bound to that command");
+  }
+  else
+  {
+    char msg[MAXCHARS + 16*20], keyname[32];
+
+    *msg = '\0';
+    if (!bCalledInMacro)
+      sprintf(msg, "%s is bound to ", cmdname);
+
+    for (k = keys;  *k;  k++)
+    {
+      if (k != keys)
+        strcat(msg, " ");
+      IntToKeyname(*k, keyname);
+      strcat(msg, keyname);
+    }
+
+    if (bCalledInMacro) 
+      push(STRING, 0, msg);
+    else
+      err(msg);
+  }
+}
+
+
+pascal _CommandNameToKey(cmdname, keymap, keys)
+  char   *cmdname;
+  KEYMAP *keymap;
+  BYTE   *keys;
+{
+  int  i;
+  KEYSTROKE *ks;
+
+  for (ks = &keymap->keys[i = 0];  i < MAXKEYS;  i++, ks++)
+  {
+    switch (ks->keytype)
+    {
+      case KEY_EDFUNC  :
+        if (ks->uaction.edfunction >= 0 &&
+            !stricmp(EdFunctions[ks->uaction.edfunction].funcname, cmdname))
+          return (*keys = i);
+        break;
+
+      case KEY_USERMAC :
+        if (!stricmp(ks->uaction.usermacro->progname, cmdname))
+          return (*keys = i);
+        break;
+
+      case KEY_KEYMAP  :
+        if (_CommandNameToKey(cmdname, ks->uaction.keymap, keys+1) >= 0)
+          return (*keys = i);
+        break;
+
+      case KEY_TEXTMAC :
+        break;
+    }
+  }
+
+  return -1;
+}
+

@@ -1,0 +1,664 @@
+/****************************************************************************\
+ * INT.Y - parser for the macro compiler written with a YACC grammar        *
+ *                                                                          *
+ * (C) Copyright 1986   Marc Adler    All Rights Reserved                   *
+ *                                                                          *
+ *                                                                          *
+\****************************************************************************/
+
+%{
+#include "int.h"
+
+#define  code2(c1,c2)      code(c1);  code(c2)
+#define  code3(c1,c2,c3)   code(c1);  code(c2);  code(c3)
+#define  MAXFUNCLEVEL    10
+
+#define CURRSWITCHTYPE  Symtab[CurrSwitch->var].type
+
+int linectr = 1;
+int numargs[MAXFUNCLEVEL];
+int calltype[MAXFUNCLEVEL];
+int funclevel = -1;
+int TypeOfCall;
+int nparams;
+int GlobalsOn = 0;     /* set to TRUE if we're processing global decls */
+int LoopLevel = 0;     /* current level of loop nesting (for breaks)   */
+int ParseState = 0;
+
+SWITCHSTMT *CurrSwitch;
+
+%}
+
+%token NUMBER NVAR UNVAR LVAR ULVAR STRING SVAR 
+%token WHILE FOR IF ELSE BREAK CONTINUE ASSIGN CALL RETURN
+%token SWITCH CASE DEFAULT
+%token GOTO
+%token JMP  JZ
+%token DEREF ASSIGN_STR ASSIGN_NUM
+%token ASSIGN_NARRAY ASSIGN_SARRAY
+%token SWAP
+%token EDFUNCTION PRIMITIVE MACROCALL
+%token STR INT UNSIGNED LONG         /* data types */
+
+%right '='
+%right ADD_ASSN SUB_ASSN MUL_ASSN DIV_ASSN MOD_ASSN
+
+%left  OR
+%left  AND
+%left  BITOR
+%left  BITXOR
+%left  '&'
+%left  EQ NE
+%left  GT GE LT LE
+%left  LSHIFT RSHIFT
+%left  '+' '-'
+%left  '*' '/' '%'
+%left  UNARYMINUS NOT BITNOT
+%left  INC DEC
+
+%token CLRSTACK 500
+%token ADDR     501
+%token ADDR2    502
+%token STRUCT   503
+%%
+
+/*---------------------------------------------------------------------------*/
+
+maclist : /* empty */
+        | maclist macrodef
+        ;
+
+macrodef: startgbl decls endgbl
+            initdef
+            $funcid '(' paramlist ')'  decls  '{'  decls  list  end '}'
+          {
+            $$ = inst_macdef($5, nparams);
+            LabelCleanup();
+          }
+        ;
+
+$funcid : NVAR          { $$ = $1; }
+        ;
+
+initdef : { init_def(); }
+        ;
+
+paramlist:                    { nparams = 0; }
+        | NVAR                { nparams = 1; change_scope($1, PARAM); }
+        | paramlist ',' NVAR  { nparams++;   change_scope($3, PARAM); }
+        ;
+
+/*---------------------------------------------------------------------------*/
+
+startgbl: { GlobalsOn = 1; }
+        ;
+endgbl:   { GlobalsOn = 0; }
+        ;
+
+decls   : /* empty */
+        | decls dcl ';'
+        ;
+
+dcl     : type NVAR           { $$ = $1;  change_type($2, $1);
+                                if (GlobalsOn)  change_scope($2, GLOBAL); }
+        | type NVAR '[' NUMBER ']'  { $$ = $1;  change_type($2, $1);
+                                    change_array_width($2, Symtab[$4].u.nval);
+                                    if (GlobalsOn)  change_scope($2, GLOBAL); }
+        | dcl ',' NVAR        { $$ = $1;  change_type($3, $1);
+                                if (GlobalsOn)  change_scope($3, GLOBAL); }
+        | dcl ',' NVAR '[' NUMBER ']'
+                                  { $$ = $1;  change_type($3, $1);
+                                    change_array_width($3, Symtab[$5].u.nval);
+                                    if (GlobalsOn)  change_scope($3, GLOBAL); }
+        | struct
+        ;
+
+type    : STR                 { $$ = SVAR;  }
+        | INT                 { $$ = NVAR;  }
+        | UNSIGNED            { $$ = UNVAR; }
+        | UNSIGNED INT        { $$ = UNVAR; }
+        | LONG                { $$ = LVAR;  }
+        | UNSIGNED LONG       { $$ = ULVAR; }
+        ;
+
+
+struct  : $struct '{' endgbl decls startgbl '}'
+          {
+             Symtab[$1].u.record_end = Sym_sp;
+             ParseState = 0;
+          }
+        ;
+        
+$struct : STRUCT NVAR
+          {
+            extern int Sym_start, Sym_sp;
+
+            Symtab[$2].type  = STRUCT;
+            Symtab[$2].scope = GLOBAL;
+            Sym_start = Sym_sp;
+            ParseState = STRUCT;
+            $$ = $2;
+          }
+        ;
+
+/*---------------------------------------------------------------------------*/
+
+call    : $func '(' $start exprlist ')'
+            {
+              code3(calltype[funclevel], $1, numargs[funclevel]);
+              funclevel--;
+              $$ = $3 - 2;    /* ptr to the place for the ptr to next stmt */
+            }
+        ;
+
+$func   : calltype
+            {
+              setup_call();   $$ = $1;
+            }
+        ;
+
+calltype: EDFUNCTION          { TypeOfCall = EDFUNCTION;  $$ = $1;  }
+        | PRIMITIVE           { TypeOfCall = PRIMITIVE;   $$ = $1;  }
+        | NVAR                { TypeOfCall = MACROCALL;   $$ = $1;  }
+        ;
+
+/*---------------------------------------------------------------------------*/
+
+list    : /* empty */
+        | list stmt           { $$ = $1; }
+        | list error ';'      { yyerror("Syntax error", NULL);  yyerrok; }
+        ;
+
+stmtlist:                     { $$ = Prog_sp; }
+        | stmtlist stmt
+        ;
+
+stmt    : ';'
+        | expr  ';'             { $$ = code(CLRSTACK); }
+        | BREAK $jmp ';'
+          {
+            addbreak($2);
+          }
+
+        | CONTINUE $jmp ';'
+          {
+            addContinue($2);
+          }
+
+        | call  ';'             { $$ = code(CLRSTACK); }
+        | goto  ';'             
+        | RETURN  ';'           { $$ = code(RETURN); }
+        | RETURN expr  ';'      { $$ = code(RETURN); }
+
+        | IF cond $jz stmt
+          {
+            Prog[$3 + 1] = Prog_sp;
+          }
+
+        |
+          IF cond $jz stmt ELSE $jmp $start stmt $start
+          {
+            Prog[$3 + 1] = $7;
+            Prog[$6 + 1] = $9;
+          }
+
+        | switch
+
+        | while $start cond $jz stmt $jmp $start
+          {
+            Prog[$4 + 1] = $7;
+            Prog[$6 + 1] = $2;
+            resolve_breaks();
+            resolveContinues($2);
+            LoopLevel--;
+          }
+
+/*
+   The code we generate for FOR loops is :
+           [code for expr1]
+     a:    [code for test]
+           JZ  next
+           JMP stmt
+     incr: [code for incr portion]
+           JMP a
+     stmt: [code for statements]
+           JMP incr
+     next:
+*/
+  | for '(' expro $clr ';' $start expro ';' $jz $jmp $start expro $clr $jmp ')'
+                        $start stmt $jmp
+          {
+            if ($6 == $7)            /* there was no test (ie - for(;;)) */
+            {
+              Prog[$9]   = JMP;      /* turn the 'JZ next' into 'JMP stmt' */
+              Prog[$9+1] = $16;
+            }
+            else                     /* there WAS a test portion       */
+              Prog[$9+1] = Prog_sp;  /* when test is FALSE, goto next stmt */
+            Prog[$10+ 1] = $16;      /* else goto for's stmt body      */
+            Prog[$14+ 1] = $6;       /* after incr, goto start of test */
+            Prog[$18+ 1] = $11;      /* after stmts, goto incr portion */
+            resolve_breaks();
+            resolveContinues($11);  /* continues go to the incr portion */
+            LoopLevel--;
+          }
+        | '{' stmtlist '}'
+            { $$ = $2; }
+        | error
+        ;
+
+
+cond    : '(' expr ')'    { $$ = $2; }
+        ;
+
+for     : FOR             { LoopLevel++; }
+        ;
+
+while   : WHILE           { LoopLevel++; }
+        ;
+
+/*
+  Code generated for a switch :
+  
+  {N|S}VAR
+  --> ptr to switch expr
+  DEREF
+  --> ptr to temp var to hold switch expr
+  ASSIGN_{NUM|STR}
+  JMP
+  --> to dispatcher
+  ......
+  [cases & default code]
+  ......
+  JMP
+  --> to stmt after dispatcher
+dispatcher:
+  {N|S}VAR
+  --> ptr to temp var
+  case1 expr
+  NE
+  JZ
+  case1 stmt
+  ...
+default:
+  JMP
+  default statement (if there is one)
+
+*/
+
+switch  : $switch '{' caselist '}'
+          {
+            SWITCHSTMT *oldsw;
+
+            if (Prog[Prog_sp - 1] != JMP)     /* jump around the dispatcher */
+            {
+              addbreak(code(JMP));
+              code(0);
+            }
+            Prog[$1 + 1] = Prog_sp;     /* resolve the jump to dispatcher */
+            generate_cases();
+            resolve_breaks();
+            oldsw = CurrSwitch;
+            CurrSwitch = CurrSwitch->next;
+            free(oldsw);
+            LoopLevel--;
+          }
+        ;
+        
+$switch : $$switch '(' expr ')'
+          {
+            /* assign the expr to the temp variable */
+            code3(DEREF, $1, ASSIGN_NUM);
+      	    code(CLRSTACK);	/*  ASSIGN_NUM puts value back on stack  */
+            /* return the of the jump to dispatcher instruction  */
+            $$ = code2(JMP, 0);
+          }
+        ;
+        
+$$switch: SWITCH
+          {
+            SWITCHSTMT *sw = (SWITCHSTMT *) emalloc(sizeof(SWITCHSTMT));
+            sw->next = CurrSwitch;
+            CurrSwitch = sw;
+            /* Make a temporary variable to put the switch expr into */
+            $$ = CurrSwitch->var = install("CASETMP$$$", NVAR, 0, NULL);
+            LoopLevel++;
+          }
+        ;
+
+caselist: case
+        | default
+        | caselist caselist
+        ;
+
+case    : CASE switchval ':' $start stmtlist $start
+          {
+            CASESTMT *ca = (CASESTMT *) emalloc(sizeof(CASESTMT));
+            ca->value = $2;
+            ca->case_begin = $4;
+            ca->case_end   = $6;
+            makelist(&CurrSwitch->cases, ca);
+          }
+        ;
+
+default : DEFAULT ':' $start stmtlist $start
+          {
+            CurrSwitch->default_begin = $3;
+            CurrSwitch->default_end   = $5;
+          }
+        ;
+
+switchval: NUMBER
+           {
+             $$ = $1;
+           }
+        |  STRING
+           {
+             CURRSWITCHTYPE = SVAR;
+             $$ = $1;
+           }
+        ;
+
+
+goto    :  GOTO
+           {
+              LABELINFO *p;
+              char buf[80];
+              nungetc(get_alpha_token(buf));
+              code(JMP);
+              if ((p = LabelLookup(buf)) == NULL)
+              {
+                p = LabelInstall(buf, -1);
+                LabelAddGoto(p, Prog_sp);
+                code(0);
+              }
+              else
+              {
+                if (p->addr == -1)
+                {
+                  LabelAddGoto(p, Prog_sp);
+                  code(0);
+                }
+                else
+                  code(p->addr);
+              }
+           }
+        ;
+
+$jz     :   { $$ = code2(JZ, 0); }
+        ;
+
+$jmp    :   { $$ = code2(JMP,0); }
+        ;
+
+$start  :   { $$ = Prog_sp;      }
+        ;
+
+end     :   { code(STOP);  $$ = Prog_sp; }
+        ;
+
+$clr    :   { $$ = code(CLRSTACK); }
+        ;
+
+/*---------------------------------------------------------------------------*/
+
+exprlist:
+        | expr               { numargs[funclevel] = 1; }
+        | exprlist ',' expr  { numargs[funclevel]++;   }
+        ;
+
+expro   : /* empty */     { $$ = Prog_sp; }
+        | expr            { $$ = $1;      }
+        ;
+
+expr    : nexpr           { $$ = $1; }
+        | nvar '[' expr ']' '=' expr
+                          { $$ = code2(ASSIGN_NARRAY, $1);   }
+        | SVAR '[' expr ']' '=' expr
+                          { $$ = code2(ASSIGN_SARRAY, $1);   }
+        | call            { $$ = $1; }
+        | addr            { $$ = $1; }
+        | sexpr           { $$ = $1; }
+        | '(' expr ')'    { $$ = $2; }
+        | expr '+' expr   { $$ = code('+'); }
+        | expr '-' expr   { $$ = code('-'); }
+        | expr '*' expr   { $$ = code('*'); }
+        | expr '/' expr   { $$ = code('/'); }
+        | expr '%' expr   { $$ = code('%'); }
+        | '-' expr %prec UNARYMINUS { $$=$2;  code(UNARYMINUS); }
+        | BITNOT expr %prec BITNOT { $$=$2;  code(BITNOT); }
+        | expr '&' expr   { $$ = code('&'); }
+        | expr BITOR  expr{ $$ = code(BITOR);   }
+        | expr BITXOR expr{ $$ = code(BITXOR);  }
+        | expr LSHIFT expr{ $$ = code(LSHIFT);  }
+        | expr RSHIFT expr{ $$ = code(RSHIFT);  }
+        | expr GT  expr   { $$ = code(GT);  }
+        | expr GE  expr   { $$ = code(GE);  }
+        | expr LT  expr   { $$ = code(LT);  }
+        | expr LE  expr   { $$ = code(LE);  }
+        | expr EQ  expr   { $$ = code(EQ);  }
+        | expr NE  expr   { $$ = code(NE);  }
+        | expr AND expr   { $$ = code(AND); }
+        | expr OR  expr   { $$ = code(OR);  }
+        | NOT  expr       { $$ = $2;  code(NOT); }
+        | SVAR '=' expr   { $$ = code3(DEREF, $1, ASSIGN_STR);   }
+        | nvar '=' expr   { $$ = code3(DEREF, $1, ASSIGN_NUM);   }
+        | INC nvar 
+          /* Increment the var, then put the result back on the stack */
+          { $$ = code2(INC, $2);  code2(NVAR, $2); }
+        | nvar INC
+          { $$ = code2(NVAR, $1);  code2(INC, $1); }
+        | DEC nvar
+          { $$ = code2(DEC, $2);  code2(NVAR, $2); }
+        | nvar DEC
+          { $$ = code2(NVAR, $1);  code2(DEC, $1); }
+        | nvar assn_op expr
+          { 
+            code2(NVAR, $1);
+            if ($2 != '+' && $2 != '*')
+              code(SWAP);
+            code($2);
+            code3(DEREF, $1, ASSIGN_NUM);
+            code2(NVAR, $1);
+          }
+        ;
+
+nexpr   : NUMBER            { $$ = code2(NUMBER, $1); }
+        | nvar              { $$ = code2(NVAR, $1);   }
+        | nvar '[' expr ']' { $$ = code2(NVAR, $1);    }
+        | SVAR '[' expr ']' { $$ = code2(SVAR, $1);    }
+        ;
+
+nvar    : NVAR              { $$ = $1; }
+        | UNVAR             { $$ = $1; }
+        | LVAR              { $$ = $1; }
+        | ULVAR             { $$ = $1; }
+        ;
+
+sexpr   : STRING          { $$ = code2(STRING, $1); }
+        | SVAR            { $$ = code2(SVAR,   $1); }
+        ;
+
+addr    : addr_op nvar              { $$ = code2(ADDR,  $2); }
+        | addr_op SVAR              { $$ = code2(ADDR,  $2); }
+        | addr_op nvar '[' expr ']' { $$ = code2(ADDR2, $2); }
+        | addr_op SVAR '[' expr ']' { $$ = code2(ADDR2, $2); }
+        ;
+
+addr_op : '&' %prec UNARYMINUS
+        ;
+
+assn_op : ADD_ASSN        { $$ = '+'; }
+        | SUB_ASSN        { $$ = '-'; }
+        | MUL_ASSN        { $$ = '*'; }
+        | DIV_ASSN        { $$ = '/'; }
+        | MOD_ASSN        { $$ = '%'; }
+        ;
+
+%%
+
+
+setup_call()
+{
+  if (++funclevel >= MAXFUNCLEVEL)
+  {
+    fprintf(stderr, "MAXIMUM NESTING OF FUNCTIONS EXCEEDED\n");
+    return(1);
+  }
+  numargs[funclevel]  = 0;
+  calltype[funclevel] = TypeOfCall;
+}
+
+
+#define MAXBREAKS	128
+
+int  brsp = 0;
+struct
+{
+  int brkstmt;        /* ptr to the break stmt to resolve   */
+  int level;          /* loop level where the break occured */
+} BreakList[MAXBREAKS];
+
+addbreak(stmt)
+  int stmt;
+{
+  if (brsp >= MAXBREAKS)
+  {
+    execerror("Maximum number of break statements exceeded.", NULL);
+  }
+
+  BreakList[brsp].brkstmt = stmt;
+  BreakList[brsp].level   = LoopLevel;
+  brsp++;
+}
+
+resolve_breaks()
+{
+  for (brsp--;  brsp >= 0 && BreakList[brsp].level == LoopLevel;  brsp--)
+    Prog[BreakList[brsp].brkstmt + 1] = Prog_sp;
+  brsp++;
+}
+
+
+int  contsp = 0;
+
+struct
+{
+  int contstmt;       /* ptr to the continue stmt to resolve   */
+  int level;          /* loop level where the continue occured */
+} ContinueList[MAXBREAKS];
+
+addContinue(stmt)
+  int stmt;
+{
+  if (contsp >= MAXBREAKS)
+  {
+    execerror("Maximum number of continue statements exceeded.", NULL);
+  }
+
+  ContinueList[contsp].contstmt = stmt;
+  ContinueList[contsp].level    = LoopLevel;
+  contsp++;
+}
+
+resolveContinues(loopstart)
+  int  loopstart;
+{
+  for (contsp--; contsp>=0 && ContinueList[contsp].level==LoopLevel; contsp--)
+    Prog[ContinueList[contsp].contstmt+1] = loopstart;
+  contsp++;
+}
+
+generate_cases()
+{
+  register CASESTMT *ca;
+  int is_svar = (CURRSWITCHTYPE == SVAR);
+  
+  for (ca = CurrSwitch->cases;  ca;  ca = ca->next)
+  {
+    code2(CURRSWITCHTYPE, CurrSwitch->var);
+    code2((is_svar) ? STRING : NUMBER, ca->value);
+    code(NE);
+    code2(JZ, ca->case_begin);
+  }
+  if (CurrSwitch->default_begin)
+  {
+    code2(JMP, CurrSwitch->default_begin);
+  }
+}
+
+/*************************** LABEL STUFF **********************************/
+
+LABELINFO *LabelList = NULL;
+
+
+LABELINFO *LabelLookup(name)
+  char *name;
+{
+  register LABELINFO *p;
+  
+  for (p = LabelList;  p && strcmp(p->labelname, name);  p = p->next)  ;
+  return p;
+}
+
+LABELINFO *LabelInstall(name, addr)
+  char *name;
+  unsigned addr;
+{
+  register LABELINFO *p;
+  
+  p = (LABELINFO *) emalloc(sizeof(LABELINFO));
+  p->labelname = strsave(name);
+  p->addr = addr;
+  p->next = LabelList;
+  LabelList = p;
+  return p;
+}
+
+LabelAddGoto(p, addr)
+  LABELINFO *p;
+  unsigned  addr;
+{
+  GOTOINFO *g;
+  
+  g = (GOTOINFO *) emalloc(sizeof(GOTOINFO));
+  g->addr = addr;
+  g->next = p->gotos;
+  p->gotos = g;
+}
+
+LabelResolveGotos(p, addr)
+  LABELINFO *p;
+  unsigned  addr;
+{
+  GOTOINFO *g, *g2;
+  
+  for (g = p->gotos;  g;  g = g2)
+  {
+    g2 = g->next;
+    Prog[g->addr] = addr;
+    free(g);
+  }
+  p->gotos = NULL;
+}
+
+LabelCleanup()
+{
+  register LABELINFO *p, *p2;
+  
+  for (p = LabelList;  p;  p = p2)
+  {
+    if (p->addr == -1)
+    {
+      char msg[80];
+      sprintf(msg, "Undefined label %s", p->labelname);
+      execerror(msg);
+    }
+
+    p2 = p->next;
+    free(p->labelname);
+    free(p);
+  }
+  LabelList = NULL;
+}
+

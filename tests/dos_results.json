@@ -1,0 +1,566 @@
+{
+ "text": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n",
+ "config": "dc 0\nta 8\ntb 32\nbt 0\nrt 1\nin 1\nfs 1\nab 0\nbk 0\nai 0\nbl 0\ner 0\npu 0\n\n",
+ "tests": [
+  {
+   "macro": "goline(3); setcol(5); insert(\"XYZ\");",
+   "result": "one\ntwo\n  thXYZ[3,8,7]ree words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(3); setcol(5); insert(\"a\\nb\");",
+   "result": "one\ntwo\n  tha\nb[4,2,8]ree words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); delline(); undo(); ",
+   "result": "one\n[2,1,7]two\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); delline(); delline(); undo();",
+   "result": "one\n[2,1,6]  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(3); delword(); delword(); insert(\"|\");",
+   "result": "one\ntwo\n|[3,2,7]words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(3); nextword(); nextword(); insert(\"|\"); prevword(); insert(\"^\");",
+   "result": "one\ntwo\n  ^[3,4,7]three |words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(4); gobol(); setcol(6); deleol();",
+   "result": "one\ntwo\n  three words here\nfour [4,6,7]\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(6); setcol(8); insert(\"*\"); setcol(20); insert(\"+\"); delchar();",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive*\tand\ttab+[6,21,7]\nlast line\n"
+  },
+  {
+   "macro": "goline(6); goeol(); insert(\"END\"); backspace(); backspace();",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabsE[6,22,7]\nlast line\n"
+  },
+  {
+   "macro": "goline(2); gobol(); backspace(); insert(\"J\");",
+   "result": "oneJ[1,5,6]two\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(1); goeol(); delchar(); insert(\"J\");",
+   "result": "oneJ[1,5,6]two\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"o\", \"0\", 0);",
+   "result": "[1,1,7]0ne\ntw0\n  three w0rds here\nf0ur f0urteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"[a-m]+\", \"<&>\", 0);",
+   "result": "[1,1,7]on<e>\ntwo\n  t<h>r<ee> wor<d>s <he>r<e>\n<f>our <f>ourt<ee>n (x (y) z)\n\n<fi>v<e>\t<a>n<d>\tt<ab>s\n<la>st <li>n<e>\n"
+  },
+  {
+   "macro": "fsubst(\"^\", \"> \", 0);",
+   "result": "[1,1,7]> one\n> two\n>   three words here\n> four fourteen (x (y) z)\n\n> five\tand\ttabs\n> last line\n"
+  },
+  {
+   "macro": "fsubst(\"$\", \" <\", 0);",
+   "result": "[1,1,7]one <\ntwo <\n  three words here <\nfour fourteen (x (y) z) <\n <\nfive\tand\ttabs <\nlast line <\n"
+  },
+  {
+   "macro": "fsubst(\"\\\\(t[a-z]*\\\\)\", \"{\\\\0}\", 0);",
+   "result": "[1,1,7]one\n{0}\n  {0} words here\nfour four{0} (x (y) z)\n\nfive\tand\t{0}\nlas{0} line\n"
+  },
+  {
+   "macro": "fsubst(\"[^a-z ]\", \"#\", 0);",
+   "result": "[1,1,7]one\ntwo\n  three words here\nfour fourteen #x #y# z#\n\nfive#and#tabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\" *\", \"_\", 0);",
+   "result": "[1,1,7]_one\n_two\n_three_words_here\n_four_fourteen_(x_(y)_z)\n\n_five\tand\ttabs\n_last_line\n"
+  },
+  {
+   "macro": "fsubst(\"f?*r\", \"Q\", 0);",
+   "result": "[1,1,7]one\ntwo\n  three words here\nQteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"\\\\:a\", \"A\", 0);",
+   "result": "[1,1,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"\\\\:w\", \"W\", 0);",
+   "result": "[1,1,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"t[wh]o*\", \"Z\", 0);",
+   "result": "[1,1,7]one\nZ\n  Zree words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"e+\", \"E\", 0);",
+   "result": "[1,1,7]onE\ntwo\n  thrE words hErE\nfour fourtEn (x (y) z)\n\nfivE\tand\ttabs\nlast linE\n"
+  },
+  {
+   "macro": "fsubst(\"\\t\", \"T\", 0);",
+   "result": "[1,1,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfiveTandTtabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"x|z\", \"B\", 0);",
+   "result": "[1,1,7]one\ntwo\n  three words here\nfour fourteen (B (y) B)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsearch(\"fou\"); insert(\"|\"); fsearch(\"fou\"); insert(\"|\");",
+   "result": "one\ntwo\n  three words here\n||[4,3,7]four fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(7); rsearch(\"fou\"); insert(\"|\"); rsearch(\"t\"); insert(\"^\");",
+   "result": "one\ntwo\n  ^[3,4,7]three words here\nfour |fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(7); rsubst(\"t\", \"T\", 0);",
+   "result": "one\nTwo\n  Three words here\nfour fourTeen (x (y) z)\n\nfive\tand\tTabs\nla[7,3,7]st line\n"
+  },
+  {
+   "macro": "n = fsearch(\"zzz\"); insert(sprintf(\"%d\", n));",
+   "result": "0[1,2,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(4); setcol(15); brace_match(); insert(\"|\");",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z|[4,24,7])\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(4); setcol(18); brace_match(); insert(\"|\");",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y|[4,21,7]) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); mark(); goline(4); setcol(5); ungetc('p'); mark(); goline(1); paste();",
+   "result": "[1,1,8]two\n  three words here\nfour \none\nfourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); setcol(2); mark(); goline(4); setcol(5); ungetc('d'); mark();",
+   "result": "one\nt[2,2,6]\nfourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); setcol(2); mark(); goline(4); setcol(5); ungetc('c'); mark(); paste();",
+   "result": "one\n [2,2,10]wo\n   three words here\n four \ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); setcol(2); colmark(); goline(4); setcol(4); ungetc('d'); ungetc('d'); colmark();",
+   "result": "one\nt[2,2,7]\n ree words here\nf fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); setcol(2); colmark(); goline(4); setcol(4); ungetc('b'); ungetc('d'); colmark();",
+   "result": "one\nt[2,2,7]   \n    ree words here\nf    fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); markline(); goline(4); markgroup(); cut(); goline(1); paste(); paste();",
+   "result": "[1,1,10]two\n  three words here\nfour fourteen (x (y) z)\ntwo\n  three words here\nfour fourteen (x (y) z)\none\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); cut(); down(); paste(); cut_append(); paste();",
+   "result": "one\n  three words here\n[3,1,8]two\ntwo\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(3); copy(); paste(); duplicate();",
+   "result": "one\ntwo\n  three words here\n[4,1,9]  three words here\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(3); append_line();",
+   "result": "one\ntwo\n  three words here\n[4,1,8]\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(4); insline(); insert(\"new\"); append_line(); insert(\"app\");",
+   "result": "one\ntwo\n  three words here\nnew\napp[5,4,9]\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "gobof(); nextpara(); insert(\"|\"); nextpara(); insert(\"^\"); prevpara(); insert(\"%\");",
+   "result": "%[1,2,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\n|^five\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goeof(); insert(\"|\"); gobof(); insert(\"^\");",
+   "result": "^[1,2,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line|\n"
+  },
+  {
+   "macro": "goline(6); insert(sprintf(\"%d %d %s %c %x %5d|%-5d|%05d\", currcol(), currlinenum(), \"str\", 'q', 255, 42, 42, 42));",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\n1 6 str c x 5d|-5d|05d[6,23,7]five\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "insert(sprintf(\"%d %d\", 7 / 2, 7 % 3)); insert(sprintf(\" %d\", 3 << 2)); insert(sprintf(\" %d\", 12 & 6));",
+   "result": "3 1 12 4[1,9,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "insert(substr(\"abcdef\", 2, 3)); insert(repstr(\"ab\", 3)); insert(ltrim(\"  x \")); insert(\"|\"); insert(rtrim(\" y  \")); insert(\"|\");",
+   "result": "bcdabababx | y|[1,16,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "insert(itoa(index(\"hello\", \"l\"))); insert(itoa(atoi(\"123x\"))); insert(itoa(strlen(\"abcd\"))); insert(chr(65)); insert(strcat(\"p\", \"q\"));",
+   "result": "31234Apq[1,9,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "insert(itoa(search_string(\"foo bar\", \"b?r\"))); insert(itoa(lastlinenum())); insert(currline());",
+   "result": "4747one[1,8,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "n = create_buffer(\"TMPB\"); i = setcurrbuf(n); insert(\"in buf\"); cut(); setcurrbuf(i); paste();",
+   "result": "[1,1,2]in buf\n\n"
+  },
+  {
+   "macro": "goline(6); insert(\"\\t\"); setcol(3); insert(\"\\t\"); delchar();",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\n\t[6,9,7]five\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(3); setcol(40); insert(\"far\"); goline(5); setcol(5); insert(\"blank\");",
+   "result": "one\ntwo\n  three words here                     far\nfour fourteen (x (y) z)\n    blank[5,10,7]\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "tabs(4); goline(6); insert(\"\\tq\"); goeol(); insert(itoa(currcol()));",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\n\tqfive\tand\ttabs18[6,20,7]\nlast line\n"
+  },
+  {
+   "macro": "goline(6); goeol(); insert(itoa(currcol()));",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs21[6,23,7]\nlast line\n"
+  },
+  {
+   "macro": "for (n = 0;  n < 5;  n = n + 1) { if (n == 2) continue; if (n == 4) break; insert(itoa(n)); down(); }",
+   "result": "0one\nt1wo\n  3three words here\nfou[4,4,7]r fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "switch (3) { case 1 : insert(\"one\"); break; case 3 : insert(\"three\"); default : insert(\"dflt\"); }",
+   "result": "threedflt[1,10,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "n = 5; while (n > 0) { insert(itoa(n)); n = n - 1; } n = -7; insert(itoa(n / 2)); insert(itoa(-n)); insert(itoa(!n));",
+   "result": "54321-370[1,10,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "save_position(); goline(5); insert(\"E\"); restore_position(); insert(\"S\");",
+   "result": "S[1,2,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\nE\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "bookmark('a'); goline(5); goline(\"a\"); insert(\"bm\");",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\nbm[5,3,7]\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "insert(strupper(\"mixed Case\")); insert(strlower(\"MIXED Case\")); insert(itoa(isalpha('c') != 0)); insert(itoa(toupper('c')));",
+   "result": "MIXED CASEmixed case167[1,24,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(3); setcol(8); insert(\"\\n\"); insert(\"\\n\"); up(); delline();",
+   "result": "one\ntwo\n  three\n[4,1,8] words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "insert(itoa(is_bof())); insert(itoa(is_eof())); insert(itoa(is_bol())); goeol(); insert(itoa(is_eol())); goeof(); insert(itoa(is_eof()));",
+   "result": "100one1\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line1[7,11,7]\n"
+  },
+  {
+   "macro": "wordwrap(); right_margin(20); goline(3); goeol(); insert(\" some more words to wrap at the margin\");",
+   "result": "one\ntwo\n  three words here some more words to wrap at the margin[3,57,7]\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "insert(itoa(currcol())); right(); right(); insert(itoa(currcol())); down(); insert(itoa(currcol())); left(); insert(\"L\");",
+   "result": "1on4e\ntwo L[2,6,7]5\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "readfile(\"F\");",
+   "result": "[1,1,14]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\none\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(3); delline(); command(136);",
+   "result": "one\ntwo\n[3,1,7]\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "open_window(\"\"); delline(); nextwindow(); insert(\"W\"); close_window(); insert(\"V\");",
+   "result": "V[1,2,6]Wtwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "open_vertical(\"\"); insert(\"W\"); nextwindow(); insert(\"V\"); close_window();",
+   "result": "V[1,2,7]Wone\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "n = 30000; i = n + 1; insert(itoa(i)); insert(sprintf(\" %ld\", 5)); insert(sprintf(\"%s\", \"%d\"));",
+   "result": "30001 5%d[1,10,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "ignore_case(1); fsubst(\"FOUR\", \"4\", 0);",
+   "result": "[1,1,7]one\ntwo\n  three words here\n4 4teen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "ignore_case(0); fsubst(\"FOUR\", \"4\", 0);",
+   "result": "[1,1,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"\\(f[a-z]*\\) \\(f[a-z]*\\)\", \"\\1-\\0\", 0);",
+   "result": "[1,1,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"[a-z]+ [a-z]+\", \"&&\", 0);",
+   "result": "[1,1,7]one\ntwo\n  three wordsthree words here\nfour fourteenfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast linelast line\n"
+  },
+  {
+   "macro": "fsubst(\"o$\", \"O\", 0);",
+   "result": "[1,1,7]one\ntwO\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"^t\", \"T\", 0);",
+   "result": "[1,1,7]one\nTwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"^$\", \"EMPTY\", 0);",
+   "result": "[1,1,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\nEMPTY\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"\\(two\\|one\\)\", \"N\", 0);",
+   "result": "[1,1,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"\\:d\", \"D\", 0); insert(\"a1b22\"); gobof(); fsubst(\"\\:d\", \"D\", 0);",
+   "result": "[1,1,7]aDbDDone\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"\\:n\", \"D\", 0); insert(\"a1b22\"); gobof(); fsubst(\"\\:n\", \"D\", 0);",
+   "result": "[1,1,7]a1b22oDe\ntwo\n  three words here\nfour fourteeD (x (y) z)\n\nfive\taDd\ttabs\nlast liDe\n"
+  },
+  {
+   "macro": "fsubst(\"e\", \"\", 0);",
+   "result": "[1,1,7]on\ntwo\n  thre words hr\nfour fourten (x (y) z)\n\nfiv\tand\ttabs\nlast lin\n"
+  },
+  {
+   "macro": "fsubst(\"o\", \"a\\nb\", 0);",
+   "result": "[1,1,7]a\nbne\ntwa\nb\n  three wa\nbrds here\nfa\nbur fa\nburteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"\\n\", \"+\", 0);",
+   "result": "[1,1,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "n = fsearch(\"r[^ ]*r\"); insert(itoa(n)); insert(itoa(currcol()));",
+   "result": "02[1,3,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"(\", \"[\", 0); gobof(); fsubst(\"\\*\", \"S\", 0);",
+   "result": "[1,1,7]one\ntwo\n  three words here\nfour fourteen [x [y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(7); fsubst(\"l\", \"L\", 0);",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\n[7,1,7]Last Line\n"
+  },
+  {
+   "macro": "goline(6); rsubst(\"[a-z]+\", \"R\", 0);",
+   "result": "RRR\nRRR\n  RRRRR RRRRR RRRR\nRRRR RRRRRRRR (R (R) R)\n\n[6,1,7]R\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "insert(\"\\[x]\"); gobof(); fsubst(\"\\[x]\", \"Y\", 0);",
+   "result": "[1,1,7][Y]one\ntwo\n  three words here\nfour fourteen (Y (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "setcount(5); insert(\"ab\"); setcount(3); down(); insert(\"|\");",
+   "result": "abone\ntw|[2,4,7]o\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(3); setcount(3); delchar(); setcount(2); delline();",
+   "result": "one\ntwo\n[3,1,5]\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); insert(\"abc\"); command(136); command(136); insert(\"|\");",
+   "result": "|[1,2,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(4); setcol(6); insert(\"\\n\"); command(136); insert(\"|\");",
+   "result": "one\ntwo\n  three words here\nfour \nfourt|[5,7,8]een (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(4); setcol(6); deleol(); command(136); insert(\"|\");",
+   "result": "one\ntwo\n  three words here\nfour |[4,7,7]fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); setcol(2); mark(); goline(4); setcol(5); ungetc('d'); mark(); command(136); insert(\"|\");",
+   "result": "one\nt\nfourteen (x (y) z)\n|[4,2,6]four \nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "fsubst(\"o\", \"0\", 0); command(136); insert(\"|\");",
+   "result": "0ne\ntw0\n  three w0rds here\nf0ur f|[4,8,7]urteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); setcol(2); mark(); goline(4); setcol(5); ungetc('a'); mark(); goeof(); paste();",
+   "result": "one\nt\nfourteen (x (y) z)\n\nfive\tand\ttabs\n         [6,10,9]wo\n           three words here\n         four \nlast line\n"
+  },
+  {
+   "macro": "goline(6); setcol(3); colmark(); setcol(12); ungetc('d'); ungetc('p'); colmark(); goline(1); ungetc('i'); paste();",
+   "result": "[1,1,8]ve    and \none\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfi    tabs\nlast line\n"
+  },
+  {
+   "macro": "goline(1); setcol(1); colmark(); goline(6); setcol(12); ungetc('c'); colmark(); goline(2); setcol(10); ungetc('o'); paste();",
+   "result": "one\ntwo      [2,10,8]one\n  three wtwos here\nfour four  three wordz)\n         four fourtee\nfive\tand\ttabs\nlast linefive    and \n\n"
+  },
+  {
+   "macro": "goline(1); setcol(2); mark(); setcol(3); ungetc('p'); mark(); goline(3); setcol(4); paste();",
+   "result": "o\ntwo\n  t[3,4,7]nehree words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(6); goeol(); mark(); goline(7); goeol(); ungetc('p'); mark(); gobof(); paste();",
+   "result": "[1,1,8]\nlast line\none\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\n"
+  },
+  {
+   "macro": "goeof(); down(); down(); insert(\"|\");",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line|[7,11,7]\n"
+  },
+  {
+   "macro": "goline(4); home(); insert(\"H\"); bottom(); insert(\"B\");",
+   "result": "Hone\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nB[7,2,7]last line\n"
+  },
+  {
+   "macro": "goline(3); gobol(); nextscreen(); insert(\"N\"); prevscreen(); insert(\"P\");",
+   "result": "oP[1,3,7]ne\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nNlast line\n"
+  },
+  {
+   "macro": "right_margin(20); wordwrap(); goline(3); goeol(); for (n = 0;  n < 12;  n = n + 1) { insert(\" wo\"); insert(\"rd\"); }",
+   "result": "one\ntwo\n  three words here word word word word word word word word word word word word[3,79,7]\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "n = 10; i = 3; insert(itoa(n - i - 2)); insert(itoa(n * i % 4)); insert(itoa(n / i * i)); insert(itoa(n == 10 && i != 3 || n >= 10));",
+   "result": "5291[1,5,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "n = 5; n += 3; n *= 2; n -= 1; n /= 3; insert(itoa(n)); n = 6; n++; insert(itoa(n)); n--; insert(itoa(n));",
+   "result": "576[1,4,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "n = -17; insert(itoa(n % 5)); insert(itoa(n >> 1)); insert(itoa(5 | 8)); insert(itoa(6 ^ 3)); insert(itoa(~5));",
+   "result": "-2-9135-6[1,10,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "s = \"abc\"; s = strcat(s, s); if (s == \"abcabc\") insert(\"eq\"); if (s < \"b\") insert(\"lt\"); if (s != \"x\") insert(\"ne\"); insert(s);",
+   "result": "eqltneabcabc[1,13,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "insert(itoa(-32767)); insert(itoa(atoi(\"-12\"))); insert(sprintf(\"%5.2s|%-4s|%4s\", \"abcdef\", \"xy\", \"zw\"));",
+   "result": "-32767-125.2s|-4s|4s[1,21,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "insert(itoa(currchar())); goline(6); setcol(5); insert(itoa(currchar())); goeol(); insert(itoa(currchar()));",
+   "result": "111one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive9\tand\ttabs0[6,22,7]\nlast line\n"
+  },
+  {
+   "macro": "i = is_linemarked(); insert(itoa(i)); goline(3); markline(); insert(itoa(is_linemarked()));",
+   "result": "0one\ntwo\n1[3,2,7]  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(3); mark(); goline(5); insert(itoa(marked_line())); insert(itoa(marked_col()));",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\n31[5,3,7]\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "insert(filename()); insert(itoa(getbufnum())); insert(itoa(find_buffer(\"NONE\")));",
+   "result": "F00[1,4,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "insert(itoa(buffer_modified())); insert(itoa(get_buffer_modified(currbuf())));",
+   "result": "01[1,3,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "n = create_buffer(\"ZZ\"); i = currbuf(); setcurrbuf(n); insert(\"zz\"); delete_buffer(n); setcurrbuf(i); insert(\"ok\");",
+   "result": "ok[1,3,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(6); insert(\" \"); gobol(); delword(); delword();",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\n[6,1,7]and\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(4); setcol(23); insert(\"\\t\"); insert(\"x\"); backspace(); backspace(); insert(\"|\");",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z|[4,24,7])\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "n = 0; for ( ;  n < 4; ) { n = n + 1; insert(itoa(n)); }",
+   "result": "1234[1,5,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(5); delline(); goline(7); delline(); delline(); insert(\"|\"); delline(); delline();",
+   "result": "one\n[2,1,2]two\n"
+  },
+  {
+   "macro": "gobof(); while (lastlinenum() > 1) delline(); delline(); insert(\"only\");",
+   "result": "only[1,5,1]\n"
+  },
+  {
+   "macro": "goline(4); change_option(\"in\", 0); insert(\"OVERSTRIKE\"); goline(6); insert(\"abcdefg\");",
+   "result": "one\ntwo\n  three words here\nOVERSTRIKEfour fourteen (x (y) z)\n\nabcdefg[6,8,7]five\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(6); change_option(\"in\", 0); setcol(3); insert(\"abcdefghij\");",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfiabcdefghij[6,13,7]ve\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(-2); insert(\"|\"); goline(\"$\"); insert(\"^\");",
+   "result": "|one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\n^[7,2,7]last line\n"
+  },
+  {
+   "macro": "change_option(\"ta\", 4); goline(6); goeol(); insert(itoa(currcol()));",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs21[6,23,7]\nlast line\n"
+  },
+  {
+   "macro": "goline(2); insert(\"abc\"); command(136); insert(\"|\");",
+   "result": "one\n|[2,2,7]two\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); insert(\"abc\"); insert(\"|\");",
+   "result": "one\nabc|[2,5,7]two\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); command(136); insert(\"|\");",
+   "result": "|[1,2,7]one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); insert(\"abc\"); command(136); goline(3); insert(\"|\");",
+   "result": "one\ntwo\n|[3,2,7]  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); command(110); insert(\"|\");",
+   "result": "one\nn|[2,3,7]two\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); command(110); command(110); insert(\"|\");",
+   "result": "one\nnn|[2,4,7]two\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); insert(\"abc\"); command(110); command(110); command(110); insert(\"|\");",
+   "result": "one\nabcnnn|[2,8,7]two\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); command(187); command(187); command(136); insert(\"|\");",
+   "result": "one\n|[2,2,6]  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); command(187); down(); command(187); command(136); command(136); insert(\"|\");",
+   "result": "one\n|[2,2,6]  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); command(211); command(211); command(211); command(136); insert(\"|\");",
+   "result": "one\n|[2,2,7]two\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); command(211); command(211); command(211); command(211); command(136); insert(\"|\"); command(136); insert(\"^\");",
+   "result": "one\n^[2,2,7]\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(3); gobol(); command(8); command(8); command(136); insert(\"|\");",
+   "result": "one\ntwo|[2,5,6]  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(4); command(156); command(156); command(136); command(136); insert(\"|\");",
+   "result": "one\ntwo\n  three words here\n|[4,2,7]four fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(4); setcol(9); command(13); command(110); command(136); command(136); insert(\"|\");",
+   "result": "one\ntwo\n  three words here\nfour fou|[4,10,7]rteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(4); setcol(9); command(138); command(136); insert(\"|\");",
+   "result": "one\ntwo\n  three words here\nfour fou|[4,10,7]rteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(4); change_option(\"in\", 0); command(110); command(111); command(136); insert(\"|\");",
+   "result": "one\ntwo\n  three words here\n|[4,2,7]four fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(6); change_option(\"in\", 0); setcol(5); command(110); command(111); command(136); insert(\"|\");",
+   "result": "one\ntwo\n  three words here\nfour fourteen (x (y) z)\n\nfive|[6,6,7]\tand\ttabs\nlast line\n"
+  },
+  {
+   "macro": "goline(2); command(194); command(195); command(195); command(136); insert(\"|\"); command(136); command(136); insert(\"^\");",
+   "result": "^[1,2,6]one\n  three words here\nfour fourteen (x (y) z)\n\nfive\tand\ttabs\nlast line\n"
+  }
+ ]
+}
