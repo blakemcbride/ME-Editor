@@ -410,7 +410,7 @@ extern  int pascal print(HANDLE hLine,int row,struct _window *window);
 #else
 extern  int pascal print(struct buf *p,int row,struct _window *window);
 #endif
-extern  int pascal make_backup(void);
+extern  int pascal make_backup(char *fname);
 extern  int pascal MakeBK2file(struct _bufinfo *b);
 extern  int pascal drop_extension(UCHAR *fname);
 extern  int pascal WriteFile(void);

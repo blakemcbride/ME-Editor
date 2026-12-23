@@ -818,7 +818,8 @@ replacement is shown; otherwise erase it first.
 \section{Reading and writing}\index{files}\index{saving}
 
 \begin{keys}
-\key{F10} & Write the buffer to a file. The default is its own name.\\
+\key{F10} & Write the buffer to a file. The default is its own name. If another file has the name you give, ME asks
+  whether to replace it.\\
 \key{Shift-F10} & Insert a file above the current line.\\
 \key{Alt-W} & Write the marked lines or the pick buffer to a file.\\
 \key{Ctrl-F10} & Change the name of the file being edited.\\
@@ -837,7 +838,7 @@ answer returns to editing.
 
 \begin{itemize}
 \item With \opt{bk} on, the old contents are kept as \file{name.bak} when a file
-  is saved on leaving it, but not with \key{F10}.
+  is saved, also with \key{F10}, and when another file is replaced. Each save replaces the backup of the one before.
 \item With \opt{ab} on, the changed text is written to \file{name.bk2} after
   every \opt{sv} keystrokes. ME removes this file when it exits normally. If it
   is there after a crash, it is your most recent copy.
@@ -1972,6 +1973,7 @@ Inserts a file above the current line. Result: 1, or 0 if it cannot be read.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{writefile}{file}\end{tabular}}]\index{writefile@\texttt{writefile}}
 Writes the text to a file; \texttt{""} means its own name. There is no result; use \texttt{access(file, 0)} to
 see whether the file is there. Writing it to its own name also clears the mark that it was changed.
+An existing file is replaced without a question; with the option \opt{bk} on, a \file{.bak} is kept.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{change\_filename}{file}\end{tabular}}]\index{changefilename@\texttt{change\_filename}}
 Changes the name of the buffer.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{open\_window}{file}\\\fnsig{}{open\_vertical}{file}\end{tabular}}]\index{openwindow@\texttt{open\_window}}\index{openvertical@\texttt{open\_vertical}}

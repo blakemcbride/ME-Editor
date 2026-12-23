@@ -143,18 +143,19 @@ extern char MakeBAKfile;  /* boolean - YES if we want to create a backup */
 
 
 /* make_backup - before we write out buffer, make copy of old file */
-pascal make_backup()
+pascal make_backup(fname)
+  char *fname;
 {
 #ifdef UNIX
   /* Copy the file, instead of renaming it, so that the new version keeps */
   /* the permissions, links and owner of the original.                    */
   char bakname[MAXCHARS + 8];
 
-  if (MakeBAKfile && access(currfile, F_OK) == 0)
+  if (MakeBAKfile && access(fname, F_OK) == 0)
   {
-    strcpy(bakname, currfile);
+    strcpy(bakname, fname);
     strcat(bakname, ".bak");
-    if (!copy_file(currfile, bakname))
+    if (!copy_file(fname, bakname))
       err("Can't make a backup of the file");
   }
 #else
@@ -163,16 +164,16 @@ pascal make_backup()
   if (MakeBAKfile)
   {
     /* Make the .BAK file name. */
-    drop_extension(strcpy(bakname, currfile));
+    drop_extension(strcpy(bakname, fname));
     strcat(bakname, ".bak");
 
     /* Try to rename the current file to the .BAK file. If we don't succeed  */
     /* at first, it probably means that the .BAK file already exists. Delete */
     /* it an try the renaming procedure once more.                           */
-    if (rename(currfile, bakname) != 0)
+    if (rename(fname, bakname) != 0)
     {
       unlink(bakname);
-      rename(currfile, bakname);
+      rename(fname, bakname);
     }
   }
 #endif
@@ -228,6 +229,7 @@ int pascal write_file(got_filename, wbuf)
   int  fd, is_empty;
 #ifdef UNIX
   int  fd_error;
+  struct stat st;
 #endif
 
 #ifdef VM
@@ -246,6 +248,21 @@ int pascal write_file(got_filename, wbuf)
     strcpy(fname, currfile);
     if (!getarg(fname, buf, -MAXCHARS))
       return(NO);
+#ifdef UNIX
+    if (stat(fname, &st) == 0 && S_ISREG(st.st_mode))
+    {
+      /* Is it the whole text for its own file? */
+      int own = (wbuf == firstline && WriteEndLine == (HANDLE) NULL &&
+                 same_file(fname, currfile));
+
+      if (!own && !Is_Interpreting &&
+          !choice("That file exists - replace it? (y/n)"))
+        goto a;
+      /* Saving twice must not replace the backup by a copy of the file */
+      if (!own || CurrBuffer->buf_modified)
+        make_backup(fname);
+    }
+#endif
   }
   else {
     /* If got_filename is TRUE, then this routine was called when the user  */
@@ -258,7 +275,7 @@ int pascal write_file(got_filename, wbuf)
 
     getarg(&c, "File was modified - save it? ( y(yes)/ n(no) )", 1);
     if (tolower(c) == 'y') {
-      make_backup();
+      make_backup(currfile);
       strcpy(fname, currfile);
     }
     else if (tolower(c) == 'n')

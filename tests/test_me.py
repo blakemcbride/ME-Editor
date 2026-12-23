@@ -403,6 +403,44 @@ def _(d):
     equal(open(d + '/f', 'rb').read(), A)
 
 
+@test('save makes a backup')
+def _(d):
+    def read(n):
+        return open(d + '/' + n, 'rb').read()
+    open(d + '/f', 'wb').write(A)
+    open(d + '/g', 'wb').write(b'old\n')
+    m = Me(['f'], d).keys(INS, 'X', WRITE, '\r')
+    equal([read('f'), read('f.bak')], [b'X' + A, A])
+    m.keys(WRITE, '\r')                         # nothing new to save
+    equal(read('f.bak'), A)
+    m.keys(WRITE, 'g\r')
+    equal('replace it?' in m.text(), True)
+    m.keys('n', ' ')
+    equal([read('g'), os.path.exists(d + '/g.bak')], [b'old\n', False])
+    m.keys(WRITE, 'g\r', 'y')
+    equal([read('g'), read('g.bak')], [b'X' + A, b'old\n'])
+    equal(m.keys(EXIT).end(), 0)
+
+
+@test('save of a part over its own file asks')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    m = Me(['f'], d).keys(MARK, DOWN, MARK, 'w', 'f\r')
+    equal('replace it?' in m.text(), True)
+    m.keys('n', ' ', EXIT)
+    equal(m.end(), 0)
+    equal(open(d + '/f', 'rb').read(), A)
+
+
+@test('save with bk 0 makes no backup')
+def _(d):
+    open(d + '/CONFIG.ME', 'w').write('bk 0\n')
+    open(d + '/f', 'wb').write(A)
+    m = Me(['f'], d, env={'ME': d}).keys('X', WRITE, '\r', EXIT)
+    equal(m.end(), 0)
+    equal(os.path.exists(d + '/f.bak'), False)
+
+
 edit('save, then delete the only line', b'abc\n', ['X', WRITE, '\r', DELLINE],
      b'')
 
@@ -482,6 +520,8 @@ def macro(name, source, text, keys, want, message=''):
     TESTS.append(('macro ' + name, f))
 
 
+macro('writes over a file without asking',
+      't() { writefile("g"); writefile("g"); insert("Q"); }', A, [], b'Q' + A)
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,
