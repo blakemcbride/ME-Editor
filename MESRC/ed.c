@@ -74,6 +74,7 @@ HANDLE pascal del_line(hLine)
       pLine->prev = pLine->next = (HANDLE) NULL;
       initlinemark(CurrBuffer);
       forget_line(hDelLine, firstline);
+      CurrBuffer->buf_modified = YES;
 
       return(firstline);
     }

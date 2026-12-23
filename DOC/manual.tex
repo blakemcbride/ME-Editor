@@ -205,8 +205,8 @@ grape    purple   80
 lemon    yellow    9
 \end{code}
 
-Notice that \scr{mode:O} became \scr{mode:O*}. The \scr{*} means that the
-text was changed.
+Notice that \scr{mode:O} became \scr{mode:O*}. The \scr{*} means that the file
+has changes which are not saved.
 
 Now save it. Press \key{F10}. ME asks
 
@@ -214,13 +214,12 @@ Now save it. Press \key{F10}. ME asks
 file to write to : fruit
 \end{code}
 
-The name shown is the default; press \key{Enter} to accept it. Press
-\key{Ctrl-D} to leave ME. The \scr{*} stays until then, and ME asks once more
-whether to save; press \key{y}.
+The name shown is the default; press \key{Enter} to accept it. The \scr{*}
+disappears. Press \key{Ctrl-D} to leave ME.
 
 \begin{note}
-\hd{What you learned.} \key{F10} \key{Enter} saves, \key{Ctrl-D} \key{y} exits. The
-status line shows the column, the line, and whether the text was changed.
+\hd{What you learned.} \key{F10} \key{Enter} saves, \key{Ctrl-D} exits. The
+status line shows the column, the line, and whether there are unsaved changes.
 \end{note}
 
 %----------------------------------------------------------------------
@@ -1972,7 +1971,7 @@ Writes the marked lines or the pick buffer to a file.
 Inserts a file above the current line. Result: 1, or 0 if it cannot be read.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{writefile}{file}\end{tabular}}]\index{writefile@\texttt{writefile}}
 Writes the text to a file; \texttt{""} means its own name. There is no result; use \texttt{access(file, 0)} to
-see whether the file is there. The buffer still counts as changed (see \texttt{set\_buffer\_modified}).
+see whether the file is there. Writing it to its own name also clears the mark that it was changed.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{change\_filename}{file}\end{tabular}}]\index{changefilename@\texttt{change\_filename}}
 Changes the name of the buffer.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{open\_window}{file}\\\fnsig{}{open\_vertical}{file}\end{tabular}}]\index{openwindow@\texttt{open\_window}}\index{openvertical@\texttt{open\_vertical}}

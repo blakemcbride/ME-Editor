@@ -340,6 +340,73 @@ for n, k in CMDS.items():
         TESTS.append(('undo %s at %d,%d' % (n, line, col),
                       undo_test(k, line, col)))
 
+def mark_test(keys, line, col, undo):
+    """After a save, ME must ask again exactly if the text has changed"""
+    def f(d):
+        open(d + '/CONFIG.ME', 'w').write('ta 8\ner 0\nai 0\nin 0\n\n')
+        open(d + '/f', 'wb').write(U)
+        open(d + '/g', 'wb').write(b'g1\n\tg2\n')
+        m = Me(['f'], d, env={'ME': d})
+        keys_ = [alt('g'), '%d\r' % line, RIGHT * col,
+                 *(keys if isinstance(keys, list) else [keys])]
+        if undo:
+            m.keys(*keys_, WRITE, '\r', UNDO)
+        else:
+            m.keys('Q', UNDO, WRITE, '\r', *keys_)
+        m.keys(WRITE, 'o\r', EXIT)
+        asked = 'save it?' in m.text()
+        if asked:
+            m.keys('n', 'y')
+        equal(m.end(), 0)
+        equal(asked, open(d + '/o', 'rb').read() != open(d + '/f', 'rb').read())
+    return f
+
+
+for n, k in dict(CMDS, **{
+        'type': 'Q', 'insert': [INS, 'Q'], 'enter': '\r', 'tab': [INS, '\t'],
+        'backspace': BS, 'delete': DEL, 'delete word': '\x1b[3;2~',
+        'join lines': END + DEL, 'join lines with backspace': HOME + BS,
+        'insert line': INSLINE, 'add line': '\x1b[1;2Q',
+        'duplicate': '\x1b[20;3~', 'restore': [DELLINE, WRITE, '\r', alt('u')],
+        'replace': [SUBST, 'e\r', 'E\r', 'n'],
+        'replace, asking': [SUBST, 'e\r', 'E\r', 'y', 'y', 'q'],
+        'replace nothing': [SUBST, 'zzz\r', 'E\r', 'n'],
+        'quote': [alt('q'), 'Q'], 'move': DOWN + RIGHT, 'copy': SH_F9,
+        'search': [SEARCH, 'six\r']}).items():
+    for line, col in ((1, 0), (3, 0), (4, 3)):
+        for undo in (False, True):
+            TESTS.append(('asks after %s%s at %d,%d' % (
+                n, ' undone' * undo, line, col),
+                mark_test(k, line, col, undo)))
+
+
+@test('save clears the mark')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    for name in ('', './f', d + '/f'):              # ways to name the file
+        m = Me(['f'], d).keys(INS, 'X', WRITE, name + '\r', EXIT)
+        equal(m.end(), 0)
+    equal(open(d + '/f', 'rb').read(), b'XXX' + A)
+
+
+@test('save of a part or a copy keeps the mark')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    for keys in ([WRITE, 'o\r'], [alt('w'), 'p\r'],
+                 [ALT_F7, alt('w'), 'q\r'],
+                 [MARK, DOWN, MARK, 'w', 'r\r']):
+        m = Me(['f'], d).keys('X', HOME, *keys)
+        m.keys(EXIT)
+        equal('save it?' in m.text(), True)
+        m.keys('n', 'y')
+        equal(m.end(), 0)
+    equal(open(d + '/f', 'rb').read(), A)
+
+
+edit('save, then delete the only line', b'abc\n', ['X', WRITE, '\r', DELLINE],
+     b'')
+
+
 B = b''.join(b'%05d abc\n' % i for i in range(3000))
 V = b'abcdef\nabcd\nab\n\nlast\n'         # blank out columns 5-6 of 4 lines
 KV = [RIGHT * 4, SH_F7, DOWN * 3, RIGHT, SH_F7, 'd', 'b']

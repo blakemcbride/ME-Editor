@@ -202,6 +202,19 @@ pascal WriteFile()
   write_file(NO, firstline);
 }
 
+#ifdef UNIX
+/* same_file - do two names, perhaps written differently, mean one file? */
+static int same_file(a, b)
+  char *a, *b;
+{
+  struct stat sa, sb;
+
+  return !strcmp(a, b) ||
+         (stat(a, &sa) == 0 && stat(b, &sb) == 0 &&
+          sa.st_dev == sb.st_dev && sa.st_ino == sb.st_ino);
+}
+#endif
+
 /* write_file - write the text out to a file */
 int pascal write_file(got_filename, wbuf)
   int    got_filename;   /* do we have the fd already? */
@@ -284,6 +297,11 @@ a:    err("the write is aborted");
     err("Error writing file");
     return(NO);
   }
+
+  /* All of the text is in its own file now, so there is nothing to save */
+  if (wbuf == firstline && WriteEndLine == (HANDLE) NULL &&
+      same_file(fname, currfile))
+    CurrBuffer->buf_modified = NO;
 #else
   if (!is_empty && file_write(fd, wbuf) == ERR)
     err("Error writing file");

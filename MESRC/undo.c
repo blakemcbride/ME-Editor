@@ -476,7 +476,11 @@ int pascal DoUndo()
   for (;;)
   {
     urec = &uinfo->undo_stack[uindex];
-    
+
+    /* The text may have been saved since the command */
+    if ((urec->undo_cmd & ~DEFINING_CMD) != U_GOTO && urec->undo_numchars > 0)
+      CurrBuffer->buf_modified = YES;
+
     switch (cmd = (urec->undo_cmd & ~DEFINING_CMD))
     {
       case U_GOTO :
