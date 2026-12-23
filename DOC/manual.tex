@@ -1477,8 +1477,8 @@ There are no constants with a decimal point.
   outside this range wraps around.\\
 \texttt{string} & Text of up to 1023 characters. What does not fit is cut off.\\
 \texttt{unsigned} & Accepted, also as \texttt{unsigned int}, but treated as \texttt{int}.\\
-\texttt{long} & A 64-bit number that can only be assigned, compared and printed with
-  \verb|%ld|. Arithmetic on it stops the macro. Use \texttt{int}.\\
+\texttt{long} & A 64-bit number, printed with \verb|%ld|. A calculation is done with 64 bits if one of the two
+  values is a \texttt{long}, and otherwise with 32. The functions of ME take and return \texttt{int}.\\
 \end{keys}
 
 \begin{code}
@@ -1835,7 +1835,7 @@ These stop the macro. What it did so far remains, and can be undone.
 \scr{function x not found} & A misspelled name, or a file that is not loaded.\\
 \scr{wrong number of arguments to a primitive} & See the function in Section~\ref{sec:prims}.\\
 \scr{Interpeter stack underflow} & A value was needed and there was none: the function or
-  command has no result; an operator was used on a string; or arithmetic on a \texttt{long}.\\
+  command has no result, or an operator was used on a string.\\
 \scr{Interpreter stack too deep} & Too many unfinished calculations, usually in recursion.\\
 \scr{Macro calls are nested too deep} & A function calls itself without end.\\
 \scr{Bad subscript value for array} & Less than 1.\\

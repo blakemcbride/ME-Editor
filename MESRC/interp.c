@@ -331,6 +331,71 @@ DATUM *pascal exec_prog(p)
 
 /************************** EXPRESSION EVALUATOR ***************************/
 
+#define IS_LONG(d)   ((d)->type == LONG || (d)->type == UNSIGNED+LONG)
+#define IS_NUMERIC(d) ((d)->type == NUMBER || IS_LONG(d))
+#define LONGVAL(d)   (IS_LONG(d) ? (d)->u_num.lval : (long) (d)->u_num.nval)
+
+#ifdef UNIX
+/* long_op - does an operation with at least one long. Returns NO if 'op' */
+/*   isn't one. For the operators with one operand, d1 is the same as d2. */
+static int long_op(op, d1, d2)
+  int   op;
+  DATUM *d1, *d2;
+{
+  long a = LONGVAL(d1), b = LONGVAL(d2), r;
+  unsigned long ua = a, ub = b;
+  int  uns = (d1->type == UNSIGNED+LONG || d2->type == UNSIGNED+LONG);
+  int  is_truth = YES;          /* is the result 0 or 1, thus an int? */
+
+  switch (op)
+  {
+    case EQ  :  r = (a == b);                    break;
+    case NE  :  r = (a != b);                    break;
+    case LT  :  r = uns ? (ua <  ub) : (a <  b); break;
+    case LE  :  r = uns ? (ua <= ub) : (a <= b); break;
+    case GT  :  r = uns ? (ua >  ub) : (a >  b); break;
+    case GE  :  r = uns ? (ua >= ub) : (a >= b); break;
+    case AND :  r = (a && b);                    break;
+    case OR  :  r = (a || b);                    break;
+    case NOT :  r = !b;                          break;
+    default  :
+      is_truth = NO;
+      switch (op)
+      {
+        /* unsigned, as those wrap around */
+        case '+'    :  r = ua + ub;    break;
+        case '-'    :  r = ua - ub;    break;
+        case '*'    :  r = ua * ub;    break;
+        case '/'    :
+        case '%'    :
+          if (b == 0)
+            execerror("Division by zero");
+          if (uns)
+            r = (op == '/') ? ua / ub : ua % ub;
+          else if (b == -1)            /* the processor may fail here */
+            r = (op == '/') ? 0 - ua : 0;
+          else
+            r = (op == '/') ? a / b : a % b;
+          break;
+        case '&'    :  r = a & b;      break;
+        case BITOR  :  r = a | b;      break;
+        case BITXOR :  r = a ^ b;      break;
+        case LSHIFT :  r = ua << (b & 63);                       break;
+        case RSHIFT :  r = uns ? ua >> (b & 63) : a >> (b & 63); break;
+        case UNARYMINUS :  r = 0 - ub; break;
+        case BITNOT :  r = ~b;         break;
+        default     :  return NO;
+      }
+  }
+
+  if (is_truth)
+    push(NUMBER, (int) r, NULL);
+  else
+    push(uns ? UNSIGNED+LONG : LONG, 0, (char *) r);
+  return YES;
+}
+#endif
+
 DATUM *pascal express(p)
   int p;
 {
@@ -461,7 +526,11 @@ DATUM *pascal express(p)
 
       case INC      :
       case DEC      :
-                    Symtab2[Prog2[++p]].u.nval += ((op == INC) ? 1 : -1);
+                    sym = &Symtab2[Prog2[++p]];
+                    if (sym->type == LVAR || sym->type == ULVAR)
+                      sym->u.lval += ((op == INC) ? 1 : -1);
+                    else
+                      sym->u.nval += ((op == INC) ? 1 : -1);
                     continue;
 
       case DEREF    : /* push the address of the symbol */
@@ -477,6 +546,7 @@ DATUM *pascal express(p)
                       int rc;
                       d1 = pop();
                       rc = (d1->type == NUMBER && d1->u_num.nval ||
+                            IS_LONG(d1) && d1->u_num.lval ||
                             d1->type == STRING && d1->sval && d1->sval[0]);
                       if (op == JZ && rc  ||  op == JNZ && !rc)
                         continue;  /* result of JZ was 1 - don't take jump */
@@ -513,6 +583,14 @@ DATUM *pascal express(p)
       d1 = pop();
       ops_are_numeric = (d1->type == NUMBER && d2->type == NUMBER);
     }
+#ifdef UNIX
+    else
+      d1 = d2;
+
+    if ((IS_LONG(d1) || IS_LONG(d2)) && IS_NUMERIC(d1) && IS_NUMERIC(d2) &&
+        long_op(op, d1, d2))
+      continue;
+#endif
 
     /* Special fast handling of a relational operator */
     if (IS_OP_RELATIONAL(op))
@@ -562,6 +640,8 @@ DATUM *pascal express(p)
                   set_array_var(sym, d1->u_num.nval, d2);
                   if (d2->type == NUMBER)
                     push(NUMBER, d2->u_num.nval, NULL);
+                  else if (IS_LONG(d2))
+                    push(d2->type, 0, (char *) d2->u_num.lval);
                   else
                     push(STRING, 0, (d2->type == STRING) ? d2->sval : "");
                   break;
@@ -707,6 +787,8 @@ SYMBOL *pascal set_array_var(sym, index, d)
       break;
     case LVAR  :
     case ULVAR :
+      sym->u.larrayval[index-1] = LONGVAL(d);
+      break;
     case ADDR  : 
       sym->u.ularrayval[index-1] = d->u_num.ulval;
       break;

@@ -712,6 +712,29 @@ macro('search key x*$', 't() { gobof(); fsearch("x*$"); insert("|"); '
       'down(); setcol(1); fsearch("x*$"); insert("|"); }', b'ab\ncx\n', [], b'ab|\nc|x\n')
 macro('create_buffer of a directory is 0',
       't() { insert(itoa(create_buffer("/"))); }', A, [], b'0' + A)
+for n, code, want in (
+        ('arithmetic', 'a = 2000000000; a = a + a; b = a * 3 - 1; '
+         'insert(sprintf("%ld %ld %ld %ld ", a, b, b / a, b % 7)); '
+         'b = -a; insert(sprintf("%ld %ld", b, 5 - b));',
+         b'4000000000 11999999999 2 %d -4000000000 4000000005'
+         % (11999999999 % 7)),
+        ('comparison', 'a = 5; b = 6; insert(itoa(a < b)); insert(itoa(a == b)); '
+         'insert(itoa(a >= 5)); insert(itoa(7 > b)); insert(itoa(a != 5)); '
+         'insert(itoa(!a)); insert(itoa(a && 0)); insert(itoa(0 || b));',
+         b'10110001'),
+        ('conditions', 'a = 3; while (a) { insert("x"); a--; } if (a) '
+         'insert("BAD"); b = 2147483647; b++; b += 1; '
+         'insert(sprintf("%ld", b));', b'xxx2147483649'),
+        ('bits', 'a = 1; a = a << 40; insert(sprintf("%ld %ld %ld %ld", a, '
+         'a >> 38, (a | 5) & 7, ~a));', b'%d 4 5 %d' % (1 << 40, ~(1 << 40))),
+        ('arrays', 'c[1] = -3; c[2] = c[1] * 1000000; c[3] = c[2] * 1000; '
+         'insert(sprintf("%ld %ld", c[1], c[3]));', b'-3 -3000000000'),
+        ('extremes', 'a = 1; a = a << 63; b = a / -1; insert(itoa(a == b)); '
+         'insert(sprintf("%ld", a % -1));', b'10')):
+    macro('long ' + n, 'long a, b;\nlong c[3];\nt() { ' + code + ' }', A, [],
+          want + A)
+macro('long division by zero', 'long a;\nt() { a = 1; a = a / 0; }',
+      A, [' ', 'X'], b'X' + A[1:], 'Division by zero')
 macro('bookmark', 't() { down(); bookmark("a"); bookmark("B"); gobof(); '
       'goline("a"); insert("X"); }', A, ['Y'], b'one\nXY' + A[5:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
