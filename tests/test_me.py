@@ -581,6 +581,9 @@ for name, loop in (
         'switch (i) { case 2: continue; case 3: switch (1) { case 1: continue; }'
         ' case 4: break; default: insert("d"); } if (i == 5) continue; '
         'insert(itoa(i));') + ' }', A, [], b'd14d' + A)
+macro('decimal codes', 't() { insert("\\065\\66\\0067x\\0689\\2551"); '
+      'insert(chr(\'\\065\')); insert(itoa(\'\\0\')); insert("\\65"); }',
+      A, [], b'ABCxD9\xff1A0A' + A)
 macro('bookmark', 't() { down(); bookmark("a"); bookmark("B"); gobof(); '
       'goline("a"); insert("X"); }', A, ['Y'], b'one\nXY' + A[5:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],

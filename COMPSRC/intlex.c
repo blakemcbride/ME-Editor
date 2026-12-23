@@ -298,16 +298,7 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
         return(NO);
       }
       if (c == '\\')
-        if (isdigit(c = ngetc()))         /* we have '\nnn' */
-        {
-          int i, sum;
-          for (i = 3, sum = 0;  i-- && isdigit(c=ngetc());  )
-            sum = sum * 10 + c - '0';
-          if (i > 0) nungetc(c);          /* put back the non-digit */
-          c = sum;
-        }
-        else               /* may have '\b', '\n', or '\t' */
-          c = esc(c);
+        c = esc(ngetc());  /* may have '\b', '\n', '\t' or '\nnn' */
     } /* for */
     *p = '\0';
     if ((sym = litlookup(STRING, 0, buf)) == 0)
@@ -506,6 +497,22 @@ eat_comment()
 esc(c)
   register int c;
 {
+  if (isdigit(c))       /* '\nnn', a decimal code of up to three digits */
+  {
+    int i, sum = c - '0', n = (c == '0') ? 3 : 2;
+
+    /* This used to drop the first digit, so that people wrote \0nnn: */
+    /* a zero may have three more.                                     */
+    for (i = 0;  i < n && isdigit(c = ngetc());  i++)
+      if (sum * 10 + c - '0' > 255)
+        break;
+      else
+        sum = sum * 10 + c - '0';
+    if (i < n)
+      nungetc(c);
+    return(sum);
+  }
+
   switch (c) {
     case 'b' : return('\b');
     case 'n' : return('\n');

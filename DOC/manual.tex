@@ -1460,7 +1460,8 @@ In characters and strings a backslash has a special meaning:
 \verb|\b|, \verb|\r|, \verb|\f| & Backspace (8), carriage return (13), form feed (12).\\
 \verb|\E| & The Esc character (27).\\
 \verb|\\|, \verb|\"|, \verb|\'| & The character itself, as with any other that is not listed.\\
-\verb|\0065| & In strings only: the character with this \emph{decimal} code. Write a zero and exactly three digits.\\
+\verb|\065| & The character with this \emph{decimal} code. Up to three digits are read, or four if the
+  first is a zero, but not beyond 255. If a digit is to follow, use \texttt{sprintf} with \texttt{chr}.\\
 \end{keys}
 
 A pattern uses backslashes of its own, which must be doubled in a string: the
