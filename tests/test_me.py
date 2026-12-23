@@ -231,6 +231,14 @@ def _(d):
           [b'0', b'2', b'3'])
 
 
+W = b'0123456789' * 13 + b'\n'
+for n in (30, 38, 40, 41):
+    edit('narrow terminal %d' % n, W, [END, 'X', HOME, 'Y', END, LEFT, 'Z'],
+         b'Y' + W[1:-1] + b'Z\n', cols=n)
+    edit('narrow terminal typing %d' % n, b'\n', ['a' * 100, HOME, 'X'],
+         b'X' + b'a' * 99 + b'\n', cols=n)
+
+
 def no_file_test(call):
     def f(d):
         open(d + '/f', 'wb').write(A)

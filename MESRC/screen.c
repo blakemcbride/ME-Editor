@@ -49,6 +49,14 @@ pascal horizontal_scroll(dir)
   char dir;   /* 0 for left, 1 for right */
 {
   register int scroll_amt = h_scroll;
+  int width = CurrWindow->right - CurrWindow->left + 1;
+
+  /* Never move by more than the window's width. The cursor would then be */
+  /* off the other side, and cursor_goto() would scroll back, forever.    */
+  if (scroll_amt > width)
+    scroll_amt = width;
+  if (scroll_amt < 1)
+    scroll_amt = 1;
 
   if (dir)
     while (scr_col > CurrWindow->right) {
@@ -58,6 +66,11 @@ pascal horizontal_scroll(dir)
     while (scr_col < CurrWindow->left) {
       CurrWindow->left -= scroll_amt;   CurrWindow->right -= scroll_amt;
     }
+
+  if (CurrWindow->left < 1)
+  {
+    CurrWindow->left = 1;   CurrWindow->right = width;
+  }
 
   DrawOneWindow(CurrWindow, YES);
   Cursor_msg();
