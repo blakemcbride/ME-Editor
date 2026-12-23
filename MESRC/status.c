@@ -350,6 +350,9 @@ delete_it:
       cursize();             /* change the size of the cursor     */
     }
 
+    else if ((c == _UP || c == _DOWN) && num == 1)
+      ;                       /* an old answer has no room in one letter */
+
     else if (c == _UP || c == _DOWN)
     {
       q = (c == _UP) ? QueuePrevElement(q) : QueueNextElement(q);
