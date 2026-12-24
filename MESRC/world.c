@@ -278,7 +278,8 @@ pascal new_currfile(fname)
       return(NO);
     }
 #ifdef VM
-    CurrWindow->top = oldwindow->top;
+    CurrWindow->top = (oldwindow->buffer == CurrBuffer) ? oldwindow->top
+                                                        : currentline;
     set_new_cl(CurrWindow->top, cl_to_cln(CurrWindow->top), (COLNUMBER) 1, YES);
 #else
     p = CurrWindow->top = oldwindow->top;

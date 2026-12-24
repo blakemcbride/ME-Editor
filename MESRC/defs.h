@@ -409,6 +409,9 @@ typedef struct _window
 #define IS_CHILD_WIN(w) ((w)->win_flags & WIN_CHILD)
   unsigned win_id;
   char    image[MAX_SCREENLINES];
+/* A macro can choose a buffer which the current window does not show. The  */
+/* top and bottom lines of the window are then those of another buffer.     */
+#define WIN_SHOWS_BUFFER() (CurrWindow->buffer == CurrBuffer)
 #define MAKE_LINE_BAD(row) set_image_bad(CurrWindow,row,row)
 #define MAKE_WINDOW_BAD()  set_image_bad(CurrWindow,CurrWindow->top_corner.row,CurrWindow->bot_corner.row)
 #define END_OF_WIN_BAD()   set_image_bad(CurrWindow,scr_row,CurrWindow->bot_corner.row)

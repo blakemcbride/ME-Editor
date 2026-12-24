@@ -2324,6 +2324,23 @@ for name, body, want in (
          b'one' + b' ' * 999996 + b'1000000\ntwo\nthree\n')):
     macro('setcol, ' + name, 't() { %s }' % body, b'one\ntwo\nthree\n', [], want)
 
+# The window shows f while the macro works in g, which has no window
+OTHER = ('t() { int c, h; c = currbuf(); h = create_buffer("g"); setcurrbuf(h); '
+         'insert("1\\n2\\n3"); %s }')
+for name, body, want in (
+        ('home', 'home(); insert("H"); s = currline(); setcurrbuf(c); insert(s);', b'H1' + A),
+        ('bottom', 'gobof(); bottom(); insert("H"); s = currline(); setcurrbuf(c); insert(s);',
+         b'H3' + A),
+        ('home, then a line deleted', 'setcurrbuf(c); goline(3); setcurrbuf(h); home(); '
+         'insert("H"); delline(); s = currline(); n = lastlinenum(); setcurrbuf(c); gobof(); '
+         'insert(s); insert(itoa(n));', b'22' + A),
+        ('open_window', 'open_window(""); insert("H"); s = currline(); '
+         'n = currlinenum(); show_buffer(c); insert(s); insert(itoa(n));', b'H33' + A),
+        ('open_vertical', 'open_vertical(""); insert("H"); s = currline(); '
+         'n = currlinenum(); show_buffer(c); insert(s); insert(itoa(n));', b'H33' + A)):
+    macro('buffer without a window, ' + name,
+          'string s; int n;\n' + OTHER % (body + ' delete_buffer(h);'), A, [], want)
+
 
 def main():
     words = sys.argv[1:]

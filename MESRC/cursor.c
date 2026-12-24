@@ -281,6 +281,12 @@ pascal home()
   LINENUMBER ln; 
   HANDLE   hLine; 
 
+  if (!WIN_SHOWS_BUFFER())
+  {
+    go_firstline();
+    return;
+  }
+
   UndoGoto(CurrBuffer, currlinenum, scr_col);
 
   for (ln = 0, hLine = CurrWindow->top;  hLine && hLine != currentline;  ln++)
@@ -303,6 +309,12 @@ pascal go_bottom()
   HANDLE   hLine; 
 
   UndoGoto(CurrBuffer, currlinenum, scr_col);
+
+  if (!WIN_SHOWS_BUFFER())
+  {
+    set_new_cl(lastline, lastlnum, 1, YES);
+    return;
+  }
 
   for (ln=0, hLine=currentline;  hLine && hLine != CurrWindow->bottom;  ln++)
   {
