@@ -145,7 +145,8 @@ pascal interpret(starting_up, pname)
   if ((p = find_program(progname)) != NULL)
   {
     do_maccall(cmdline, 0, 0);
-    refresh();
+    if (CurrWindow)            /* there is none yet in an init() */
+      refresh();
     DrawAllWindows();
     cursize();                 /* in case we messed the cursor thru a macro */
   }
@@ -161,13 +162,16 @@ pascal interpret(starting_up, pname)
 
       drop_extension(progname);
       if ((edfunc = find_cmd_name(progname)) >= 0)
-        if (starting_up)        /* it can't be left by an error yet */
+        if (starting_up)
+        {
+          CheckCommand(EdFunctions[edfunc].keynum);
           (*EdFunctions[edfunc].funcaddr)();
+        }
         else
           run_command(edfunc, args);
       else if (!strcmp(progname, "insert") && !starting_up)
       {                         /* not a command, as it has no key */
-        NeedBuffer();
+        NeedWindow();
         InsertString(args ? args : "", YES);
       }
       else

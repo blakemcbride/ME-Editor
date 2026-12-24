@@ -111,12 +111,16 @@ PRIM_INFO primitives[] =
 #define NUM_PRIMITIVES	(sizeof(primitives) / sizeof(PRIM_INFO))
 
 #ifdef UNIX
-/* The primitives which cannot be used before there is a file */
+/* The primitives which cannot be used before there is a file, and those */
+/*   which need a window too                                             */
 static int (pascal *text_prims[])() =
 {
-  p_block_cmd, p_buf_modified, p_col_cmd, p_create_window, p_currchar,
-  p_currtext, p_filename, p_is_eof, p_is_eol, p_is_linemarked, p_markcol,
-  p_markline, p_save_pos, p_setcol
+  p_buf_modified, p_currchar, p_currtext, p_filename, p_is_eof, p_is_eol,
+  p_is_linemarked, p_markcol, p_markline, p_save_pos, p_setcol
+};
+static int (pascal *window_prims[])() =
+{
+  p_block_cmd, p_col_cmd, p_create_window
 };
 #endif
 
@@ -154,6 +158,9 @@ pascal do_args(funccode, nargs)
   for (i = 0;  i < sizeof(text_prims)/sizeof(text_prims[0]);  i++)
     if (prim->func == text_prims[i])
       NeedBuffer();
+  for (i = 0;  i < sizeof(window_prims)/sizeof(window_prims[0]);  i++)
+    if (prim->func == window_prims[i])
+      NeedWindow();
 #endif
   is_varargs = (prim->numargs == VARARGS);
 

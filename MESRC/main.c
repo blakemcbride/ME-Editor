@@ -77,7 +77,8 @@ main(argc, argv)
      
      /* If we had a command line like "me -lc", then we */
      /* still must prompt the user for a file to read.  */
-     if (!CurrBuffer)
+     /* A macro may have made a buffer current which has no window. */
+     if (!CurrWindow)
        goto useit;
    } /* if */
    else
@@ -85,7 +86,7 @@ main(argc, argv)
 useit:
      if (!fMacroLoadError)      /* it may be the hook which failed */
        HookRun(EVENT_START_NOFILE);
-     while (!CurrBuffer)        /* again if it can't be read */
+     while (!CurrWindow)        /* again if it can't be read */
      {
        usage(fname);
        new_currfile(fname);

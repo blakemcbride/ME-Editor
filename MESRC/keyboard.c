@@ -590,18 +590,33 @@ void NeedBuffer()
     execerror("The macro needs a file, but none is open yet");
 }
 
+/* NeedWindow - the init() may have made a buffer current with setcurrbuf(). */
+/*   Then it can read that, but what changes text or the screen needs a      */
+/*   window too.                                                             */
+void NeedWindow()
+{
+  if (!CurrWindow)
+    execerror("The macro needs a file, but none is open yet");
+  NeedBuffer();
+}
+
 /* CheckCommand - the same for an editor command; these work without a file */
 void CheckCommand(int keynum)
 {
   static UCHAR no_file_needed[] =
   {
-    4, 5, 8, 23, 24, 27, 128, 132, 147, 148, 153, 157, 162, 167, 173,
-    175, 176, 178, 189, 190, 208, 214, 215, 228, 229, 232, 236, 241,
-    242, 248, 250, 254
+    4, 5, 23, 24, 27, 128, 132, 147, 148, 153, 162, 167, 173,
+    175, 178, 189, 190, 214, 215, 228, 229, 236, 241, 250, 254
+  };
+  static UCHAR only_move[] =            /* or search */
+  {
+    135, 154, 191, 199, 200, 203, 205, 207, 208, 216, 243, 244, 246
   };
 
-  if (!memchr(no_file_needed, keynum, sizeof(no_file_needed)))
+  if (memchr(only_move, keynum, sizeof(only_move)))
     NeedBuffer();
+  else if (!memchr(no_file_needed, keynum, sizeof(no_file_needed)))
+    NeedWindow();
 }
 #endif
 

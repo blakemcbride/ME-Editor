@@ -96,7 +96,8 @@ int pascal KillAllBufferWindows(b)
   register WINDOW *w, *savenext;
   int killed = NO;
 
-  unxplode_win();
+  if (CurrWindow)               /* an init() may run before there is one */
+    unxplode_win();
 
   for (w = WindowList;  w;  w = savenext)
   {

@@ -1125,7 +1125,8 @@ loaded last is used.
 before there is any text. A function that needs the text then stops with
 \scr{The macro needs a file, but none is open yet}, and no more macros are
 loaded. Use \texttt{init} to assign keys, set variables and options, and add
-hooks.
+hooks. It may also make a buffer current with \texttt{setcurrbuf} and read it, by
+moving, searching and \texttt{currline}, but not change it.
 \end{note}
 
 \section{Running}\index{running macros}

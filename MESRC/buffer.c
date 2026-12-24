@@ -277,7 +277,7 @@ pascal show_buffer(id)
   if ((b = find_buffer(id)) == NULL)
     return (NO);
 
-  if (CurrWindow && CurrBuffer)  /* don't do this upon editor startup */
+  if (CurrBuffer)         /* there is none yet upon editor startup */
     save_world(SAVE);
 
   creating_window = (b->window == NULL || find_window(b->window->win_id)==NULL);

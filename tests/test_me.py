@@ -2549,6 +2549,44 @@ for answers, want in (('yyy', b'LONGabLONGcLONG\n'), ('nnyy', b'abLONGcLONG\n'),
          [SUBST, 'x*\r', 'LONG\r', 'y'] + list(answers), want)
 
 
+# init() runs before there is a window
+def init_macro(name, body, keys=('X',), want=b'X' + A[1:], message='', args=['-lT', 'f']):
+    def f(d):
+        open(d + '/f', 'wb').write(A)
+        open(d + '/T', 'w').write('int b, n;\ng() { n = 7; }\ninit() { %s }\n' % body)
+        subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
+                       capture_output=True, timeout=10)
+        m = Me(args, d)
+        equal(message in m.text(), True)
+        equal(m.keys(*keys).save(), 0)
+        equal(open(d + '/f', 'rb').read(), want)
+    TESTS.append(('init without a window, ' + name, f))
+
+
+NEEDS = 'The macro needs a file'
+init_macro('domacro of a loaded function', 'domacro("g"); if (n == 7) assign_key("delline", "F11");',
+           ['\x1b[23~', 'X'], b'Xwo\n' + A[8:])
+init_macro('the file is current already', 'setcurrbuf(create_buffer("f"));')
+init_macro('another buffer is current', 'setcurrbuf(create_buffer("g"));')
+init_macro('no file is named', 'setcurrbuf(create_buffer("g"));', ['f\r', 'X'], args=['-lT'])
+init_macro('a buffer is deleted', 'b = create_buffer("g"); setcurrbuf(b); delete_buffer(b);')
+init_macro('a buffer is read', 'setcurrbuf(create_buffer("f")); goline(2); down(); right(); up(); '
+           'gobol(); goeol(); left(); if (currline() == "two" && currcol() == 3 && fsearch("iv") == 2 '
+           '&& currlinenum() == 5 && rsearch("ne") == 2 && !is_eof()) assign_key("delline", "F11");',
+           ['\x1b[23~', 'X'], b'Xwo\n' + A[8:])
+init_macro('down without a buffer', 'down();', [' ', 'X'], message=NEEDS)
+init_macro('show_buffer', 'show_buffer(create_buffer("f")); goline(2); delline();', ['X'],
+           b'one\nXhree\n' + A[14:])
+for cmd in ('delline()', 'home()', 'bottom()', 'nextscreen()', 'copy(); paste()', 'backspace()',
+            'mark()', 'undo()', 'insert("a\\nb")', 'open_window("")', 'close_window()',
+            'nextwindow()', 'bookmark("a")'):
+    for file in 'f', 'g':
+        init_macro('%s in %s' % (cmd, file), 'setcurrbuf(create_buffer("%s")); %s;' % (file, cmd),
+                   [' ', 'X'], message=NEEDS)
+for cmd in 'home', 'delline', 'nextwindow', 'show_binding':
+    init_macro('-l' + cmd, '', [' ', 'X'], message=NEEDS, args=['-l' + cmd, 'f'])
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

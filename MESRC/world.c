@@ -263,7 +263,7 @@ pascal new_currfile(fname)
     me_strncpy0(name, fname, sizeof(name));
     if ((f = BufferOpenFile(name)) != NULL)     /* which looks in $MEPATH */
       my_close(f);
-    if ((b = find_bfname(name)) != NULL && b == CurrBuffer)
+    if ((b = find_bfname(name)) != NULL && b == CurrBuffer && CurrWindow)
       if (IS_STATE(STARTING_UP))                /* named twice */
         return(YES);
       else

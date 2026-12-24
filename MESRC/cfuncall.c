@@ -105,7 +105,7 @@ pascal Cfunc_call(progname, nargs)
 
 #ifdef UNIX
   if (!strcmp(progname, "fast_insert"))
-    NeedBuffer();
+    NeedWindow();
 #endif
 
   if (nargs > 8)
