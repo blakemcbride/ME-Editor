@@ -507,12 +507,14 @@ static char *datum_text(d, nbuf)
   return nbuf;
 }
 
-/* datum_true - a number is true unless it is 0, and a string unless it is "" */
+/* datum_true - a number is true unless it is 0, and a string unless it is "". */
+/*   An address is always true.                                               */
 static int datum_true(d)
   DATUM *d;
 {
   return (d->type == NUMBER && d->u_num.nval ||
           IS_LONG(d) && d->u_num.lval ||
+          d->type == ADDR ||
           d->type == STRING && d->sval && d->sval[0]);
 }
 

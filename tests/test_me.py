@@ -2856,6 +2856,13 @@ for pat, text, col in (
               text, [], text[:col-1] + b'%d %d ' % (col, col-1) + text[col-1:])
 
 
+macro('an address is true',
+      """int x, p;
+f(q) int q; { if (q) insert("a"); }
+t() { x = 0; p = &x; if (p) insert("b"); else insert("BAD"); insert(itoa(!p)); insert(itoa(p && 1)); insert(itoa(0 || p));
+  while (p) { insert("d"); p = 0; } if (p) insert("BAD"); f(&x); }""", A, [], b'b011da' + A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
