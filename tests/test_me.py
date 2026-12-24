@@ -1222,6 +1222,30 @@ macro('define of nothing', '#define NONE\n#define BLANKS  \t \nint i;\n'
       '#define LAST', A, [], b'2' + A)
 macro('bookmark', 't() { down(); bookmark("a"); bookmark("B"); gobof(); '
       'goline("a"); insert("X"); }', A, ['Y'], b'one\nXY' + A[5:])
+for hook, keys in ((0, ['X', ' ']), (8, [LEFT, ' ']), (9, [LEFT, ' ']), (31, [' '])):
+    macro('hook %d which fails is removed' % hook,
+          'h() { return 1/0; }\nt() { add_hook(%d, "h"); }' % hook, A,
+          keys + [HOME, 'Y'], b'Y' + A[1:])
+macro('hook which fails once', 'h() { delete_hook(9); return 1/0; }\n'
+      't() { add_hook(9, "h"); }', A, ['X', ' ', 'Y'], b'XY' + A[2:])
+macro('hook with an unknown function', 'h() { nosuch(1); }\n'
+      't() { add_hook(9, "h"); }', A, ['X', ' ', 'Y'], b'XY' + A[2:])
+macro('hook which runs a command', 'h() { insert("h"); command(205); }\n'
+      't() { add_hook(9, "h"); }', b'abcdef\n', [LEFT], b'hahbcdef\n')    # and at the exit
+macro('repeat count after an error', 't() { setcount(5); nosuch(1); }', A,
+      [' ', 'X', 'Y'], b'XY' + A[2:])
+
+
+@test('macro hook 1 which fails lets ME end')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    open(d + '/T', 'w').write('init() { add_hook(1, "h"); }\nh() { return 1/0; }')
+    subprocess.run([MACCOMP, 'T'], cwd=d, capture_output=True, timeout=10)
+    m = Me(['-lT', 'f'], d).keys(EXIT)
+    equal('hook 1 is removed' in m.text(), True)
+    equal(m.keys(' ', EXIT).end(), 0)
+
+
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

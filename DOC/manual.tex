@@ -1781,6 +1781,8 @@ dash()
 \item Event 0 comes before the cursor moves on, so do not change the text
   there; use event 9.
 \item Functions for events 0, 8, 9, 10 and 31 run all the time. Keep them short.
+\item What a hook does never starts the same hook again.
+\item A hook which ends in an error is removed, and the message says so.
 \end{itemize}
 
 \hd{Event 30} lets a macro answer a prompt. The function gets what has been

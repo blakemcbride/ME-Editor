@@ -912,11 +912,9 @@ void CheckBreak()
       exit(1);
     }
     HookRun(EVENT_CTRL_BREAK);
-    Is_Interpreting = NO;       /* as we are not going back there */
-    ShowPrompts = YES;
+    InterpReset();              /* as we are not going back there */
     GetRawInput = OnStatusLine = Highlite = ClrToEOL = NO;
     bp = -1;
-    GlobalCount = 1;            /* the next key must not be repeated */
     MEinterrupt(YES);
   }
 }

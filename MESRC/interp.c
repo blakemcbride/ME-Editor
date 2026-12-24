@@ -32,6 +32,8 @@ static char TopInsmode;         /* insmode when the outermost macro began */
 
 PROGDEF *Programs = NULL;
 PROGDEF *Hooks[MAXHOOKS];
+static char HookBusy[MAXHOOKS]; /* YES while the hook is being run */
+static int  CurrHook = -1;      /* the innermost hook which is being run */
 
 #ifdef UNIX
 #define MAXCALLS  1000          /* a macro may call itself this deep */
@@ -164,9 +166,12 @@ DATUM *pascal HookRun(event)
   PROGDEF *p;
   DATUM   *d;
   int     save_stacksp = stacksp;
+  int     save_hook = CurrHook;
 
-  if (event >= 0 && event < MAXHOOKS && (p = Hooks[event]))
+  /* What a hook does must not start the same hook again */
+  if (event >= 0 && event < MAXHOOKS && !HookBusy[event] && (p = Hooks[event]))
   {
+    HookBusy[CurrHook = event] = YES;
     if (event == EVENT_STATUSHELP)
       bHookStatusHelp = TRUE;
     d = exec_prog(p);
@@ -182,6 +187,8 @@ DATUM *pascal HookRun(event)
       d = (stacksp > 0) ? &stack[stacksp-1] : NULL;
     stacksp = save_stacksp;     /* drop what the hook may have returned */
     bHookStatusHelp = FALSE;
+    HookBusy[event] = NO;
+    CurrHook = save_hook;
     return d;
   }
   else
@@ -203,6 +210,16 @@ HookDelete(event)
 {
   if (event >= 0 && event < MAXHOOKS)
     Hooks[event] = NULL;
+}
+
+/* InterpReset - called when a macro is left by a longjmp */
+pascal InterpReset()
+{
+  Is_Interpreting = NO;         /* Enable message printing */
+  ShowPrompts = YES;
+  GlobalCount = 1;              /* the next key must not be repeated */
+  memset(HookBusy, NO, sizeof(HookBusy));
+  CurrHook = -1;
 }
 
 /* do_maccall - called by express() when a macro calls another macro */
@@ -909,11 +926,20 @@ pascal execerror(msg)
   UCHAR *msg;
 {
   extern jmp_buf savej;
+  char buf[MAXCHARS + 40];
+  int  hook = CurrHook;
 
   if (Is_Interpreting)
     insmode = TopInsmode;       /* as at the normal end of a macro */
-  Is_Interpreting = NO;         /* Enable message printing */
-  ShowPrompts = YES;
+  InterpReset();
+
+  /* A hook which failed would fail again at once, and lock us up */
+  if (hook >= 0 && Hooks[hook])
+  {
+    HookDelete(hook);
+    sprintf(buf, "%.900s - hook %d is removed", msg, hook);
+    msg = buf;
+  }
   err(msg);
   longjmp(savej, 2);
 }
