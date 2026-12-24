@@ -56,6 +56,39 @@ int WindowRemove(id)
 }
 
 
+/* ShowOtherBuffer - gives window w another buffer than b, which goes away */
+static ShowOtherBuffer(w, b)
+  WINDOW  *w;
+  BUFINFO *b;
+{
+  WINDOW  *w2;
+  BUFINFO *other;
+
+  for (w2 = WindowList;  w2 && (!w2->buffer || w2->buffer == b);
+       w2 = w2->next_window)  ;
+  if ((other = (w2) ? w2->buffer : BufferList) == NULL || other == b)
+    return;
+
+  if (CurrBuffer && CurrBuffer != b)    /* AttachBufferToWindow() makes */
+    save_world(SAVE);                   /*   the window the current one */
+  w2 = CurrWindow;
+  AttachBufferToWindow(w, other);
+  save_world(RESTORE);
+  scr_row = w->top_corner.row;
+  scr_col = 1;
+  set_new_cl(firstline, 1L, 1, NO);
+  save_world(SAVE);
+  if (w2 && w2 != w && w2->buffer && w2->buffer != b)
+  {
+    CurrWindow = w2;                    /* it was not the current window */
+    CurrBuffer = w2->buffer;
+    CurrBuffer->window = w2;
+    save_world(RESTORE);
+    if (CurrBuffer == other)
+      sync_both();
+  }
+}
+
 /* Remove all windows associated with the deleted buffer */
 int pascal KillAllBufferWindows(b)
   BUFINFO *b;
@@ -71,6 +104,12 @@ int pascal KillAllBufferWindows(b)
     if (w->buffer == b)         /* The buffer is in window w */
       killed = KillWindow(w);   /* So get rid of the window  */
   }
+
+  /* No other window could take the place of those which are left. The */
+  /* buffer will be freed, so they have to show another one.           */
+  for (w = WindowList;  w;  w = w->next_window)
+    if (w->buffer == b)
+      ShowOtherBuffer(w, b);
   return killed;
 }
 

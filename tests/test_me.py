@@ -1599,6 +1599,39 @@ macro('buffer without a window is left at the end',
       't() { setcurrbuf(create_buffer("G")); }', A, ['X'], b'X' + A[1:])
 
 
+def delete_in_windows(name, bodies, keys, shown):
+    """The functions are on ALT-J to ALT-P. ME must go on, and the
+    buffer which is current then must be a whole one."""
+    def f(d):
+        open(d + '/f', 'wb').write(A)
+        open(d + '/T', 'w').write('int n;\n' + ''.join(
+            't%d() { %s }\n' % (i, b) for i, b in enumerate(bodies)) +
+            'init() {\n' + ''.join('assign_key("t%d", "ALT-%s");\n' % (i, c)
+                                   for i, c in enumerate('JKLMNOP'[:len(bodies)])) + '}\n')
+        equal(subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
+                             capture_output=True, timeout=10).returncode, 0)
+        m = Me(['-lT', 'f'], d)
+        m.keys(*[alt('jklmnop'[k]) if isinstance(k, int) else k for k in keys])
+        m.keys(INS, 'X', WRITE, 'OUT\r')
+        equal(m.p.poll(), None)
+        equal(open(d + '/OUT', 'rb').read(), shown)
+        m.p.kill()
+        m.end()
+    TESTS.append(('delete buffer in windows ' + name, f))
+
+
+delete_in_windows('which have no neighbour', [
+    'n = create_window(8, 3, 25, 54, 5); attach_window(n, currbuf()); '
+    'open_vertical("H"); nextwindow(); open_window(""); '
+    'delete_buffer(currbuf()); '], [0, '\x0e', '\x0e'], b'X\n')
+delete_in_windows('which have no neighbour, after others were removed', [
+    'n = create_window(1, 4, 24, 56, 0); attach_window(n, currbuf()); ',
+    'open_window("G"); ', 'open_vertical(""); ', 'nextwindow(); ',
+    'remove_window(get_window_id()); ',
+    'n = find_buffer("G"); if (n) delete_buffer(n); '],
+    [0, 1, 2, '\x0e', 3, 4, 5], b'X' + A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
