@@ -819,7 +819,7 @@ hidden_test('saved at exit', [EXIT, 'y', 'y'], b'Q' + A, b'Hh\n')
 hidden_test('not saved', [EXIT, 'y', 'n', 'y'], b'Q' + A, b'h\n')
 hidden_test('exit cancelled', [EXIT, 'y', '\x1b', ' ', 'X', EXIT, 'y', 'y'],
             b'QX' + A[1:], b'Hh\n')
-hidden_test('reedit cancelled', ['\x1b', '\x04', 'y', '\x1b', 'y'],
+hidden_test('reedit cancelled', ['\x1b', '\x04', 'y', '\x1b', EXIT, 'y'],
             b'Q' + A, b'Hh\n')
 hidden_test('its window was removed',
             [EXIT, 'y', 'y'], b'Q' + A, b'Hh\n',
@@ -1087,6 +1087,70 @@ for pat, text, want in (
         ('x{\\\\n|y}a', b'xya x\nab\n', b'- x\nab\n')):
     macro('choices in a pattern, ' + pat, 't() { gobof(); fsubst("%s", "-", 0); }' % pat,
           text, [], want)
+macro('goline outside the file',
+      't() { goline(3); insert(itoa(goline(0))); insert(itoa(goline("$-5"))); insert(itoa(goline("$-20"))); '
+      'insert(itoa(goline("-3"))); insert(itoa(goline(6))); insert("|"); insert(itoa(goline("-2"))); '
+      'goline("+1"); insert(itoa(goline("$-4"))); insert("Q"); }', A, [],
+      b'1Q1one\ntwo\n00000|three\nfour\nfive\n')
+edit('end of line searched again', A, [SEARCH, '$\r', SEARCH, '\r', SEARCH, '\r', 'X'],
+     b'one\ntwo\nthreeX\nfour\nfive\n')
+edit('end of line searched again backwards', A,
+     [DOWN, DOWN, DOWN, SEARCH, '$\r', '\x1b[15;2~', '\r', 'X'], b'one\ntwo\nthreeX\nfour\nfive\n')
+edit('empty line searched backwards', b'a\n\nb\n\nc\n',
+     [DOWN] * 4 + ['\x1b[15;2~', '^$\r', '\x1b[15;2~', '\r', 'X'], b'a\nX\nb\n\nc\n')
+edit('last character searched backwards', A,
+     [DOWN] * 3 + ['\x1b[15;2~', 'e\r', '\x1b[15;2~', 'e$\r', 'X'], b'one\ntwo\nthreX\nfour\nfive\n')
+
+
+@test('delete at the end of the file does not change it')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    m = Me(['f'], d).keys(*[DOWN] * 4, SEARCH, '$\r', '\x1b[3~', EXIT)
+    equal(m.end(), 0)                   # without a question
+
+
+edit('repeat count too large', A, ['\x1b', '3000000000 ', ' ', 'X'], b'X' + A[1:])
+edit('repeat count too large for an int', A, ['\x1b', '99999999999999999999 ', ' ', 'X'], b'X' + A[1:])
+
+
+@test('another file after -g')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    open(d + '/g', 'wb').write(A)
+    m = Me(['-g4', 'f'], d).keys('\x1b', '\x04', 'g\r', 'X')
+    equal(m.save(), 0)
+    equal(open(d + '/g', 'rb').read(), b'X' + A[1:])
+
+
+for name, answer in ('Esc', '\x1b'), ('a directory', 'dir\r'):
+    @test('another file, but %s is given' % name)
+    def _(d, answer=answer):
+        open(d + '/f', 'wb').write(A)
+        os.mkdir(d + '/dir')
+        m = Me(['f'], d).keys(DOWN, 'X', '\x1b', '\x04', 'y', answer)
+        if answer != '\x1b':
+            m.keys(' ')
+        m.keys('Y')
+        equal(m.save(), 0)
+        equal(open(d + '/f', 'rb').read(), b'one\nXYo\nthree\nfour\nfive\n')
+
+
+edit('rectangle written to a file keeps the type of the pick buffer', TEN,
+     [DELLINE, SH_F7, RIGHT, DOWN, SH_F7, 'w', 'q\r', '\x1bu', 'X'],
+     b'X' + TEN[1:])
+
+
+@test('tabs in another window than the current one')
+def _(d):
+    open(d + '/f', 'wb').write(b'a\tb\n' + b'x' * 203 + b'\n')
+    m = Me(['f'], d).keys(alt('o'), 'ta 7\r', '\x1b', alt('2'), '\r', DOWN, END)
+    n = len(m.out)
+    m.keys(alt('r'))                    # which must not change the screen
+    equal(m.out[n:], b'')
+    m.p.kill()
+    m.end()
+
+
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

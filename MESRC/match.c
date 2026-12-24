@@ -169,7 +169,10 @@ int pascal matchaline(line, pos, pat, dir)
 
   /* If the cursor is in free space, or we're searching backwards and the  */
   /*   cursor is just past the last char, then move the cursor to eol - 1. */
-  if (pos && (pos > nchars || !dir && pos == nchars))
+  /*   Forwards there is nothing behind it, so go on in the next line.     */
+  if (dir && pos > nchars)
+    pos = ERR;
+  else if (pos && !dir && pos >= nchars)
     pos = nchars - 1;
 
 #ifdef VM
@@ -203,7 +206,7 @@ int pascal matchaline(line, pos, pat, dir)
       cnt--;
 #ifdef VM
       if (pLine)
-        pos = max(pLine->numchars - 1, 0);
+        pos = pLine->numchars;      /* the end is the first place to look at */
 #else
       if (line)
         pos = max(line->numchars - 1, 0);
@@ -272,6 +275,20 @@ int pascal match_one_line(lin, col, endcol, pat, dir)
     return matchcol;
   }
 
+  if (!dir && col >= 0 && !lin[col])     /* start with the end of the line */
+  {
+    EolMatched = NO;
+    clear_groups();
+    if ((result = amatch(lin, col, pat, 0)) >= 0 && EolMatched)
+    {
+      *endcol = result;
+      return(col);
+    }
+    hEndingLine = hStartLine;
+    if (--col < 0)
+      return(ERR);
+  }
+
   for (delta = (dir) ? 1 : -1;  col >= 0 && lin[col];  col += delta)
   {
 #ifdef NEWGREP
@@ -306,6 +323,9 @@ int pascal match_one_line(lin, col, endcol, pat, dir)
     hEndingLine = hStartLine;
   }
 #endif
+
+  if (!dir)
+    return(ERR);
 
   /* A bug in the software tools implementation is the inability to */
   /* recognize the pattern '^$' (a line with nothing on it). Fix it!*/

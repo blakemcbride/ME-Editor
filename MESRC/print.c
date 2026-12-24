@@ -29,6 +29,7 @@ extern char EntabLine;
 extern char debug;
 
 #ifdef UNIX
+extern int StrdispLeft;
 HANDLE WriteEndLine;    /* the last line to write, NULL for all of them */
 WORD FileFlags;         /* the file_flags of the file about to be written */
 #endif
@@ -56,6 +57,9 @@ pascal print(hLine, row, window)
   MEM_DEREF(ptext, p->text);
 
   ClrToEOL = YES;
+#ifdef UNIX
+  StrdispLeft = wleft;          /* for the tabs; it may not be the current one */
+#endif
 
   if (IS_LINE_MARKED(p))
   {
@@ -89,6 +93,9 @@ prmark:
     goto prmark;
   }
 
+#ifdef UNIX
+  StrdispLeft = 0;
+#endif
   ClrToEOL = NO;
 }
 

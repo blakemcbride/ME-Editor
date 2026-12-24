@@ -659,6 +659,8 @@ pascal FunccodeDispatch(funccode)
 }
 
 
+#define MAXCOUNT  1000000       /* a larger count must be a mistake */
+
 pascal EscapeCommand()
 {
   int c;
@@ -666,6 +668,13 @@ pascal EscapeCommand()
   if (isdigit(c = raw_ngetc()))
   {
     GlobalCount = getintarg(c);
+    if (GlobalCount < 0 || GlobalCount > MAXCOUNT)
+    {
+      ngetc();                  /* drop the key which was to be repeated */
+      err("The repeat count is too large");
+      GlobalCount = 1;
+      return;
+    }
     CommandDispatch();
   }
   else if (c == CTRL_D)

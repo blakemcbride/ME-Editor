@@ -440,7 +440,10 @@ int pascal getintarg(c)
   OnStatusLine++;        /* disable auto backup      */
   nungetc(c);                /* put back digit on input for getnum  */
   message("number : ", NO);
-  n = (int) getnum();    /* get the actual number from the user */
+  {
+    LINENUMBER l = getnum();    /* get the actual number from the user */
+    n = (l > 0x7FFFFFFF) ? -1 : (int) l;
+  }
   CursorMsg_and_Restore();
   OnStatusLine--;        /* re-enable auto backup    */
   return(n);

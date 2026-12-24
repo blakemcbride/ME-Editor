@@ -808,7 +808,7 @@ pascal go_linenum()
                     }
                     break;
         case '+' :  num = currlinenum;  s++; break;
-        case '-' :  num = -currlinenum; s++; break;
+        case '-' :  num = currlinenum;  s++; negative = YES; break;
         default  :  if (isdigit(*s))
                       num = 0;
                     else
@@ -817,15 +817,14 @@ pascal go_linenum()
 
   i = atol(s);
   if (negative) i = -i;  /* had argument like "$-i" */
-  if (num+i > lastlnum || (num < 0 && i >= (-num)))
+  if (num+i > lastlnum || num+i < 1)
   {
 badline:
     err(bad_linenum_msg);
     gen_int_return(NO);
     return;
   }
-  if ((num = num + i) < 0)
-    num = -num;
+  num = num + i;
 
   UndoGoto(CurrBuffer, currlinenum, scr_col);
 

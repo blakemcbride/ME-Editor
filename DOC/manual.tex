@@ -674,6 +674,9 @@ a digit chooses another. Buffer 9 is also where \key{F1} puts deleted lines.
 Without marked lines, \key{F8}, \key{Shift-F8} and \key{Shift-F9} act on the
 current line, or on several with a repeat count.
 
+Pasted lines go above the current line and begin at the column of the cursor, so press \key{Home} first
+if they should not be indented.
+
 A pick buffer can be edited like a file. Its name is \scr{\$} and the number, so
 \key{Alt-2} \scr{\$0} \key{Enter} shows buffer 0 in a window.
 
@@ -825,7 +828,7 @@ replacement is shown; otherwise erase it first.
 \key{Alt-W} & Write the marked lines or the pick buffer to a file.\\
 \key{Ctrl-F10} & Change the name of the file being edited.\\
 \key{Alt-2}, \key{Alt-4} & Open another file in a new window. If it is open in some window already, ME goes there. A directory cannot be opened.\\
-\key{Esc} \key{Ctrl-D} & Leave this file and edit another in the same window.\\
+\key{Esc} \key{Ctrl-D} & Leave this file and edit another in the same window. \key{Esc} instead of a name returns to it.\\
 \key{Ctrl-D} & Close the window, or exit from the last one.\\
 \end{keys}
 

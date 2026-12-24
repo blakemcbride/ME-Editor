@@ -717,6 +717,7 @@ pascal block_write(which, rect)
 {
   HANDLE  savep, p;
   LINE    *pLine;
+  char    save_type;
   register BUFINFO *pb = PickBuffer[which];
 
   /* If we have a contiguous set of lines to write (not rectangular),then */
@@ -741,7 +742,9 @@ pascal block_write(which, rect)
   }
 
   savep = pb->lastline;       /* save end of current buffer */
+  save_type = mark_type[which];
   block_pick(which, NO, YES, rect);
+  mark_type[which] = save_type;
 
   if (savep == (HANDLE) NULL)
     p = pb->firstline;

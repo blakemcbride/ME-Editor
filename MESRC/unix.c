@@ -488,6 +488,8 @@ static int DispAttr(int attr)
   return ((Highlite) ? MAKE_HIGHLITE(attr) : attr) & 0x7F;
 }
 
+int StrdispLeft = 0;    /* the first column of the window being drawn, or 0 */
+
 /* strdisp - displays a string from (row,col) to maxcol, which are 0-based. */
 /*   Expands tabs. Blanks out the rest of the area if ClrToEOL is set.      */
 int strdisp(row, col, maxcol, attr, str)
@@ -503,7 +505,8 @@ int strdisp(row, col, maxcol, attr, str)
   attr = DispAttr(attr);
 
   /* wcol is the column within the text, which is needed for the tabs */
-  wcol = (CurrBuffer && CurrBuffer->window) ? CurrBuffer->window->left : 1;
+  wcol = (StrdispLeft) ? StrdispLeft :
+         (CurrBuffer && CurrBuffer->window) ? CurrBuffer->window->left : 1;
 
   /* Test the column first, as a single character may come without a '\0' */
   while (str && col <= maxcol && (c = *str++) != '\0')

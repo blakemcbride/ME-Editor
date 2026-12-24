@@ -77,6 +77,7 @@ pascal DeleteChar()
   register int  pos;
   extern   char ClrToEOL;
   register count = GlobalCount;
+  int      changed = NO;
 
 #ifdef OS2
   SyncAsynchWrt(CurrBuffer, HOLD);                   // DON
@@ -100,6 +101,7 @@ pascal DeleteChar()
         UndoLoseMarks(CurrBuffer, pCL->next, 1);
 #endif
         UndoDelete(CurrBuffer, currlinenum, scr_col, "\n", 1);
+        changed = YES;
         /* To join lines, go to the beginning of the next line & then join */
         down();
         beg_of_line();
@@ -109,6 +111,7 @@ pascal DeleteChar()
 
     else
     {
+      changed = YES;
       UndoDelete(CurrBuffer, currlinenum, scr_col, txt+pos, 1);
 
       shift_left(txt, 1, pos);            /* get rid of the char at the */
@@ -130,7 +133,8 @@ pascal DeleteChar()
     }
   }
 
-  CurrBuffer->buf_modified = YES;
+  if (changed)              /* there is nothing after the end of the file */
+    CurrBuffer->buf_modified = YES;
 #ifdef VM
   MakePageDirty(currentline);
   MakePageDirty(pCL->text);

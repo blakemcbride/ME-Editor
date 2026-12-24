@@ -98,6 +98,7 @@ editit:
    {
      GotoLine(iGotoLine);
      Cursor_msg();
+     iGotoLine = 0;      /* it is not for the next file */
    }
 
    setjmp(savej);         /* in case of interrupt, return to command loop */
@@ -111,8 +112,22 @@ editit:
    /* If we quit cause of <ESC> <CTRL-D>, edit another file */
    if (re_editing)
    {
-     re_edit(fname);
-     new_currfile(fname);
+     if (re_edit(fname))
+     {
+       new_currfile(fname);
+       while (!CurrBuffer)      /* it could not be read */
+       {
+         usage(fname);
+         new_currfile(fname);
+       }
+     }
+     else                       /* no other file, so go on with this one */
+     {
+       re_editing = NO;
+       CLEAR_STATE(EXITING);
+       DrawAllWindows();
+       CursorMsg_and_Restore();
+     }
      goto editit;
    }
    else
@@ -345,23 +360,30 @@ pascal die(aflag)
 }
 
 
-/* re_edit - driver for the <RE_EDIT> command */
-pascal re_edit(fname)
+/* re_edit - driver for the <RE_EDIT> command. Returns NO if there is no */
+/*           other file to edit; the old one is still there then.        */
+int pascal re_edit(fname)
   char *fname;
 {
+#ifdef UNIX
+  struct stat st;
+#endif
+
   /* Call die() to flush the keystroke buffer & clear the screen */
   die(_REEDIT);
-  if (getarg(fname, "edit what file :", MAXCHARS) && *fname)
+  if (!getarg(fname, "edit what file :", MAXCHARS) || !*fname)
+    return(NO);
+#ifdef UNIX
+  if (stat(fname, &st) == 0 && (S_ISDIR(st.st_mode) || access(fname, R_OK)))
   {
-    delete_buffer(CurrBuffer->buf_id);  /* free up the space of the old file */
-    CLEAR_STATE(EXITING);
-    init();
+    err("That file can't be read");
+    return(NO);
   }
-  else
-  {
-    while (save_hidden_buffers() == NO)  ;
-    die(1);
-  }
+#endif
+  delete_buffer(CurrBuffer->buf_id);  /* free up the space of the old file */
+  CLEAR_STATE(EXITING);
+  init();
+  return(YES);
 }
 
 
