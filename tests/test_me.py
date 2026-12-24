@@ -1387,6 +1387,16 @@ for name, code, want in (
         if 'window("' in code:
             equal(os.path.exists(d + '/g'), 'close_window("y")' in code)
     TESTS.append(('macro ' + name, f))
+macro('fsubst of UTF-8 text', 't() { fsubst("\\208\\175", "e", 0); gobof(); '
+      'fsubst("a", "\\200\\144\\211", 0); }', 'Яa Яb\n'.encode(), [],
+      b'e\xc8\x90\xd3 eb\n')
+macro('every byte in an argument', 'int i;\nstring s;\n'
+      't() { for (i = 9; i < 256; i++) if (i != 10 && i != 92 && i != 38) '
+      's = strcat(s, chr(i)); fsubst("two", s, 0); }', A, [],
+      A.replace(b'two', bytes(i for i in range(9, 256) if i not in (10, 92, 38))))
+macro('longest argument', 'string s;\nt() { s = repstr("k", 1023); '
+      'fsubst("two", s, 0); goline(4); insert("|"); goline(repstr("3", 30)); }', A, ['X'],
+      b'one\n' + b'k' * 1023 + b'\nthree\n|Xour\nfive\n')
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

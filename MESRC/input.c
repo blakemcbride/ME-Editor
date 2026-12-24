@@ -31,6 +31,7 @@ int  MAXBP;      /* max memory allocated to getbuf */
 int  bp = -1;    /* current position in getbuf     */
 
 int  LastKeyPressed;
+char KeyIsArg = NO;             /* was the last key a character of an argument? */
 char GetRawInput = NO;
 
 extern char CAPTURING;    /* TRUE if capture keystrokes for a macro */
@@ -59,6 +60,13 @@ pascal nungetc(c)
   put_back(c & 0xFF);
 }
 
+/* UngetKey - puts back the key which ngetc() has just returned */
+pascal UngetKey(c)
+  int  c;
+{
+  put_back((c & 0xFF) | (KeyIsArg ? ARGKEY : 0));
+}
+
 /* nungets - pushes a string back onto the input stack */
 pascal nungets(s)
   register UCHAR *s;
@@ -79,9 +87,13 @@ pascal PushArg(s)
     put_back(ARGKEY | (s[i] & 0xFF));
 }
 
-/* EndArg - the one character we needed has been read, so drop the '\r' */
-pascal EndArg()
+/* EndArg - what we needed has been read, so drop the '\r' behind it, and */
+/*   also what is left of the argument if 'all' is YES                    */
+pascal EndArg(all)
+  int  all;
 {
+  while (all && bp >= 0 && (getbuf[bp] & ARGKEY))
+    bp--;
   if (bp >= 0 && (getbuf[bp] & ARGEND))
     bp--;
 }
@@ -108,8 +120,12 @@ pascal ngetc()
   extern char OnStatusLine;
 
   /* See if there are characters in the internal character buffer   */
+  KeyIsArg = NO;
   if (bp >= 0)
+  {
+    KeyIsArg = ((getbuf[bp] & ARGKEY) != 0);
     c = getbuf[bp--] & 0xFF;
+  }
 
   /* Nothing in the push-back buffer - wait till a key is pressed!  */
   else

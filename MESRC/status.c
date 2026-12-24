@@ -21,6 +21,7 @@ char OnStatusLine = NO;     /* Turned ON so ngetc() doesn't do backup */
 int  PromptInsmode = -1;    /* insmode before the prompt, -1 if there is none */
 BYTE StatusHelpKey = ALT_H;
                             /*   in the middle of status line input.  */
+extern char KeyIsArg;
 extern char putting;
 extern char WordWrapOn;
 extern char EightBitAccept;
@@ -199,7 +200,7 @@ int pascal choice(msg)
   GetRawInput++;
   message(msg, NO);     /* print the prompting message */
   c = ngetc();          /* get a keystroke */
-  EndArg();
+  EndArg(NO);
 #ifdef PALMER
   if (c == '\r') c = lastchoice;
 #endif
@@ -282,14 +283,14 @@ noarg:
     }
 
     /* If the user hit <ENTER>, then use the default value in arg */
-    if ((c = ngetc()) == '\r')
+    if ((c = ngetc()) == '\r' && !KeyIsArg)
     {
       retcode = GETARG_USEOLD;
       goto bye;
     }
 
 
-    nungetc(c);
+    UngetKey(c);
 
     /* If the user started typing something, then erase the previous arg */
     if (ShowPrompts)
@@ -303,8 +304,11 @@ noarg:
 
 
 edit:
-  for (s = arg;  s < arg+limit && (c = ngetc()) != '\r';  scrnpos(row, col)) 
+  for (s = arg;  s < arg+limit && ((c = ngetc()) != '\r' || KeyIsArg);
+                                                          scrnpos(row, col)) 
   {
+    if (KeyIsArg)                     /* no key, but part of the text */
+      goto typed;
 
     if (c == CTRL_D || c == ESC)      /* ^D means cancel command */
     {
@@ -410,6 +414,7 @@ delete_it:
     {
       if (c == _QUOTE)       /* user may want to put an ESCAPE    */
         c = ngetc();         /*  into the search string           */
+typed:
       if (ShowPrompts)
       {
         if (insmode && *s)   /* inserting? slide the other chars over */
@@ -426,8 +431,8 @@ delete_it:
     }
   } /* for */
 
-  if (num == 1 && c != '\r')
-    EndArg();
+  if (s == arg+limit)       /* full, so the end of an argument was not read */
+    EndArg(num > 1);
 
 bye:
   if (c == '\r' && retcode != GETARG_USEOLD && num > 1)
