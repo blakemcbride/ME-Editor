@@ -2001,7 +2001,8 @@ Sets tab stops, as in \texttt{set\_tabs("9 17 33")}.
 Forward from the cursor, or backward. The cursor goes to the match. Result: the
 position in the line, from 1, or 0 if nothing was found; the cursor then stays. A match at the
 cursor counts, so move on before searching for the same pattern again. An empty string searches for the last pattern,
-and starts behind the cursor.
+and starts behind the cursor. An illegal pattern gives no message in a macro, only 0, as if nothing was found. This is
+so for the next two functions too.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{fsubst}{pattern, text, ask}\\\fnsig{int }{rsubst}{pattern, text, ask}\end{tabular}}]\index{fsubst@\texttt{fsubst}}\index{rsubst@\texttt{rsubst}}
 Replaces from the cursor to the end, or back to the start, of the text. \texttt{ask} is 0 to replace all, and 1 to
 ask the user at every match. In \texttt{text}, \texttt{\&} stands for what was
@@ -2131,7 +2132,7 @@ Both joined. For more than two, \texttt{sprintf} is easier.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{index}{string s, string t}\end{tabular}}]\index{index@\texttt{index}}
 Position of the first \texttt{t} in \texttt{s}, or 0. \texttt{index("hello", "l")} is 3.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{search\_string}{string s, string pattern}\end{tabular}}]\index{searchstring@\texttt{search\_string}}
-The same with a pattern as in Section~\ref{sec:patterns}. \hd{This one counts from 0}, and gives $-1$ if there is no match.
+The same with a pattern as in Section~\ref{sec:patterns}. \hd{This one counts from 0}, and gives $-1$ if there is no match or the pattern is illegal.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{repstr}{string s, int n}\end{tabular}}]\index{repstr@\texttt{repstr}}
 \texttt{s} repeated \texttt{n} times: \texttt{repstr("-", 72)} is a rule.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{ltrim}{string s}\\\fnsig{string }{rtrim}{string s}\end{tabular}}]\index{ltrim@\texttt{ltrim}}\index{rtrim@\texttt{rtrim}}
