@@ -1434,6 +1434,31 @@ macro('goto with a comment and a define', '#define OUT out\nt() { insert("a"); '
       'goto /* x */ OUT; insert("b"); out: insert("c"); }', A, [], b'ac' + A)
 macro('default in capitals', 't() { switch (1) { case 2: insert("a"); '
       'Default: insert("b"); } }', A, [], b'b' + A)
+macro('strings with && || ! and as a subscript', '''int a[3]; string s;
+t() {
+  s = "x"; insert(itoa(s && 1)); insert(itoa("" || 0)); insert(itoa(s != "" && s));
+  insert(itoa("" || s)); insert(itoa(!s)); insert(itoa(!""));
+  a[1] = 4; a[2] = 5; s = "2"; insert(itoa(a[s])); a["3"] = 6; insert(itoa(a[3]));
+}''', A, [], b'10110156' + A)
+for n, code in (('-', 's = -s'), ('~', 'n = ~s'), ('+', 'n = s + 1'), ('*', 'n = 2 * s'),
+                ('+ long', 'l = 1; l = l + s')):
+    macro('operator on a string ' + n, 'int n; long l; string s;\nt() { s = "a"; '
+          + code + '; }', A, [' ', 'X'], b'X' + A[1:], 'can only be used on numbers')
+for code in ('strlen(&x)', 'sprintf("%d", &x)', 'gobof(&x)'):
+    macro('address given to ' + code, 'int x;\nt() { ' + code + '; }', A, [' ', 'X'],
+          b'X' + A[1:], 'given an address')
+macro('shifts by too much', '''int m; long l, n;
+s(x) { insert(sprintf("%d ", x)); }
+t() {
+  m = -8; l = 1; n = -1;
+  s(1 << 31 >> 31); s(1 << 32); s(1 << -1); s(8 >> 32); s(m >> 1); s(m >> 40); s(m >> -1);
+  s(l << 64); s(n >> 64); s(n << 64); s(l << 62 >> 62);
+}''', A, [], b'-1 0 0 0 -4 -1 -1 0 -1 0 1 ' + A)
+macro('unsigned long stays unsigned', '''long l; unsigned long u; int n;
+t() {
+  l = -1; u = l; insert(itoa(u > 0)); l = u; insert(itoa(l < 0));
+  u = -5; insert(itoa(u > 0)); n = u; n = -1; insert(itoa(n < 0));
+}''', A, [], b'1111' + A)
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

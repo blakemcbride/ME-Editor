@@ -6,6 +6,8 @@
 #include "defs.h"
 #include <setjmp.h>
 
+#define MAXWIDTH  100000000     /* the largest array which maccomp allows */
+
 char *InFilePtr = NULL;
 int  MacroFd;
 #ifdef UNIX
@@ -108,6 +110,12 @@ PROGDEF *pascal read_prog(macname, f)
 
     n_read(&sym->type, sizeof(sym->type));
     n_read(&sym->array_width, sizeof(sym->array_width));
+#ifdef UNIX
+    if (sym->array_width < 0 || sym->array_width > MAXWIDTH)
+      bad_macro();
+#endif
+    sym->is_long     = (sym->type == LVAR);
+    sym->is_unsigned = (sym->type == ULVAR);
 
     if (sym->type == NUMBER || sym->type == NVAR || sym->type == UNVAR)
     { /* numerical variable */

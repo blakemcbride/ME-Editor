@@ -159,6 +159,8 @@ pascal do_args(funccode, nargs)
   for (i=nargs-1, atype=prim->argtype+i;  i >= 0;  i--, atype--)
   {
     d = pop();		    /* pointer to the next argument on the stack */
+    if (d->type == ADDR)
+      execerror("Only a C function can be given an address");
 
     /* If the argument on the stack is not of the expected type, convert */
     if (!is_varargs  &&  (type = d->type) != *atype)
@@ -226,6 +228,8 @@ pascal do_edfunc(funccode, nargs)
   while (nargs--)
   {
     d = pop();			/* get an argument off the stack */
+    if (d->type == ADDR)
+      execerror("Only a C function can be given an address");
     if (d->type == NUMBER)	/* we have a numerical arg */
     {
       sprintf(nbuf, "%d", d->u_num.nval);

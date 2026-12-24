@@ -1572,9 +1572,10 @@ left to right, except for the last row.
   the right side must not run, use a second \texttt{if}.
 \item Comparisons work on numbers and on strings. Strings are compared by the codes of their characters, so
   \texttt{"Z" < "a"} is true. If one side is a number and the other a string, they are compared as strings.
-\item The other operators work on numbers only. Used on a string they stop the macro
-  with \scr{stack underflow}; this holds for \texttt{\&\&} and \texttt{||} too, so write
-  \texttt{s != "" \&\& n}.
+\item The other operators work on numbers only. Used on a string they stop the macro with
+  \scr{That operator can only be used on numbers}.
+\item Shifting by a negative number, or by as many bits as the value has or more, shifts everything out: the result
+  is 0, or $-1$ for \verb|>>| on a negative number.
 \item There is no \texttt{?:} and no comma operator.
 \end{itemize}
 
@@ -1854,7 +1855,9 @@ These stop the macro. What it did so far remains, and can be undone.
 \scr{function x not found} & A misspelled name, or a file that is not loaded.\\
 \scr{wrong number of arguments to a primitive} & See the function in Section~\ref{sec:prims}.\\
 \scr{Interpeter stack underflow} & A value was needed and there was none: the function or
-  command has no result, or an operator was used on a string.\\
+  command has no result.\\
+\scr{That operator can only be used on numbers} & It was used on a string; see \texttt{atoi}.\\
+\scr{Only a C function can be given an address} & \texttt{\&x} was given to a built-in function or a command.\\
 \scr{Interpreter stack too deep} & Too many unfinished calculations, usually in recursion.\\
 \scr{Macro calls are nested too deep} & A function calls itself without end.\\
 \scr{Recorded keys are nested too deep} & A recording plays itself without end.\\

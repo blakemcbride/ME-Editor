@@ -404,6 +404,42 @@ static char *datum_text(d, nbuf)
   return nbuf;
 }
 
+/* datum_true - a number is true unless it is 0, and a string unless it is "" */
+static int datum_true(d)
+  DATUM *d;
+{
+  return (d->type == NUMBER && d->u_num.nval ||
+          IS_LONG(d) && d->u_num.lval ||
+          d->type == STRING && d->sval && d->sval[0]);
+}
+
+/* datum_index - returns the subscript, which must be 1 or more */
+static int datum_index(d)
+  DATUM *d;
+{
+  int   index;
+
+  index = (d->type == STRING) ? atoi(d->sval) :
+          (d->type == NUMBER) ? d->u_num.nval :
+          (IS_LONG(d) && d->u_num.lval > 0) ?
+                (int) min(d->u_num.lval, 0x7FFFFFFFL) : 0;
+  index_check(index);
+  return index;
+}
+
+/* shift - C does not say what happens if n is negative or too large; here */
+/*   all the bits are shifted out then                                     */
+static long shift(op, a, n, bits, uns)
+  int  op, bits, uns;
+  long a, n;
+{
+  if (n < 0 || n >= bits)
+    return (op == RSHIFT && !uns && a < 0) ? -1 : 0;
+  if (op == LSHIFT)
+    return (long) ((unsigned long) a << n);
+  return (uns) ? (long) ((unsigned long) a >> n) : a >> n;
+}
+
 #ifdef UNIX
 /* long_op - does an operation with at least one long. Returns NO if 'op' */
 /*   isn't one. For the operators with one operand, d1 is the same as d2. */
@@ -449,8 +485,8 @@ static int long_op(op, d1, d2)
         case '&'    :  r = a & b;      break;
         case BITOR  :  r = a | b;      break;
         case BITXOR :  r = a ^ b;      break;
-        case LSHIFT :  r = ua << (b & 63);                       break;
-        case RSHIFT :  r = uns ? ua >> (b & 63) : a >> (b & 63); break;
+        case LSHIFT :
+        case RSHIFT :  r = shift(op, a, b, 64, uns);  break;
         case UNARYMINUS :  r = 0 - ub; break;
         case BITNOT :  r = ~b;         break;
         default     :  return NO;
@@ -495,11 +531,10 @@ DATUM *pascal express(p)
                     {
                       if (sym->array_width)
                       {
-                        int  index = pop()->u_num.nval;
+                        int  index = datum_index(pop());
                         int  width = sym->array_width;
                         int  n;
 
-                        index_check(index);
                         n = sym->u.narrayval[index>=width?width-1:index-1];
                         push(NUMBER, n, NULL);
                       }
@@ -510,12 +545,11 @@ DATUM *pascal express(p)
                     {
                       if (sym->array_width)
                       {
-                        int  index = pop()->u_num.nval;
+                        int  index = datum_index(pop());
                         int  width = sym->array_width;
                         long l;
                         unsigned long ul;
 
-                        index_check(index);
                         index = (index >= width) ? width-1 : index-1;
                         if (sym->type == ULVAR)
                           push(UNSIGNED+LONG, 0, (char *) sym->u.ularrayval[index]);
@@ -538,11 +572,9 @@ DATUM *pascal express(p)
                     {
                       if (sym->array_width)
                       {
-                        int  index = pop()->u_num.nval;
+                        int  index = datum_index(pop());
                         int  width = sym->array_width;
                         char *s;
-
-                        index_check(index);
 
                         s = sym->u.sarrayval[index>=width?width-1:index-1];
                         if (s == NULL)
@@ -562,8 +594,7 @@ DATUM *pascal express(p)
                     {
                       if (op == ADDR2)
                       {
-                        int index = pop()->u_num.nval;
-                        index_check(index);       /* they start at 1 */
+                        int index = datum_index(pop());  /* they start at 1 */
                         index = min(index, sym->array_width) - 1;
                         switch (sym->type)
                         {
@@ -628,9 +659,7 @@ DATUM *pascal express(p)
                     {
                       int rc;
                       d1 = pop();
-                      rc = (d1->type == NUMBER && d1->u_num.nval ||
-                            IS_LONG(d1) && d1->u_num.lval ||
-                            d1->type == STRING && d1->sval && d1->sval[0]);
+                      rc = datum_true(d1);
                       if (op == JZ && rc  ||  op == JNZ && !rc)
                         continue;  /* result of JZ was 1 - don't take jump */
                     }
@@ -712,6 +741,19 @@ DATUM *pascal express(p)
       continue;
     }
 
+    if (op == AND || op == OR || op == NOT)
+    {
+      push(NUMBER, (op == NOT) ? !datum_true(d2) :
+                   (op == AND) ? (datum_true(d1) && datum_true(d2)) :
+                                 (datum_true(d1) || datum_true(d2)), NULL);
+      continue;
+    }
+
+    if (op != ASSIGN_NUM && op != ASSIGN_STR &&
+        op != ASSIGN_NARRAY && op != ASSIGN_SARRAY &&
+        (d1->type != NUMBER || d2->type != NUMBER))
+      execerror("That operator can only be used on numbers");
+
     switch (op)
     {
       case ASSIGN_NUM:
@@ -729,7 +771,7 @@ DATUM *pascal express(p)
       case ASSIGN_NARRAY :
       case ASSIGN_SARRAY :
                   sym = &Symtab2[Prog2[++p]];
-                  set_array_var(sym, d1->u_num.nval, d2);
+                  set_array_var(sym, datum_index(d1), d2);
                   if (d2->type == NUMBER)
                     push(NUMBER, d2->u_num.nval, NULL);
                   else if (IS_LONG(d2))
@@ -766,21 +808,6 @@ DATUM *pascal express(p)
                   push(NUMBER, -(d2->u_num.nval), NULL);
                   break;
 
-      case AND  :
-                  if (ops_are_numeric)
-                    push(NUMBER, d1->u_num.nval && d2->u_num.nval, NULL);
-                  break;
-      case OR   :
-                  if (ops_are_numeric)
-                    push(NUMBER, d1->u_num.nval || d2->u_num.nval, NULL);
-                  break;
-      case NOT  :
-                  if (d2->type == NUMBER)
-                    push(NUMBER, !(d2->u_num.nval), NULL);
-                  else if (d2->type == STRING)
-                    push(NUMBER, !(d2->sval[0]), NULL);
-                  break;
-
       case '&'  :
                   if (ops_are_numeric)
                     push(NUMBER, d1->u_num.nval & d2->u_num.nval, NULL);
@@ -799,11 +826,13 @@ DATUM *pascal express(p)
 
       case LSHIFT:
                   if (ops_are_numeric)
-                    push(NUMBER, d1->u_num.nval << d2->u_num.nval, NULL);
+                    push(NUMBER, (int) shift(op, (long) d1->u_num.nval,
+                                 (long) d2->u_num.nval, 32, NO), NULL);
                   break;
       case RSHIFT:
                   if (ops_are_numeric)
-                    push(NUMBER, d1->u_num.nval >> d2->u_num.nval, NULL);
+                    push(NUMBER, (int) shift(op, (long) d1->u_num.nval,
+                                 (long) d2->u_num.nval, 32, NO), NULL);
                   break;
 
       default   :
@@ -831,6 +860,7 @@ SYMBOL *pascal setvar(sym, d)
       if (sym->type == ULVAR || sym->type == LVAR)
       {
         sym->u.ulval = (unsigned long) d->u_num.nval;
+        sym->type = (sym->is_unsigned) ? ULVAR : LVAR;
       }
       else
       {
@@ -847,11 +877,11 @@ SYMBOL *pascal setvar(sym, d)
       break;
     case LONG   :
       sym->u.lval = d->u_num.lval;
-      sym->type   = LVAR;
+      sym->type   = (sym->is_unsigned) ? ULVAR : LVAR;
       break;
     case UNSIGNED+LONG   :
       sym->u.ulval = d->u_num.ulval;
-      sym->type   = ULVAR;
+      sym->type   = (sym->is_long) ? LVAR : ULVAR;
       break;
     case ADDR :
       sym->u.sval = d->u_num.aval;
@@ -871,8 +901,6 @@ SYMBOL *pascal set_array_var(sym, index, d)
 
   if (!width)
     execerror("Array assignment to a non-array");
-
-  index_check(index);
 
   if (index >= width)
     index = width;

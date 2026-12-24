@@ -66,6 +66,8 @@ typedef struct _symbol
 #define GLOBAL 1
 #define PARAM  2
   int  array_width;     /* if this is an array, this is the # of elements */
+  char is_long;         /* declared as long, or as unsigned long; the type  */
+  char is_unsigned;     /*   changes with the value                         */
   union             /* The value of the variable or literal */
   {
     int  nval;
