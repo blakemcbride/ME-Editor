@@ -2079,6 +2079,16 @@ for name, line, keys, want in (
 macro('backspace in free space', 't() { setcol(10); backspace(); insert(itoa(currcol())); }',
       A, [], b'one     9' + A[3:])
 
+AZ = b'abcdefghijklmnopqrstuvwxyz\n'
+macro('backspace with a count',
+      't() { setcol(20); setcount(3); backspace(); insert("|"); backspace(); }',
+      AZ, [], b'abcdefghijklmntuvwxyz\n')
+macro('backspace with a count, and undo',
+      't() { setcol(20); setcount(3); backspace(); }', AZ, [UNDO] * 3, AZ)
+macro('backspace with a count joins lines',
+      't() { goline(3); setcol(2); setcount(3); backspace(); }', A, [],
+      b'one\ntwhree\nfour\nfive\n')
+
 
 def main():
     words = sys.argv[1:]

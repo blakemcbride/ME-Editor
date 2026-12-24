@@ -167,6 +167,9 @@ pascal DeleteChar()
 pascal Backspace()
 {
   register count = GlobalCount;
+  int      savecount = GlobalCount;
+
+  GlobalCount = 1;  /* for DeleteChar() */
 
   while (count-- > 0)
   {
@@ -191,6 +194,7 @@ pascal Backspace()
       UndoDelete(CurrBuffer, currlinenum, scr_col, "\n", 1);
     }
   }
+  GlobalCount = savecount;              /* it holds for the whole macro */
 }
 
 
