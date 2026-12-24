@@ -1246,6 +1246,9 @@ def _(d):
     equal(m.keys(' ', EXIT).end(), 0)
 
 
+macro('buffer after an error', 't() { setcurrbuf(create_buffer("zz")); '
+      'insert("Q"); set_buffer_modified(currbuf(), 0); nosuch(1); }', A,
+      [' ', 'X'], b'X' + A[1:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

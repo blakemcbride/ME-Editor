@@ -220,6 +220,13 @@ pascal InterpReset()
   GlobalCount = 1;              /* the next key must not be repeated */
   memset(HookBusy, NO, sizeof(HookBusy));
   CurrHook = -1;
+
+  /* The user must not type into a buffer which is not on the screen */
+  if (CurrWindow && CurrWindow->buffer && CurrBuffer != CurrWindow->buffer)
+  {
+    CurrWindow->buffer->window = CurrWindow;
+    set_currbuf(CurrWindow->buffer->buf_id);
+  }
 }
 
 /* do_maccall - called by express() when a macro calls another macro */
