@@ -90,12 +90,17 @@ LINE *pascal getnext(line, count)
 }
 
 
+#define MAXINT  ((int) (~0U >> 1))
+
+/* ntopow2 - gives a power of 2 which is larger than n */
 int pascal ntopow2(n)
   int n;
 {
   register int space;
 
-  for (space = 8;  space <= n;  space <<= 1)  ;
+  for (space = 8;  space <= n;  space <<= 1)
+    if (space > MAXINT / 2)             /* twice as much would overflow */
+      return(MAXINT);
   return(space);
 }
 
