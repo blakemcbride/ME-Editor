@@ -51,6 +51,8 @@ int    MatchedCursorPos;
 HANDLE hEndingLine;
 static char *PatLimit;         /* the compiled pattern must stay below this */
 static int GroupLevel;         /* how many '{' are open while compiling */
+static int PatGroups;          /* how many \(...\) the compiled pattern has */
+static int PatternGroups = 0;  /* the same for Pattern */
 static char PatternCase = NO;  /* case_ignored when Pattern was compiled */
 
 
@@ -61,6 +63,7 @@ static char PatternCase = NO;  /* case_ignored when Pattern was compiled */
 char   brace_stack[MAXBRACES];
 int    braslist[MAXBRACES];
 int    braelist[MAXBRACES];
+static HANDLE brasline[MAXBRACES], braeline[MAXBRACES];  /* and in which line */
 
 #ifndef NEWGREP
 #define MAXALTS 9
@@ -223,6 +226,15 @@ int pascal matchaline(line, pos, pat, dir)
 
 static int EolMatched = NO;     /* did the last match look at the line's end? */
 
+/* clear_groups - forgets what the \(...\) matched, maybe in another line */
+static clear_groups()
+{
+  memset(braslist, 0, sizeof(braslist));
+  memset(braelist, 0, sizeof(braelist));
+  memset(brasline, 0, sizeof(brasline));
+  memset(braeline, 0, sizeof(braeline));
+}
+
 /* match_one_line - tries to find at match just in one line starting at col */
 int pascal match_one_line(lin, col, endcol, pat, dir)
   register char *lin, *pat;
@@ -264,6 +276,7 @@ int pascal match_one_line(lin, col, endcol, pat, dir)
 #ifdef NEWGREP
     hEndingLine = hStartLine;   /* a failed match may have changed it */
     EolMatched = NO;
+    clear_groups();
     if ((result = amatch(lin, col, pat, 0)) >= 0)
 #else
     AltIndex = 0;
@@ -283,6 +296,7 @@ int pascal match_one_line(lin, col, endcol, pat, dir)
   if (dir && col >= 0)
   {
     EolMatched = NO;
+    clear_groups();
     if ((result = amatch(lin, col, pat, 0)) >= 0 && EolMatched)
     {
       *endcol = result;
@@ -404,20 +418,30 @@ int pascal omatch(lin, i, pat, j)
 #endif
     case STARTBRACE :
                 braslist[next_patc] = i;
+                brasline[next_patc] = hEndingLine;
                 bump = 0;
                 break;
     case ENDBRACE :
                 braelist[next_patc] = i;
+                braeline[next_patc] = hEndingLine;
                 bump = 0;
                 break;
     case BRACEREF :
                 start = braslist[next_patc];
                 cnt = braelist[next_patc] - start;
-                if (cnt < 0)
+                if (cnt < 0 || brasline[next_patc] != braeline[next_patc])
                   break;
-                bump = (!(case_ignored ? strnicmp(lin+i, lin+start, cnt)
-                                       : strncmp(lin+i, lin+start, cnt)))
-                       ? cnt : -1;
+                {
+                  char *group = lin;    /* it may be in an earlier line */
+                  if (brasline[next_patc] != hEndingLine)
+                  {
+                    MEM_DEREF_LINE(LINE *pLine, brasline[next_patc]);
+                    MEM_DEREF(group, pLine->text);
+                  }
+                  bump = (!(case_ignored ? strnicmp(lin+i, group+start, cnt)
+                                         : strncmp(lin+i, group+start, cnt)))
+                         ? cnt : -1;
+                }
                 break;
     case SETCURSOR:
                 MatchedCursorPos = i;
@@ -550,6 +574,7 @@ int pascal getpat(pat)
     if (case_prompt && status != GETARG_USEOLD)
       case_ignored = choice("ignore case? (y/n)");
     PatternCase = case_ignored;
+    PatternGroups = 0;
     /* See if pattern has metacharacters. If not, we can do a fast match.*/
     for (s = last_pattern;  *s && !strchr("?+*^$[|\\:", *s);  s++)  ;
     if (PatHasMetachars = (*s != '\0' || case_ignored != NO))
@@ -565,6 +590,9 @@ int pascal getpat(pat)
         err("illegal pattern");
         return(ERR);
       }
+#ifdef NEWGREP
+      PatternGroups = PatGroups;
+#endif
     }
     else
       strcpy(pat, last_pattern);
@@ -584,6 +612,7 @@ char *CompilePattern(char *src, char *dest)
   memset(dest, '\0', MAXPATTERN);
   PatLimit = dest + MAXPATTERN - 64;
   GroupLevel = 0;
+  PatGroups = 0;
   if ((rc = (char *) CompileExpr(&src, dest)) == NULL)
     memset(dest, '\0', MAXPATTERN);
   return rc;
@@ -671,7 +700,8 @@ UCHAR *CompileTerm(startArg, pat, size)
              goto err;
           *pat++ = ENDBRACE;
           *pat++ = *--brstack;
-          closed++;
+          if (++closed > PatGroups)
+            PatGroups = closed;
         }
         else if (c >= '1' && c <= '9')
         {
@@ -1162,6 +1192,23 @@ pascal SubstBackward()
 }
 
 
+/* groups_exist - checks that the pattern has each \1 to \9 in the new text */
+static int groups_exist(sub)
+  char *sub;
+{
+  char msg[50];
+
+  for (  ;  *sub;  sub++)
+    if (*sub == BRACEREF && *++sub >= PatternGroups)
+    {
+      sprintf(msg, "the pattern has no group \\%d", *sub + 1);
+      err(msg);
+      return(NO);
+    }
+  return(YES);
+}
+
+
 /* substitute - driver for the <+SUBST> and <-SUBST> commands */
 pascal substitute(dir)
   int  dir;        /* 1 for forwards, 0 for backwards search       */
@@ -1197,7 +1244,18 @@ pascal substitute(dir)
     ShowPrompts = approval = (*buf != '0');
   }
   else
+  {
+    if (!groups_exist(sub))
+      return;
     approval = choice("approve each change (y/n)");
+  }
+
+  if (Is_Interpreting && !groups_exist(sub))
+  {
+    ShowPrompts = save_showprompts;
+    gen_int_return(0);
+    return;
+  }
 
 #ifdef NEWGREP
   do_sub(dir, lineidx(currentline,scr_col), Pattern, sub, approval, bHasMetas);

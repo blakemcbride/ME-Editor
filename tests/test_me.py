@@ -931,6 +931,19 @@ for pat, sub, text, want in (
          [SUBST, pat + '\r', sub + '\r', 'y', 'y', 'y'], want)
     edit('replacing all empty matches, %s by "%s"' % (pat, sub), text,
          [SUBST, pat + '\r', sub + '\r', 'n'], want)
+K = b'x' + b'K' * 3000 + b'\nabc\n'
+edit('replacing by a group which does not exist', K,
+     [SEARCH, '\\(K\\)\\(K\\)\r', SUBST, 'b\r', '<\\2>\r', ' ', 'X'],
+     b'xX' + K[2:])
+edit('replacing by a group which matched nothing', b'xab\nb\n',
+     [SUBST, '{x\\(a\\)|q}b|b\r', '<\\1>\r', 'n'], b'<a>\n<>\n')
+macro('replacing by a group which does not exist',
+      't() { insert(itoa(fsubst("b", "<\\\\1>", 0))); }',
+      A, ['X'], b'0X' + A[1:])
+macro('replacing with an illegal pattern',
+      't() { fsubst("{b", "abc", 0); insert("Q"); }', A, ['X'], b'QX' + A[1:])
+edit('group from the line before', b'abc\nabd\nxx\nabc\nabc\n',
+     [SEARCH, '^\\(???\\)\\n\\1\r', 'X'], b'abc\nabd\nxx\nXbc\nabc\n')
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '
