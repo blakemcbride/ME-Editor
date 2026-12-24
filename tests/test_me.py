@@ -988,6 +988,16 @@ for name, code, want in (
         ('twice', 'goto b; a: b: c++; if (c < 3) goto a; insert(itoa(c));', b'3'),
         ('in a switch', 'switch (c) { case 0: goto lab; case 1: insert("x"); lab: case 2: insert("y"); }', b'y')):
     macro('label ' + name, 'int c, n;\nt() { %s }' % code, A, [], want + A)
+macro('++ on a string', 'int x;\nt() { x = strcat("abc", "d"); x++; x = 1; insert("Q"); }',
+      A, [' ', 'X'], b'X' + A[1:], "can't be used on a string")
+macro('get_key_assignment without a key',
+      't() { insert(get_key_assignment()); insert(get_key_assignment(4)); }', A, [], b'exit' + A)
+macro('keyboard_push and a recorded key',
+      't() { assign_key("u", "F10"); }\n'
+      'u() { keyboard_push(); assign_key("down", "CTRL-T"); assign_key("up", "CTRL-R"); '
+      'keyboard_pop(1); }', A,
+      [F[4], 'XY', F[4], ' ', '\x1b[1;2S', '\x14', '\x1b', '\x1b[21~', '\x14', '\x14'],
+      b'XYXYXY\ntwo\nthree\nfour\nfive\n')
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

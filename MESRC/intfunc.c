@@ -389,7 +389,7 @@ pascal p_filename(arglist)
 pascal p_get_key_assignment(arglist)
   DATUM *arglist[];
 {
-  push(STRING, 0, keyname(arglist[0]->u_num.nval));
+  push(STRING, 0, (arglist[0]) ? keyname(arglist[0]->u_num.nval) : (UCHAR *) "");
 }
 
 pascal p_get_rawchar(arglist)

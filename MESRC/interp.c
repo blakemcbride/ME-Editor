@@ -542,6 +542,8 @@ DATUM *pascal express(p)
                     sym = &Symtab2[Prog2[++p]];
                     if (sym->array_width)
                       execerror("An array needs a subscript");
+                    if (sym->type == SVAR)
+                      execerror("++ and -- can't be used on a string");
                     if (sym->type == LVAR || sym->type == ULVAR)
                       sym->u.lval += ((op == INC) ? 1 : -1);
                     else

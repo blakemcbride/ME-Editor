@@ -179,7 +179,14 @@ KEYMAP *pascal KeymapCreate(src_keymap)
   if (!src_keymap)
     KeymapSetDefaults(k);
   else
+  {
+    register int i;
     memcpy(k->keys, src_keymap->keys, sizeof(k->keys));
+    /* AssignKey() frees the text, so each keymap needs its own */
+    for (i = 0;  i < MAXKEYS;  i++)
+      if (k->keys[i].keytype == KEY_TEXTMAC)
+        k->keys[i].uaction.textmacro = strsave(k->keys[i].uaction.textmacro);
+  }
 
   if (CurrKeymap == NULL)
     CurrKeymap = k;      
@@ -333,6 +340,10 @@ int pascal KeymapPop(destroy_currmap)
 /*
       Keymaps[k->keymapID = CurrKeymap->keymapID] = k;
 */
+      int i;
+      for (i = 0;  i < MAXKEYS;  i++)
+        if (CurrKeymap->keys[i].keytype == KEY_TEXTMAC)
+          free(CurrKeymap->keys[i].uaction.textmacro);
       Keymaps[CurrKeymap->keymapID] = NULL;
       free((char *) CurrKeymap);        /* release the memory */
     }
