@@ -2893,6 +2893,12 @@ search_strings('large groups', (
     ('abc', '{' * 5 + SETS * 40 + '|abc' + '}' * 5, 0), ('abc', '{' + ':l' * 70 + '|abc}', 0), ('abc', '{' + ':l' * 100 + '|abc}', -1)))
 
 
+macro('key codes which no key has',
+      """t() { int n; n = assign_key("t", 300); insert(itoa(n)); insert(get_key_assignment(300)); insert(get_key_assignment(453));
+  insert(get_key_assignment(-59)); insert(get_key_assignment(0)); insert(get_key_assignment(44)); }""",
+      A, [','], b'0self_insert,' + A[1:])
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

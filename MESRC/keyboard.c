@@ -432,8 +432,8 @@ pascal p_assign_key(arglist)
     if (arglist[i]->type == STRING)
       k = KeynameToInt(arglist[i]->sval);
     else
-      k = arglist[i]->u_num.nval & 0xFF;
-    if (k <= 0 || i >= sizeof(keys))    /* there is no such key */
+      k = arglist[i]->u_num.nval;
+    if (k <= 0 || k > 0xFF || i >= sizeof(keys))    /* there is no such key */
     {
       push(NUMBER, 0, NULL);
       return;

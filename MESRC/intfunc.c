@@ -455,8 +455,8 @@ pascal p_get_key_assignment(arglist)
 
   if (arglist[0])               /* a string is the name of a key */
     key = (arglist[0]->type == STRING) ? KeynameToInt(arglist[0]->sval)
-                                       : arglist[0]->u_num.nval & 0xFF;
-  push(STRING, 0, (key > 0) ? keyname(key) : (UCHAR *) "");
+                                       : arglist[0]->u_num.nval;
+  push(STRING, 0, (key > 0 && key <= 0xFF) ? keyname(key) : (UCHAR *) "");
 }
 
 pascal p_get_rawchar(arglist)
