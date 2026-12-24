@@ -654,7 +654,7 @@ pascal p_setcol(arglist)
 pascal p_setcount(arglist)
   DATUM *arglist[];
 {
-  GlobalCount = arglist[0]->u_num.nval;
+  GlobalCount = max(arglist[0]->u_num.nval, 0);
 }
 
 pascal p_setprompt(arglist)

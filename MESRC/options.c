@@ -286,7 +286,7 @@ pascal decode_options(line)
   if (!strcmp(param, "tb") && !isdigit(c))
     nval = (c) ? c : ' ';
     
-  change_option(param, nval);
+  return change_option(param, nval);
 }
 
 pascal change_option(param, nval)

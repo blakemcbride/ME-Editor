@@ -1642,7 +1642,7 @@ name(param1, param2)
 \item \hd{A function used in an expression must return a value.} If it
   ends without \texttt{return e}, the macro stops with \scr{stack underflow} or uses a
   wrong value. A result that is not used is dropped.
-\item If a file defines a function twice, the second is used, without a message.
+\item A file cannot define a function twice; the compiler says \scr{function x is defined twice}.
 \end{itemize}
 
 \subsection*{Recursion}\index{recursion}
@@ -2055,7 +2055,7 @@ the column reached.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{is\_bol}{}\\\fnsig{int }{is\_eol}{}\end{tabular}}]\index{isbol@\texttt{is\_bol}}\index{iseol@\texttt{is\_eol}}
 Is the cursor at the start, end of the line?
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{is\_bof}{}\\\fnsig{int }{is\_eof}{}\end{tabular}}]\index{isbof@\texttt{is\_bof}}\index{iseof@\texttt{is\_eof}}
-Is it on the first, last line? The column does not matter.
+Is it at the start of the text (line 1, column 1), or behind the last character of the last line?
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{save\_position}{}\\\fnsig{}{restore\_position}{}\end{tabular}}]\index{saveposition@\texttt{save\_position}}\index{restoreposition@\texttt{restore\_position}}
 Remember the cursor on a stack, and return to the last one remembered. They may be nested. They are
 right even if lines before the position were deleted or inserted. Without a saved position nothing happens.

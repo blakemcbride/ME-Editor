@@ -1143,10 +1143,21 @@ edit('rectangle written to a file keeps the type of the pick buffer', TEN,
 @test('tabs in another window than the current one')
 def _(d):
     open(d + '/f', 'wb').write(b'a\tb\n' + b'x' * 203 + b'\n')
-    m = Me(['f'], d).keys(alt('o'), 'ta 7\r', '\x1b', alt('2'), '\r', DOWN, END)
+    m = Me(['f'], d).keys(alt('o'), 'ta 7\r', '\x04', alt('2'), '\r', DOWN, END)
     n = len(m.out)
     m.keys(alt('r'))                    # which must not change the screen
     equal(m.out[n:], b'')
+    m.p.kill()
+    m.end()
+
+
+@test('bad option')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    m = Me(['f'], d).keys(alt('o'), 'ta 4\r')
+    equal('bad option' in m.text(), False)
+    m.keys('zz 4\r')
+    equal('bad option' in m.text(), True)
     m.p.kill()
     m.end()
 
