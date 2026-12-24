@@ -319,7 +319,7 @@ LabelCleanup()
   {
     if (p->addr == -1)
     {
-      char msg[80];
+      char msg[MAXCHARS + 40];
       sprintf(msg, "Undefined label %s", p->labelname);
       execerror(msg);
     }
@@ -1300,11 +1300,8 @@ case 53:{ LoopLevel++;  LoopDepth++; } break;
 case 54:{
             SWITCHSTMT *oldsw;
 
-            if (Prog[Prog_sp - 1] != JMP)     /* jump around the dispatcher */
-            {
-              addbreak(code(JMP));
-              code(0);
-            }
+            addbreak(code(JMP));        /* jump around the dispatcher */
+            code(0);
             Prog[yypvt[-3] + 1] = Prog_sp;     /* resolve the jump to dispatcher */
             generate_cases();
             resolve_breaks();
@@ -1348,7 +1345,7 @@ case 63:{
            } break;
 case 64:{
               LABELINFO *p;
-              char buf[80];
+              char buf[MAXCHARS];
               nungetc(get_alpha_token(buf));
               code(JMP);
               if ((p = LabelLookup(buf)) == NULL)

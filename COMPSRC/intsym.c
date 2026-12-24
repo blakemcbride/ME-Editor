@@ -207,6 +207,12 @@ inst_macdef(symindex, nparams)
   char msg[MAXCHARS + 40];
   int  i;
 
+  if (strlen(Symtab[symindex].name) >= sizeof(p->name))
+  {
+    sprintf(msg, "the function name %s is too long", Symtab[symindex].name);
+    execerror(msg, NULL);
+  }
+
   for (i = 0;  i < LastProg;  i++)
     if (!strncmp(Programs[i].name, Symtab[symindex].name,
                                               sizeof(Programs[i].name) - 1))

@@ -1035,6 +1035,33 @@ def _(d):
     equal(got, open(d + '/f', 'rb').read())
 
 
+compiler('long name after goto', 't()\n{\n  goto %s;\n}\n' % ('x' * 900),
+         'T(4) : Undefined label ' + 'x' * 900, 1)
+compiler('number too large', 't()\n{\n  insert(3000000000);\n}\n',
+         'T(3) : the number 3000000000 is too large', 1)
+compiler('hexadecimal number too large', 't()\n{\n  insert(0x100000000);\n}\n',
+         'T(3) : the number 0x100000000 is too large', 1)
+macro('largest numbers', 't() { insert(sprintf("%d %d %d %d", 2147483647, -2147483648, 0xffffffff, 00012)); }',
+      A, [], b'2147483647 -2147483648 -1 12' + A)
+compiler('function name too long', 'a234567890123456789012()\n{\n}\n',
+         'T(3) : the function name a234567890123456789012 is too long', 1)
+macro('longest function name', 'a23456789012345678901() { insert("Q"); }\nt() { a23456789012345678901(); }',
+      A, [], b'Q' + A)
+
+
+@test('maccomp disk full')
+def _(d):
+    open(d + '/T', 'w').write('t() { }\n')
+    os.symlink('/dev/full', d + '/T.exm')
+    r = subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
+                       capture_output=True, text=True, timeout=10)
+    equal([r.returncode, "Can't write the output file" in r.stdout], [1, True])
+
+
+# The jump back of this while has 277 as its address, which is also the code of JMP
+macro('switch which ends with the address 277',
+      't() { int i, n; %s i++; switch (1) { case 1: while (i) { i = 0; n++; if (n > 9) return; } } '
+      'insert(itoa(n)); }' % ('i; ' * 88), A, [], b'1' + A)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

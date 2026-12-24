@@ -277,7 +277,15 @@ getnum:
     }
     *p = '\0';
     nungetc(c);
-    num = (ishex) ? xtoi(buf) : atoi(buf);
+    /* 2147483648 is allowed as it is needed with a minus */
+    for (p = buf;  *p == '0' && p[1];  p++)  ;
+    if (ishex ? strlen(p) > 8 : strlen(p) > 10 || strtoul(p, NULL, 10) > 2147483648UL)
+    {
+      char msg[MAXCHARS + 40];
+      sprintf(msg, "the number %s%s is too large", (ishex) ? "0x" : "", buf);
+      execerror(msg, NULL);
+    }
+    num = (ishex) ? xtoi(buf) : (int) strtoul(buf, NULL, 10);
 
 n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
       YYLVAL = install(NULL, NUMBER, num, NULL);

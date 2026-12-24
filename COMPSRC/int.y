@@ -286,11 +286,8 @@ switch  : $switch '{' caselist '}'
           {
             SWITCHSTMT *oldsw;
 
-            if (Prog[Prog_sp - 1] != JMP)     /* jump around the dispatcher */
-            {
-              addbreak(code(JMP));
-              code(0);
-            }
+            addbreak(code(JMP));        /* jump around the dispatcher */
+            code(0);
             Prog[$1 + 1] = Prog_sp;     /* resolve the jump to dispatcher */
             generate_cases();
             resolve_breaks();
@@ -359,7 +356,7 @@ switchval: NUMBER
 goto    :  GOTO
            {
               LABELINFO *p;
-              char buf[80];
+              char buf[MAXCHARS];
               nungetc(get_alpha_token(buf));
               code(JMP);
               if ((p = LabelLookup(buf)) == NULL)
@@ -718,7 +715,7 @@ LabelCleanup()
   {
     if (p->addr == -1)
     {
-      char msg[80];
+      char msg[MAXCHARS + 40];
       sprintf(msg, "Undefined label %s", p->labelname);
       execerror(msg);
     }

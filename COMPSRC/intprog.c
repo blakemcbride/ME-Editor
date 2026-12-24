@@ -166,6 +166,16 @@ yyyerror(errmsg)
 }
 
 
+static int WriteFailed = NO;
+
+static put_out(fd, buf, len)
+  int  fd, len;
+  char *buf;
+{
+  if (write(fd, buf, len) != len)
+    WriteFailed = YES;
+}
+
 /* write_prog - writes out the executable intermediate code to an .exm file */
 write_prog(outfd)
   int outfd;
@@ -177,72 +187,75 @@ write_prog(outfd)
   int    magic = MAGIC_21;
 
   /* Write out the 2-byte signature */
-  write(outfd, &magic, sizeof(magic));
+  put_out(outfd, &magic, sizeof(magic));
 
   /* Write out the # of program headers, followed by each header */
-  write(outfd, &LastProg, sizeof(LastProg));
-  write(outfd, &Programs[0], LastProg * sizeof(PROGRAM));
+  put_out(outfd, &LastProg, sizeof(LastProg));
+  put_out(outfd, &Programs[0], LastProg * sizeof(PROGRAM));
 
   /* Write the # of symbols, followed by each symbol. */
-  write(outfd, &Sym_sp, sizeof(Sym_sp));
+  put_out(outfd, &Sym_sp, sizeof(Sym_sp));
   for (i = 1;  i < Sym_sp;  i++)
   {
     sym = &Symtab[i];
     if (sym->name)       /* write the symbol name */
     {
       len = strlen(sym->name) + 1;
-      write(outfd, &len, sizeof(len));
-      write(outfd, sym->name, len);
+      put_out(outfd, &len, sizeof(len));
+      put_out(outfd, sym->name, len);
     }
     else
-      write(outfd, &zero, sizeof(zero));
+      put_out(outfd, &zero, sizeof(zero));
 
-    write(outfd, &sym->type, sizeof(sym->type));
-    write(outfd, &sym->array_width, sizeof(sym->array_width));
+    put_out(outfd, &sym->type, sizeof(sym->type));
+    put_out(outfd, &sym->array_width, sizeof(sym->array_width));
 
     switch (sym->type)
     {
       case NUMBER :
       case NVAR   :
-        write(outfd, &sym->u.nval, sizeof(sym->u.nval));
+        put_out(outfd, &sym->u.nval, sizeof(sym->u.nval));
         break;
       case UNVAR  :
-        write(outfd, &sym->u.unval, sizeof(sym->u.unval));
+        put_out(outfd, &sym->u.unval, sizeof(sym->u.unval));
         break;
       case LVAR   :
-        write(outfd, &sym->u.lval, sizeof(sym->u.lval));
+        put_out(outfd, &sym->u.lval, sizeof(sym->u.lval));
         break;
       case ULVAR  :
-        write(outfd, &sym->u.ulval, sizeof(sym->u.ulval));
+        put_out(outfd, &sym->u.ulval, sizeof(sym->u.ulval));
         break;
       case STRING :
       case SVAR   :
         if (sym->u.sval)
         {
           len = strlen(sym->u.sval) + 1;
-          write(outfd, &len, sizeof(len));
-          write(outfd, sym->u.sval, len);
+          put_out(outfd, &len, sizeof(len));
+          put_out(outfd, sym->u.sval, len);
         }
         else
-          write(outfd, &zero, sizeof(zero));
+          put_out(outfd, &zero, sizeof(zero));
         break;
 #ifdef STRUCT
       case STRUCT :
-        write(outfd, &sym->u.record_end, sizeof(int));
+        put_out(outfd, &sym->u.record_end, sizeof(int));
         break;
 #endif
     } /* switch */
   } /* for */
 
   /* Write out the # of elements in the Program, followed by the Program */
-  write(outfd, &Prog_sp, sizeof(Prog_sp));
-  write(outfd, &Prog[0], Prog_sp * sizeof(PROG));
+  put_out(outfd, &Prog_sp, sizeof(Prog_sp));
+  put_out(outfd, &Prog[0], Prog_sp * sizeof(PROG));
   if (dumpsyms)
   {
     dump_prog();
     dump_symbols();
   }
-  close(outfd);
+  if (close(outfd) < 0)
+    WriteFailed = YES;
+  if (WriteFailed)
+    execerror("Can't write the output file", NULL);
 }
 
 char *drop_extension(fname)
