@@ -26,6 +26,11 @@ int LoopLevel = 0;     /* current level of loop nesting (for breaks)   */
 int LoopDepth = 0;     /* the same without switches (for continues)    */
 int ParseState = 0;
 
+/* The parser keeps a chain of "else if" and the cases of a switch there */
+#ifdef UNIX
+#define YYMAXDEPTH      10000
+#endif
+
 SWITCHSTMT *CurrSwitch;
 
 %}
@@ -549,7 +554,11 @@ setup_call()
 }
 
 
+#ifdef UNIX
+#define MAXBREAKS	5000
+#else
 #define MAXBREAKS	128
+#endif
 
 int  brsp = 0;
 struct

@@ -751,6 +751,12 @@ t() {
     insert("X");
   }
 }''', A, [], b'1.--X3.--X' + A)
+macro('long else if chain', 'int i;\nt() { i = 900; ' + 'else '.join(
+    'if (i == %d) insert("%d");\n' % (n, n) for n in range(1000)) + ' }',
+      A, [], b'900' + A)
+macro('long switch', 'int i;\nt() { i = 900; switch (i) {\n' + ''.join(
+    'case %d: insert("%d"); break;\n' % (n, n) for n in range(1000)) + ' } }',
+      A, [], b'900' + A)
 macro('decimal codes', 't() { insert("\\065\\66\\0067x\\0689\\2551"); '
       'insert(chr(\'\\065\')); insert(itoa(\'\\0\')); insert("\\65"); }',
       A, [], b'ABCxD9\xff1A0A' + A)
