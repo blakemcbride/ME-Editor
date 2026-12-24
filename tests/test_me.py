@@ -2751,6 +2751,10 @@ for typ in 'int', 'long', 'string':
 macro('address in a variable', 'int x;\nt() { int p; p = &x; insert(p == &x); }', A, [], b'1' + A)
 
 
+macro('ltrim', 't() { insert(ltrim("  a b ")); insert(ltrim(" \\t")); insert(ltrim("c")); '
+      'insert(ltrim(strcat(repstr(" ", 300), "0123456789"))); }', A, [], b'a b c0123456789' + A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

@@ -569,7 +569,7 @@ pascal p_ltrim(arglist)
   char *str = arglist[0]->sval;
 
   for (s = str;  *s && isspace(*s);  s++) ;
-  strcpy(str, s);
+  memmove(str, s, strlen(s) + 1);       /* strcpy() must not overlap */
   push(STRING, 0, str);
 }
 
