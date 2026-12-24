@@ -60,13 +60,13 @@ do_comment()
       save_position();
       /* move the cursor left until we reach a non-blank column */
       left();
-      while (currchar() == ' ' && !isbol())
+      while (currchar() == ' ' && !is_bol())
         left();
       textcol = currcol();      /* save the column # of the last char */
       restore_position();
       
       /* Delete leftwards until we reach the starting column */
-      while (startcol > textcol + 3 && startcol > CurrentColumn)
+      while (startcol > textcol + 3 && startcol > CommentColumn)
       {
         backspace();
         startcol--;
@@ -79,12 +79,13 @@ do_comment()
     cl = currline();               /* make a copy of the current line*/
     if (substr(cl, strlen(cl), 1) == " ")
     {
-      rtrim(cl);                   /* get rid of the trailing blanks */
+      cl = rtrim(cl);              /* get rid of the trailing blanks */
       gobol();                     /*  on the current line           */
       deleol();
       insert(cl);
     }
     
+    goeol();
     if (currcol() < CommentColumn) /* move to the comment column */
       setcol(CommentColumn);
     insert("/*  */");              /* put the comment at the end of the ln */

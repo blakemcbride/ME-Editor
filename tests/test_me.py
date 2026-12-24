@@ -2215,6 +2215,16 @@ shows('Enter chooses a file', 'HELPME', [alt('h'), DOWN, ENTER], 'the third', {
     'help.mnu': b'MENU m 3, 10, 9, 40\n{\n  First ->show_file f2\n  Second ->show_file f3\n}\n',
     'f2': b'the second\n', 'f3': b'the third\n'})
 
+sample('a comment moves to the left', 'COMMENTS', b'   x = 1;' + b' ' * 60 + b'/* far */\n',
+       [alt('c')], b'   x = 1;' + b' ' * 45 + b'/* far */\n')
+sample('all comments are aligned', 'COMMENTS',
+       b'X' * 60 + b'     /* q */\nb /* r */\n/* s */\n', [alt('a')],
+       b'X' * 60 + b'  /* q */\nb' + b' ' * 53 + b'/* r */\n/* s */\n')
+sample('a comment behind blanks', 'COMMENTS', b'X' * 60 + b'   \n', [alt('c'), 'z'],
+       b'X' * 60 + b'/* z*/\n')
+sample('a comment behind a long line', 'COMMENTS', b'X' * 70 + b'\n', [alt('c'), 'z'],
+       b'X' * 70 + b'/* z*/\n')
+
 
 def main():
     words = sys.argv[1:]
