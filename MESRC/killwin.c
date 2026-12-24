@@ -8,17 +8,51 @@
 #define ADJ_UNDER   0x08
 
 
+/* OtherWindow - returns the next window which shows a buffer, or NULL if  */
+/*   there is no other one. The windows which a macro has created have no  */
+/*   buffer until it attaches one, and nobody can go to them until then.   */
+WINDOW *pascal OtherWindow(cw)
+  WINDOW *cw;
+{
+  register WINDOW *w = cw;
+
+  do
+    w = (w->next_window) ? w->next_window : WindowList;
+  while (w != cw && !w->buffer);
+  return (w == cw) ? NULL : w;
+}
+
+/* KillEmptyWindows - removes the windows which do not show a buffer */
+pascal KillEmptyWindows()
+{
+  register WINDOW *w, *savenext;
+
+  for (w = WindowList;  w;  w = savenext)
+  {
+    savenext = w->next_window;
+    if (!w->buffer)
+      UnlinkWindow(w);
+  }
+}
+
 /* WindowRemove - called mainly in the macro language when we want to */
-/*                hide a window given its ID                          */
+/*                hide a window given its ID. The last window with a  */
+/*                buffer must stay. Returns YES if it was removed.    */
 int WindowRemove(id)
   int  id;
 {
   WINDOW *w = find_window(id);
-  if (w)
-  {
-    KillWindow(w);
-    DrawAllWindows();
-  }
+  int    killed;
+
+  if (!w || w->buffer && !OtherWindow(w))
+    return NO;
+  if (CurrWindow)
+    unxplode_win();             /* so that the others are seen again */
+  if (CurrBuffer)
+    save_world(SAVE);
+  killed = KillWindow(w);
+  DrawAllWindows();
+  return killed;
 }
 
 
@@ -47,12 +81,11 @@ int pascal KillWindow(w)
 
   if (ObscureWindow(w, YES))    /* If another window is able to take this */
   {
-    nextw = w->next_window;     /* Get next win before we free() w.       */
+    nextw = OtherWindow(w);     /* Get next win before we free() w.       */
     UnlinkWindow(w);            /* window's place, then unlink the window */
     if (w == CurrWindow)
     {
-      if ((CurrWindow = nextw) == NULL)
-        CurrWindow = WindowList;
+      CurrWindow = nextw;
       if (CurrWindow)           /* We are not deleting the only window.   */
       {
         CurrBuffer = CurrWindow->buffer;
@@ -82,7 +115,7 @@ int pascal ObscureWindow(cw, kill_it)
   /* Go through all the windows finding windows which are adjacent to */
   /* the one we want to kill. Once we find an adj. window, resize it. */
   for (w = WindowList;  w;  w = w->next_window)
-    if (w != cw && AreWindowsAdjacent(cw, w) != NOT_ADJACENT)
+    if (w != cw && w->buffer && AreWindowsAdjacent(cw, w) != NOT_ADJACENT)
     {
       if (kill_it)
       {
@@ -100,6 +133,14 @@ pascal UnlinkWindow(killw)
   register WINDOW *killw;
 {
   register WINDOW *w;
+  register BUFINFO *b = killw->buffer;
+
+  if (b && b->window == killw)  /* the buffer may be in another window too */
+  {
+    for (w = WindowList;  w && (w == killw || w->buffer != b);
+         w = w->next_window)  ;
+    b->window = w;
+  }
 
   if (WindowList == killw) /* Delete the head */
     WindowList = killw->next_window;

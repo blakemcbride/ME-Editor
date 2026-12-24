@@ -136,8 +136,7 @@ pascal exit_split()
 
   /* Set the new Current Window and the new Current Buffer. Do this here  */
   /* before any of the info associated with old window/buffer are free()d */
-  if ((CurrWindow = oldwindow->next_window) == NULL)
-    CurrWindow = WindowList;
+  CurrWindow = OtherWindow(oldwindow);
   SetWindowVisibility(VISIBLE);
   CurrBuffer = CurrWindow->buffer;
   CurrBuffer->window = CurrWindow;
@@ -180,24 +179,13 @@ pascal go_window(mode)
   save_world(SAVE);                   /* save curr window's values   */
 
   if (mode == BELOW)
+    CurrWindow = OtherWindow(oldwindow);
+  else /* ABOVE - the one from which we would come here */
   {
-    if (CurrWindow->next_window)
-      CurrWindow = CurrWindow->next_window;
-    else
-      CurrWindow = WindowList;
-  }
-  else /* ABOVE */
-  {
-    if (CurrWindow != WindowList)
-      for (oldwindow=WindowList; oldwindow->next_window != CurrWindow;
-                                         oldwindow=oldwindow->next_window) ;
-    else
-    {
-      /* go to the last window */
-      for (oldwindow=WindowList; oldwindow->next_window;
-                                         oldwindow=oldwindow->next_window) ;
-    }
-    CurrWindow = oldwindow;
+    register WINDOW *w;
+    for (w = OtherWindow(oldwindow);  OtherWindow(w) != oldwindow;
+                                                         w = OtherWindow(w)) ;
+    CurrWindow = w;
   }
 
   CurrBuffer = CurrWindow->buffer;
@@ -281,7 +269,7 @@ pascal new_currfile(fname)
 
 pascal check_split()
 {
-  if (NumWindows <= 1) {
+  if (!OtherWindow(CurrWindow)) {
     err("There's no other window");
     return(NO);
   }

@@ -278,7 +278,7 @@ pascal SetWindowVisibility(visibility)
   /* Make ALL windows visible or invisible. */
   for (w = WindowList;  w;  w = w->next_window)
   {
-    w->win_visible = visibility;
+    w->win_visible = (visibility && w->buffer);
     w->win_flags &= ~WIN_EXPLODED;
   }
 }

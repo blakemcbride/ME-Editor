@@ -2277,8 +2277,8 @@ Clears the screen; \texttt{refresh()} brings the text back.
 Waits. There are 18 ticks in a second.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{get\_window\_id}{}\\\fnsig{int }{get\_window\_color}{}\end{tabular}}]\index{getwindowid@\texttt{get\_window\_id}}\index{getwindowcolor@\texttt{get\_window\_color}}
 Of the current window.
-\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{remove\_window}{int id}\end{tabular}}]\index{removewindow@\texttt{remove\_window}}
-Removes a window. Its buffer stays.
+\item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{remove\_window}{int id}\end{tabular}}]\index{removewindow@\texttt{remove\_window}}
+Removes a window. Its buffer stays. Result: 1, or 0 if it cannot be removed, as the last one.
 \end{description}
 
 \subsection*{Files}

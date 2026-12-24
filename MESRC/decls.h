@@ -276,6 +276,8 @@ extern  int pascal getshift(void);
 extern  int pascal CheckEnhancedKybd(void);
 
 extern  int pascal KillAllBufferWindows(struct _bufinfo *b);
+extern  struct _window *pascal OtherWindow(struct _window *cw);
+extern  int pascal KillEmptyWindows(void);
 extern  int pascal KillWindow(struct _window *w);
 extern  int pascal ObscureWindow(struct _window *cw,int kill_it);
 extern  int pascal UnlinkWindow(struct _window *killw);

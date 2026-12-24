@@ -402,6 +402,7 @@ pascal usage(fname)
 
 pascal ExitEditor()
 {
+  KillEmptyWindows();
   if (NumWindows > 1)         /* After CTRL-D has been pressed, either     */
     exit_split();             /* kill the current window or return to main */
   else
@@ -410,6 +411,7 @@ pascal ExitEditor()
 
 pascal ReEdit()
 {
+  KillEmptyWindows();
   if (NumWindows <= 1)
     re_editing = YES;
   ExitEditor();

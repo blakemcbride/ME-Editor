@@ -1397,6 +1397,19 @@ macro('every byte in an argument', 'int i;\nstring s;\n'
 macro('longest argument', 'string s;\nt() { s = repstr("k", 1023); '
       'fsubst("two", s, 0); goline(4); insert("|"); goline(repstr("3", 30)); }', A, ['X'],
       b'one\n' + b'k' * 1023 + b'\nthree\n|Xour\nfive\n')
+macro('remove_window of the only window', 't() { insert(itoa(remove_window('
+      'get_window_id()))); create_window(2, 2, 8, 30); insert(itoa('
+      'remove_window(get_window_id()))); insert("Q"); }', A, ['X'], b'00QXne' + A[3:])
+macro('window without a buffer', 't() { create_window(2, 2, 8, 30); nextwindow(); '
+      'insert("Q"); explode_window(); unexplode_window(); }', A,
+      ['\x0e', ' ', '\x10', ' ', 'X'], b'QXne' + A[3:])
+macro('remove_window of a window with text', '''int b, c, w;
+t() {
+  b = currbuf(); c = create_buffer("g"); w = create_window(2, 2, 8, 30);
+  attach_window(w, c); insert("gg\\n"); insert(itoa(remove_window(w)));
+  set_buffer_modified(c, 0); setcurrbuf(c); insert("h"); insert(currline());
+  set_buffer_modified(c, 0); setcurrbuf(b); insert("Q"); insert(itoa(currbuf() == b));
+}''', A, ['X'], b'1Q1Xne' + A[3:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,
