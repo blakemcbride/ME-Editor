@@ -2844,6 +2844,18 @@ for pat, text, want in (
     macro('pattern, file names, %s in %r' % (pat, text), 't() { fsubst("%s", "<&>", 0); }' % pat, text, [], want)
 
 
+# '{' begins a group if there is a '}' for it, whether case is ignored or not
+for pat, text, col in (
+        ('{foo}', b'a {foo} foo\n', 4), ('foo {', b'a foo {\n', 3), ('if (x) {', b'  if (x) {\n', 3),
+        ('{ {b}c', b'bc { bc\n', 4), ('{a|b', b'x b\n', 3), ('{a{}b}c', b'ab a{}bc\n', 4), ('f() {}', b'f() f() {}\n', 5),
+        ('\\{b}', b'a b {b}\n', 5), ('{[}]b}c', b'bc }bc\n', 4), ('{', b'a}{\n', 3), ('x{+', b'x x{{\n', 3)):
+    for case in 0, 1:
+        macro('pattern, braces, %s, ignore_case(%d)' % (pat, case),
+              't() { int n; ignore_case(%d); n = fsearch("%s"); insert(sprintf("%%d %%d ", n, search_string("%s", "%s"))); }'
+              % (case, pat.replace('\\', '\\\\'), text.decode()[:-1], pat.replace('\\', '\\\\')),
+              text, [], text[:col-1] + b'%d %d ' % (col, col-1) + text[col-1:])
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

@@ -1026,7 +1026,7 @@ int pascal getpat(pat)
     PatternCase = case_ignored;
     PatternGroups = 0;
     /* See if pattern has metacharacters. If not, we can do a fast match.*/
-    for (s = last_pattern;  *s && !strchr("?+*^$[|\\:", *s);  s++)  ;
+    for (s = last_pattern;  *s && !strchr("?+*^$[{|\\:", *s);  s++)  ;
     if (PatHasMetachars = (*s != '\0' || case_ignored != NO))
     {
 #ifdef NEWGREP
@@ -1106,6 +1106,31 @@ UCHAR *CompileExpr(startArg, pat)
   NumGroups = maxnum;
   GroupsClosed = allclosed;
   return pat;
+}
+
+
+/* EndOfGroup - finds the '}' for the '{' at s, or returns NULL if it has none */
+static char *EndOfGroup(s)
+  char *s;
+{
+  int  depth = 0;
+
+  for (  ;  *s;  s++)
+    if (*s == '\\' && s[1])
+      s++;
+    else if (*s == '[')                 /* a brace in there is a character */
+    {
+      for (s++;  *s && *s != ']';  s++)
+        if (*s == '\\' && s[1])
+          s++;
+      if (*s == '\0')
+        break;
+    }
+    else if (*s == '{')
+      depth++;
+    else if (*s == '}' && --depth == 0)
+      return s;
+  return NULL;
 }
 
 
@@ -1254,6 +1279,18 @@ UCHAR *CompileTerm(startArg, pat, size)
      case '{'  :
      {
        char *gotoLoc;
+
+       /* Without a '}' it is text, and so is '{}', as both are common in C */
+       if (arg[1] == '}')
+       {
+         *pat++ = CHAR;
+         *pat++ = '{';
+         pps = pat;
+         arg++;
+         goto a;
+       }
+       if (EndOfGroup(arg) == NULL)
+         goto a;
        *pat++ = '{';
        gotoLoc = pat;
        *pat++ = 0;
