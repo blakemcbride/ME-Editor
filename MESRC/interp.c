@@ -140,6 +140,12 @@ pascal interpret(starting_up, pname)
     cmdline[MAXCHARS - 1] = '\0';
   }
 
+  /* env_parse() would take blanks in front for an empty name */
+  for (args = cmdline;  *args == ' ' || *args == '\t';  args++)  ;
+  memmove(cmdline, args, strlen(args) + 1);
+  if (!starting_up && !*cmdline)
+    return;
+
   args = env_parse(cmdline, progname);  /* extract the macro name */
 
   /* If the program was already loaded, then execute it */

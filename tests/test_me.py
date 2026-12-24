@@ -2683,6 +2683,12 @@ for d in 'endif', 'else', 'ifdef X', 'pragma', 'Define A 1':
              'T(2) : unknown directive #' + d.split()[0], 1)
 
 
+for name, call in ('a function', '" g 5"'), ('tabs', '"\\t \\tg 5"'), ('a command', '"  goline 3"'), ('nothing', '"  "'):
+    macro('domacro with blanks in front, ' + name,
+          't() { domacro(%s); insert("|"); }\ng(n) int n; { insert(itoa(n)); }' % call, A, [],
+          {'a command': b'one\ntwo\n|three\nfour\nfive\n', 'nothing': b'|' + A}.get(name, b'5|' + A))
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
