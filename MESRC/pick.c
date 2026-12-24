@@ -86,6 +86,7 @@ pascal pickline(line, count, dflag, copyflag, which)
 {
   HANDLE           cl = line;
   LINENUMBER       cln = currlinenum;
+  int              was_last;
 
   if (is_own_pickbuf(which))
     return;
@@ -103,9 +104,12 @@ pascal pickline(line, count, dflag, copyflag, which)
     {
       UndoDelLine(CurrBuffer, cln, cl);
       /* If we're deleting the last (or only) line, decr the currlinenum */
-      if (cl == lastline && cl != firstline)
+      was_last = (cl == lastline);
+      if (was_last && cl != firstline)
         cln--;
       cl = del_line(cl);
+      if (was_last)             /* cl is now above the deleted line */
+        break;
     }
   }
 

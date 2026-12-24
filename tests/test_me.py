@@ -2055,6 +2055,20 @@ for name, seq in (
         equal(got[1:], got[:1] * 2)
         equal(got[0] != A, True)
 
+# ---------------------------------------------------- counts and free space
+for name, keys, want in (
+        ('last line', [DOWN] * 4 + ['\x1b', '3', DELLINE], b'one\ntwo\nthree\nfour\n'),
+        ('line before it', [DOWN] * 3 + ['\x1b', '9', DELLINE], b'one\ntwo\nthree\n'),
+        ('and undo', [DOWN] * 3 + ['\x1b', '9', DELLINE, UNDO], A),
+        ('and old undo', [DOWN] * 3 + ['\x1b', '9', DELLINE, alt('u')],
+         b'one\ntwo\nfour\nfive\nthree\n')):
+    edit('count beyond the end, ' + name, A, keys, want)
+for command in 'delline', 'cut', 'cut_append':
+    macro('count beyond the end, ' + command,
+          't() { goline(4); setcount(3); %s(); }' % command, A, [], b'one\ntwo\nthree\n')
+macro('count beyond the end, the pick buffer',
+      't() { setcount(99); delline(); undo(); }', A, [], A + b'\n')
+
 
 def main():
     words = sys.argv[1:]
