@@ -1136,8 +1136,8 @@ A function can be run
 \item \hd{by a key}, to which \texttt{assign\_key} (Section~\ref{sec:keynames})
   or \key{Alt-F4} assigned it;
 \item \hd{by name}, with \key{Alt-P}. Arguments may follow the name, separated by blanks:
-  \texttt{times 3 abc} calls \texttt{times(3, "abc")}. An argument that begins with a
-  digit is passed as a number, any other as a string;
+  \texttt{times 3 abc} calls \texttt{times(3, "abc")}. An argument such as
+  \texttt{3} or \texttt{-3} is passed as a number, any other as a string;
 \item \hd{by an event}, with \texttt{add\_hook} (Section~\ref{sec:hooks});
 \item \hd{by another function}, also one in a different file, if that has been
   loaded by then;

@@ -2292,6 +2292,16 @@ for name, before, keys, after in (
         ('no line end', b'b', [INS, 'a', BS, DEL], b''), ('written', b'\n', [INS, 'a', BS, WRITE, '\r'], b'\n')):
     edit('file with one empty line, ' + name, before, keys, after)
 
+for name, args, want in (
+        ('negative number', '-5', b'-4'), ('number', '12', b'13'), ('two', '3 -4', b'4,-4'),
+        ('begins with a digit', '3 12abc', b'4,12abc'), ('only a minus', '3 -', b'4,-'),
+        ('a minus and a word', '3 -x', b'4,-x')):
+    source = ('g(x, y) { insert(itoa(x + 1)); if (y != 0) { insert(","); insert(y); } }\n')
+    macro('domacro with arguments, ' + name, source + 't() { domacro("g %s"); }' % args,
+          A, [], want + A)
+    macro('Alt-P with arguments, ' + name, source + 't() { }', A,
+          [alt('p'), 'g %s\r' % args], want + A)
+
 
 def main():
     words = sys.argv[1:]

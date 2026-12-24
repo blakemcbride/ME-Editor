@@ -287,6 +287,19 @@ pascal InterpReset()
   }
 }
 
+/* is_number - is there a number, maybe with a minus, and nothing else? */
+static int is_number(s)
+  char *s;
+{
+  if (*s == '-')
+    s++;
+  if (!*s)
+    return(NO);
+  while (isdigit(*s))
+    s++;
+  return(*s == '\0');
+}
+
 /* do_maccall - called by express() when a macro calls another macro */
 pascal do_maccall(cmdline, funccode, nargs)
   UCHAR *cmdline;
@@ -308,7 +321,7 @@ pascal do_maccall(cmdline, funccode, nargs)
   {
     pname = env_parse(cmdline, progname);
     for (nargs = 0;  (pname = env_parse(pname, arg));  nargs++)
-      if (isdigit(arg[0]))
+      if (is_number(arg))
         push(NUMBER, atoi(arg), NULL);
       else
         push(STRING, 0, arg);
