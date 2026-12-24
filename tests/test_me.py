@@ -1015,6 +1015,26 @@ macro('positions of two buffers',
       'setcurrbuf(b); insert("x\\n"); bookmark("a"); clear_positions(); insert("y\\n"); '
       'gobof(); goline("a"); n = currlinenum(); set_buffer_modified(b, 0); setcurrbuf(a); insert(itoa(n)); }',
       A, [], b'one\n2two\nthree\nfour\nfive\n')
+@test('recorded keys written as source code')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    m = Me(['f'], d).keys(INS, F[4], 'a"b\\', '\r', '\\n%', DOWN, F[4], ' ', '\x1b[1;2R', 'T\r', 't\r')
+    m.p.kill()
+    m.end()
+    open(d + '/T', 'a').write('\ninit() { assign_key("t", "F11"); }\n')
+    r = subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
+                       capture_output=True, timeout=10)
+    equal(r.returncode, 0)
+    m = Me(['-lT', 'f'], d).keys('\x1b[23~')
+    equal(m.save(), 0)
+    got = open(d + '/f', 'rb').read()
+    # The same keys typed give the same text
+    open(d + '/f', 'wb').write(A)
+    m = Me(['f'], d).keys(INS, 'a"b\\', '\r', '\\n%', DOWN)
+    equal(m.save(), 0)
+    equal(got, open(d + '/f', 'rb').read())
+
+
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

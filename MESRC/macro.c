@@ -135,6 +135,10 @@ pascal gen_macro_from_keystrokes()
         {
           putc('\\', f);  putc('r', f);
         }
+        else if (key == '\t')
+          fprintf(f, "\\t");
+        else if (key == '"' || key == '\\')
+          fprintf(f, "\\%c", key);
         else
           putc(key, f);
       fprintf(f, "\");\n");          /* close off the insert function   */
