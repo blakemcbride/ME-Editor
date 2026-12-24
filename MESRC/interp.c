@@ -31,6 +31,7 @@ extern BOOLEAN IsUndoing;
 extern int  PromptInsmode;
 jmp_buf intjmp;
 static char TopInsmode;         /* insmode when the outermost macro began */
+static int  NewInsmode = -1;    /* what a macro has set the option "in" to, or -1 */
 
 PROGDEF *Programs = NULL;
 PROGDEF *Hooks[MAXHOOKS];
@@ -262,6 +263,14 @@ HookDelete(event)
     Hooks[event] = NULL;
 }
 
+/* KeepInsmode - the option "in" was set, maybe by a macro, which must not */
+/*   put the old insert mode back when it ends                             */
+KeepInsmode()
+{
+  if (Is_Interpreting)
+    TopInsmode = NewInsmode = insmode;
+}
+
 /* InterpReset - called when a macro is left by a longjmp, which skips the */
 /*   places where these are set back                                       */
 pascal InterpReset()
@@ -270,7 +279,7 @@ pascal InterpReset()
     insmode = TopInsmode;       /* as at the normal end of a macro */
   else if (PromptInsmode >= 0)
     insmode = PromptInsmode;    /* a prompt has its own mode */
-  PromptInsmode = -1;
+  PromptInsmode = NewInsmode = -1;
   GetRawInput = OnStatusLine = Highlite = ClrToEOL = NO;
   putting = SplittingVertically = NO;
   IsUndoing = bHookStatusHelp = FALSE;
@@ -361,6 +370,7 @@ DATUM *pascal exec_prog(p)
   PROGDEF *p;
 {
   char    save_insmode;
+  int     save_new;
   SYMBOL  *savesymtab;
   PROG    *saveprog;
   int     ostacksp;
@@ -380,6 +390,8 @@ DATUM *pascal exec_prog(p)
   savesymtab = Symtab2;
   saveprog   = Prog2;
   save_insmode = insmode;    /* save the state of the insert mode  */
+  save_new     = NewInsmode;
+  NewInsmode   = -1;
 
   if (top_level_call)
   {
@@ -440,7 +452,21 @@ DATUM *pascal exec_prog(p)
     sync_window();           /* the user must see the buffer he types into */
   }
   Oldstacksp = ostacksp;
-  insmode = save_insmode;
+  /* command(210) lasts until the macro ends, but the option stays, also */
+  /* when the macros which have called this one end                       */
+  if (NewInsmode < 0)
+  {
+    insmode = save_insmode;
+    NewInsmode = save_new;
+  }
+  else
+    insmode = NewInsmode;
+  if (top_level_call)
+  {
+    if (NewInsmode >= 0)
+      cursize();
+    NewInsmode = -1;
+  }
   Symtab2 = savesymtab;
   Prog2   = saveprog;
   return d;

@@ -2160,7 +2160,8 @@ command: it holds until changed or until the macro ends, except that \texttt{del
 it is the count that the user gave, usually 1. Other commands do not use it; write a loop.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{command}{int key}\end{tabular}}]\index{command@\texttt{command}}
 Does what is built into ME for the key with this code, for commands that have no function: \texttt{command(136)} is
-undo, \texttt{command(210)} switches insert mode.
+undo, \texttt{command(210)} switches insert mode until the macro ends. To set that for good use
+\texttt{change\_option("in", 1)}.
 \end{description}
 
 \subsection*{Key assignments}

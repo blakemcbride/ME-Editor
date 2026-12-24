@@ -322,6 +322,8 @@ pascal change_option(param, nval)
       * (unsigned *) p->optptr = nval;
   else
     *p->optptr = nval;
+  if (p->optptr == &insmode)
+    KeepInsmode();
 
   Color = (Backgrd << 4) | Foregrd;
 

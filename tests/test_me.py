@@ -1130,7 +1130,7 @@ macro('array elements keep their type',
       A, [], b'77 -5000000000 5 6x' + A)
 macro('address of an array element 0', 'int a[3];\nt() { ltrim(&a[0]); }', A, [' ', 'X'],
       b'X' + A[1:], 'Bad subscript')
-macro('insert mode after an error', 't() { change_option("in", 1); g(1 / 0); }\ng(n) int n; { }',
+macro('insert mode after an error', 't() { command(210); g(1 / 0); }\ng(n) int n; { }',
       A, [' ', 'X'], b'X' + A[1:], 'Division by zero')
 for flag in '-lNOPE', '-LNOPE':
     @test('missing macro file ' + flag)
@@ -2610,6 +2610,22 @@ for name, body, text, want in (
         ('as always', 'goeol();', b'a_b  c, d', b'|a_|b  |c, |d')):
     macro('prevword, ' + name, 'int n;\nt() { %s n = 0; while (prevword() && n++ < 20) '
           '{ insert("|"); left(); } reset_word_delimiter(); }' % body, text + b'\n', [], want + b'\n')
+
+
+# The option "in" stays as a macro has set it; command(210) is only for the macro
+for name, src, keys, want in (
+        ('change_option', 't() { change_option("in", 1); }', 'X', b'Xone'),
+        ('options', 't() { options("in 1", ""); }', 'X', b'Xone'),
+        ('command(210)', 't() { command(210); }', 'X', b'Xne'),
+        ('off again', 't() { change_option("in", 1); change_option("in", 0); }', 'X', b'Xne'),
+        ('in a called macro', 't() { g(); }\ng() { change_option("in", 1); }', 'X', b'Xone'),
+        ('before a called macro', 't() { change_option("in", 1); g(); }\ng() { command(210); }', 'X', b'Xone'),
+        ('command(210) in a called macro', 't() { g(); fast_insert("Q"); }\ng() { command(210); }', 'X', b'QXe'),
+        ('then command(210)', 't() { change_option("in", 1); command(210); }', 'X', b'Xone'),
+        ('command(210) then a called macro', 't() { command(210); g(); fast_insert("Q"); }\ng() { }', 'X', b'QXne'),
+        ('then an error', 't() { change_option("in", 1); g(1 / 0); }\ng(n) int n; { }', ' X', b'Xone')):
+    macro('option in, ' + name, src, A, list(keys), want + A[3:])
+init_macro('option in', 'change_option("in", 1);', ['X'], b'X' + A)
 
 
 def main():
