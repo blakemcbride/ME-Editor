@@ -2166,7 +2166,8 @@ With 1, commands show their questions even though a macro runs. 0 is normal.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{setcount}{int n}\end{tabular}}]\index{setcount@\texttt{setcount}}
 Sets the repeat count for \texttt{delchar}, \texttt{backspace}, \texttt{delword}, \texttt{delline},
 \texttt{insline}, \texttt{cut}, \texttt{copy}, \texttt{cut\_append} and \texttt{paste}. It is not only for the next
-command: it holds until changed or until the macro ends, except that \texttt{delword} sets it back to 1. At the start of a macro
+command: it holds until changed or until the macro ends, except that \texttt{delword},
+\texttt{command} and \texttt{play\_macro} set it back to 1. At the start of a macro
 it is the count that the user gave, usually 1. Other commands do not use it; write a loop.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{command}{int key}\end{tabular}}]\index{command@\texttt{command}}
 Does what is built into ME for the key with this code, for commands that have no function: \texttt{command(136)} is

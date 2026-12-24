@@ -2792,6 +2792,13 @@ macro('calls with and without arguments',
       'int n;\nz() { return 4; }\ng(a, b) { return a * 10 + b; }\nt() { insert(itoa(g(z(), g(z(), z())))); }', A, [], b'84' + A)
 
 
+# The manual says which commands set the repeat count back to 1
+for cmd, n in ('command(210);', 1), ('delword();', 1), ('play_macro();', 1), ('right(); left(); fsearch("zz");', 2):
+    keys = [CAPTURE, RIGHT, CAPTURE, ' ', '\x1b[23~']
+    macro('repeat count after ' + cmd, 'int n;\nt() { if (n++ == 0) return; setcount(2); %s gobof(); gobol(); delline(); }' % cmd,
+          b'a b\n1\n2\n3\n4\n', keys, b'a b\n1\n2\n3\n4\n'[2 + 2 * n:])
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
