@@ -882,6 +882,19 @@ macro('extra arguments are ignored',
       'h(1, 2, 7, 8); insert(itoa(h(4, 6))); insert(itoa(h(2))); '
       'insert(s("p", 1, "q")); insert(s("r")); }', A, [],
       b'554323pr' + A)
+for name, key in (('SHIFT-F7', SH_F7), ('SH-F7', SH_F7), ('shift-f7', SH_F7),
+                  ('ctrl-t', '\x14'), ('CTRL-T', '\x14'), ('^t', '\x14'),
+                  ('alt-a', alt('a')), ('ALT-A', alt('a')), ('enter', '\r'),
+                  ('SHIFT-TAB', '\x1b[Z'), ('Shift-Del', '\x1b[3;2~'),
+                  ('<f5>', F[5]), ('five', '5')):
+    macro('key name ' + name,
+          'u() { insert("U"); }\nt() { insert(itoa(assign_key("u", "%s"))); }' % name,
+          A, [key], b'1U' + A)
+macro('key names which do not exist',
+      't() { insert(sprintf("%d%d%d%d%d", assign_key("up", "CTRL-"), '
+      'assign_key("up", "ALT"), assign_key("up", "SHIFT-Q"), assign_key("up", ""), '
+      'assign_key("up", "SHIFT-F7-AND-A-LOT-OF-OTHER-THINGS"))); }',
+      A, [], b'00000' + A)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

@@ -46,10 +46,10 @@ typedef struct _prefix
 SHIFT_PREFIX ShiftPrefixes[] =
 {
   "^",    1, KBD_CTLSHIFT,
-  "SH",   2, KBD_SHIFTSHIFT,
   "ALT",  3, KBD_ALTSHIFT,
   "CTRL", 4, KBD_CTLSHIFT,
-  "SHIFT",5, KBD_SHIFTSHIFT,
+  "SHIFT",5, KBD_SHIFTSHIFT,            /* must come before "SH" */
+  "SH",   2, KBD_SHIFTSHIFT,
   NULL,   0, 0
 };
 
@@ -136,6 +136,17 @@ int KeynameToInt(keystr)
   int  mode;
   int  keyval = KEY_BADKEY;
   char *szEnd;
+  char szUpper[32];
+
+  /*
+    Capitals do not matter. The names in the tables are in capitals.
+  */
+  for (n = 0;  keystr[n] && n < sizeof(szUpper) - 1;  n++)
+    szUpper[n] = toupper((unsigned char) keystr[n]);
+  if (keystr[n])
+    return KEY_BADKEY;                  /* no name is that long */
+  szUpper[n] = '\0';
+  keystr = szUpper;
 
   /*
     Move past the opening '<'
@@ -164,6 +175,8 @@ int KeynameToInt(keystr)
     */
     if ((n = check_reserved_word(keystr, edit_keys, EDITKEYSIZE)) >= 0)
     {
+      if (mode == 0)                    /* FIVE, which starts with an F */
+        return edit_keys[n].norm_val;
       if (mode == KBD_CTLSHIFT)
         return edit_keys[n].ctrl_val;
       else if (mode == KBD_SHIFTSHIFT)
@@ -201,6 +214,9 @@ int KeynameToInt(keystr)
         keyval = UNFUNCTIONATE(mode) + (n - 1);
     } 
     
+    else if (*keystr == '\0')           /* nothing after the prefix */
+      ;
+
     else if (mode == KBD_ALTSHIFT)      /* an ALT key */
       keyval = find_alt(*keystr);
       
