@@ -305,12 +305,14 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
 
   /* check for a string constant */
   if (c == '"') {
-    for (p = buf;  p < buf+MAXCHARS-1 && (c = ngetc()) != '"';  *p++ = c)
+    for (p = buf;  (c = ngetc()) != '"';  *p++ = c)
     {
       if (c == '\n' || c == EOF) {
         printf("missing quote in line %d\n", linectr);
         return(NO);
       }
+      if (p >= buf+MAXCHARS-1)
+        execerror("the string is too long", NULL);
       if (c == '\\')
         c = esc(ngetc());  /* may have '\b', '\n', '\t' or '\nnn' */
     } /* for */
@@ -340,7 +342,8 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
     }
 
     /* See if we have a label. If we do, process it. */
-    if ((c = eat_whitespace()) == ':' && strcmp(buf, "default"))
+    strcpy(lowbuf, buf);    strlower(lowbuf);
+    if ((c = eat_whitespace()) == ':' && strcmp(lowbuf, "default"))
     {
       extern LABELINFO *LabelInstall(), *LabelLookup();
       if ((lbl = LabelLookup(buf)) == NULL)     /* first instance */
@@ -436,6 +439,39 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
     case ')' :  InParamList = NO;    return (c);
     case ';' :  InDeclaration = NO;  return (c);
     default  :  return (c);
+  }
+}
+
+/* get_label_name - reads the name behind a goto. The parser has not read a */
+/*   token there, so comments and #defines have to be handled here.         */
+get_label_name(buf)
+  char *buf;
+{
+  DEFSYM *defsym, *check_define();
+  extern int bp;
+  int  c, c2;
+
+  for (;;)
+  {
+    c = eat_whitespace();
+    define_done(bp + 1);
+    if (c == '/')
+    {
+      if ((c2 = ngetc()) == '*')
+      {
+        eat_comment();
+        continue;
+      }
+      nungetc(c2);
+    }
+    if (c == EOF || !iscsym(c))
+      execerror("goto needs the name of a label", NULL);
+    nungetc(c);
+    nungetc(get_alpha_token(buf));
+    if ((defsym = check_define(buf)) == NULL || defsym->base >= 0)
+      return;
+    defsym->base = bp;
+    nungets(defsym->expansion);
   }
 }
 

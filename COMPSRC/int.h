@@ -71,6 +71,7 @@ typedef struct _symbol
 #define GLOBAL 1
 #define PARAM  2
   int  array_width;     /* if this is an array, this is the # of elements */
+  int  declared;        /* YES if it had a declaration, not only a use */
   union             /* The value of the variable or literal */
   {
     int  nval;

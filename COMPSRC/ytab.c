@@ -152,6 +152,47 @@ add_param(sym)
 }
 
 
+/* declare - gives a declared name its type, and its width if it is an array */
+#define MAXWIDTH  100000000
+
+declare(sym, type, width, is_array)
+  int sym, type, width, is_array;
+{
+  SYMBOL *sp = &Symtab[sym];
+  char   msg[MAXCHARS + 40];
+
+  if (is_array && (width <= 0 || width > MAXWIDTH))
+  {
+    sprintf(msg, "the size of the array %s is wrong", sp->name);
+    execerror(msg, NULL);
+  }
+  if (sp->declared && (sp->type != type || sp->array_width != width))
+  {
+    sprintf(msg, "%s is declared twice, and not as the same", sp->name);
+    execerror(msg, NULL);
+  }
+  sp->declared = YES;
+  change_type(sym, type);
+  change_array_width(sym, width);
+  if (GlobalsOn)
+    change_scope(sym, GLOBAL);
+}
+
+
+/* need_array - only an array can be used with a subscript */
+need_array(sym)
+  int sym;
+{
+  char msg[MAXCHARS + 40];
+
+  if (!Symtab[sym].array_width)
+  {
+    sprintf(msg, "%s is not an array", Symtab[sym].name);
+    execerror(msg, NULL);
+  }
+}
+
+
 /* no_array - an array can only be used with a subscript */
 no_array(sym)
   int sym;
@@ -849,8 +890,8 @@ int yydebug;                    /* set to 1 to get debugging */
 /*
 ** global variables used by the parser
 */
-YYSTYPE yyv[ YYMAXDEPTH ];      /* value stack */
-int yys[ YYMAXDEPTH ];          /* state stack */
+YYSTYPE yyv[ YYMAXDEPTH+1 ];    /* value stack, the first is not used */
+int yys[ YYMAXDEPTH+1 ];        /* state stack, the first is not used */
 char *yydisplay();
  
 YYSTYPE *yypv;                  /* top of value stack */
@@ -876,8 +917,8 @@ yyparse()
         /*
         ** Initialize externals - yyparse may be called more than once
         */
-        yypv = &yyv[-1];
-        yyps = &yys[-1];
+        yypv = &yyv[0];
+        yyps = &yys[0];
         yystate = 0;
         yytmp = 0;
         yynerrs = 0;
@@ -1092,7 +1133,7 @@ yyparse()
                                 ** find state where "error" is a legal
                                 ** shift action
                                 */
-                                while ( yy_ps >= yys )
+                                while ( yy_ps > yys )
                                 {
                                         yy_n = yypact[ *yy_ps ] + YYERRCODE;
                                         if ( yy_n >= 0 && yy_n < YYLAST &&
@@ -1241,16 +1282,10 @@ case 7:{ nparams = 1; add_param(yypvt[-0]); } break;
 case 8:{ nparams++;   add_param(yypvt[-0]); } break;
 case 9:{ GlobalsOn = 1; } break;
 case 10:{ GlobalsOn = 0; } break;
-case 13:{ yyval = yypvt[-1];  change_type(yypvt[-0], yypvt[-1]);
-                                if (GlobalsOn)  change_scope(yypvt[-0], GLOBAL); } break;
-case 14:{ yyval = yypvt[-4];  change_type(yypvt[-3], yypvt[-4]);
-                                    change_array_width(yypvt[-3], Symtab[yypvt[-1]].u.nval);
-                                    if (GlobalsOn)  change_scope(yypvt[-3], GLOBAL); } break;
-case 15:{ yyval = yypvt[-2];  change_type(yypvt[-0], yypvt[-2]);
-                                if (GlobalsOn)  change_scope(yypvt[-0], GLOBAL); } break;
-case 16:{ yyval = yypvt[-5];  change_type(yypvt[-3], yypvt[-5]);
-                                    change_array_width(yypvt[-3], Symtab[yypvt[-1]].u.nval);
-                                    if (GlobalsOn)  change_scope(yypvt[-3], GLOBAL); } break;
+case 13:{ yyval = yypvt[-1];  declare(yypvt[-0], yypvt[-1], 0, NO); } break;
+case 14:{ yyval = yypvt[-4];  declare(yypvt[-3], yypvt[-4], Symtab[yypvt[-1]].u.nval, YES); } break;
+case 15:{ yyval = yypvt[-2];  declare(yypvt[-0], yypvt[-2], 0, NO); } break;
+case 16:{ yyval = yypvt[-5];  declare(yypvt[-3], yypvt[-5], Symtab[yypvt[-1]].u.nval, YES); } break;
 case 18:{ yyval = SVAR;  } break;
 case 19:{ yyval = NVAR;  } break;
 case 20:{ yyval = UNVAR; } break;
@@ -1358,6 +1393,8 @@ case 60:{
             makelist(&CurrSwitch->cases, ca);
           } break;
 case 61:{
+            if (CurrSwitch->default_begin)
+              execerror("a switch can have only one default", NULL);
             CurrSwitch->default_begin = yypvt[-2];
             CurrSwitch->default_end   = yypvt[-0];
           } break;
@@ -1371,7 +1408,7 @@ case 63:{
 case 64:{
               LABELINFO *p;
               char buf[MAXCHARS];
-              nungetc(get_alpha_token(buf));
+              get_label_name(buf);
               code(JMP);
               if ((p = LabelLookup(buf)) == NULL)
               {
@@ -1400,8 +1437,8 @@ case 72:{ numargs[funclevel]++;   } break;
 case 73:{ yyval = Prog_sp; } break;
 case 74:{ yyval = yypvt[-0];      } break;
 case 75:{ yyval = yypvt[-0]; } break;
-case 76:{ yyval = code2(ASSIGN_NARRAY, yypvt[-5]);   } break;
-case 77:{ yyval = code2(ASSIGN_SARRAY, yypvt[-5]);   } break;
+case 76:{ need_array(yypvt[-5]);  yyval = code2(ASSIGN_NARRAY, yypvt[-5]);   } break;
+case 77:{ need_array(yypvt[-5]);  yyval = code2(ASSIGN_SARRAY, yypvt[-5]);   } break;
 case 78:{ yyval = yypvt[-0]; } break;
 case 79:{ yyval = yypvt[-0]; } break;
 case 80:{ yyval = yypvt[-0]; } break;
@@ -1443,8 +1480,8 @@ case 109:{
           } break;
 case 110:{ yyval = code2(NUMBER, yypvt[-0]); } break;
 case 111:{ no_array(yypvt[-0]);  yyval = code2(NVAR, yypvt[-0]);   } break;
-case 112:{ yyval = code2(NVAR, yypvt[-3]);    } break;
-case 113:{ yyval = code2(SVAR, yypvt[-3]);    } break;
+case 112:{ need_array(yypvt[-3]);  yyval = code2(NVAR, yypvt[-3]);    } break;
+case 113:{ need_array(yypvt[-3]);  yyval = code2(SVAR, yypvt[-3]);    } break;
 case 114:{ yyval = yypvt[-0]; } break;
 case 115:{ yyval = yypvt[-0]; } break;
 case 116:{ yyval = yypvt[-0]; } break;
@@ -1453,8 +1490,8 @@ case 118:{ yyval = code2(STRING, yypvt[-0]); } break;
 case 119:{ no_array(yypvt[-0]);  yyval = code2(SVAR,   yypvt[-0]); } break;
 case 120:{ yyval = code2(ADDR,  yypvt[-0]); } break;
 case 121:{ yyval = code2(ADDR,  yypvt[-0]); } break;
-case 122:{ yyval = code2(ADDR2, yypvt[-3]); } break;
-case 123:{ yyval = code2(ADDR2, yypvt[-3]); } break;
+case 122:{ need_array(yypvt[-3]);  yyval = code2(ADDR2, yypvt[-3]); } break;
+case 123:{ need_array(yypvt[-3]);  yyval = code2(ADDR2, yypvt[-3]); } break;
 case 125:{ yyval = '+'; } break;
 case 126:{ yyval = '-'; } break;
 case 127:{ yyval = '*'; } break;

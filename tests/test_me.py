@@ -697,6 +697,24 @@ compiler('parameter twice', 'h(a) { }\ng(a, b, a)\n  int a;\n{ }\n',
          'T(2) : the parameter a is there twice', 1)
 
 
+for n, source, message in (
+        ('two defaults', 't() { switch (1) { default: ; default: ; } }',
+         'a switch can have only one default'),
+        ('declared as two types', 'int y; string y; t() { }',
+         'y is declared twice, and not as the same'),
+        ('declared as an array and not', 'int y[3], y; t() { }',
+         'y is declared twice, and not as the same'),
+        ('huge array', 'int y[1073741825]; t() { }',
+         'the size of the array y is wrong'),
+        ('subscript without an array', 'int x; t() { return x[2]; }',
+         'x is not an array'),
+        ('goto without a label', 't() { goto ; }',
+         'goto needs the name of a label'),
+        ('string too long', 't() { insert("' + 'k' * 1024 + '"); }',
+         'the string is too long')):
+    compiler(n, source, 'T(1) : ' + message, 1)
+
+
 def nested(n):
     return 't() { insert(' + 'itoa(atoi(' * n + '"7"' + '))' * n + '); }\n'
 
@@ -1410,6 +1428,12 @@ t() {
   set_buffer_modified(c, 0); setcurrbuf(c); insert("h"); insert(currline());
   set_buffer_modified(c, 0); setcurrbuf(b); insert("Q"); insert(itoa(currbuf() == b));
 }''', A, ['X'], b'1Q1Xne' + A[3:])
+macro('longest string', 't() { insert(itoa(strlen("%s"))); }' % ('k' * 1023), A, [],
+      b'1023' + A)
+macro('goto with a comment and a define', '#define OUT out\nt() { insert("a"); '
+      'goto /* x */ OUT; insert("b"); out: insert("c"); }', A, [], b'ac' + A)
+macro('default in capitals', 't() { switch (1) { case 2: insert("a"); '
+      'Default: insert("b"); } }', A, [], b'b' + A)
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

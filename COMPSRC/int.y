@@ -105,17 +105,12 @@ decls   : /* empty */
         | decls dcl ';'
         ;
 
-dcl     : type NVAR           { $$ = $1;  change_type($2, $1);
-                                if (GlobalsOn)  change_scope($2, GLOBAL); }
-        | type NVAR '[' NUMBER ']'  { $$ = $1;  change_type($2, $1);
-                                    change_array_width($2, Symtab[$4].u.nval);
-                                    if (GlobalsOn)  change_scope($2, GLOBAL); }
-        | dcl ',' NVAR        { $$ = $1;  change_type($3, $1);
-                                if (GlobalsOn)  change_scope($3, GLOBAL); }
+dcl     : type NVAR           { $$ = $1;  declare($2, $1, 0, NO); }
+        | type NVAR '[' NUMBER ']'
+                      { $$ = $1;  declare($2, $1, Symtab[$4].u.nval, YES); }
+        | dcl ',' NVAR        { $$ = $1;  declare($3, $1, 0, NO); }
         | dcl ',' NVAR '[' NUMBER ']'
-                                  { $$ = $1;  change_type($3, $1);
-                                    change_array_width($3, Symtab[$5].u.nval);
-                                    if (GlobalsOn)  change_scope($3, GLOBAL); }
+                      { $$ = $1;  declare($3, $1, Symtab[$5].u.nval, YES); }
         | struct
         ;
 
@@ -341,6 +336,8 @@ case    : CASE switchval ':' $start stmtlist $start
 
 default : DEFAULT ':' $start stmtlist $start
           {
+            if (CurrSwitch->default_begin)
+              execerror("a switch can have only one default", NULL);
             CurrSwitch->default_begin = $3;
             CurrSwitch->default_end   = $5;
           }
@@ -362,7 +359,7 @@ goto    :  GOTO
            {
               LABELINFO *p;
               char buf[MAXCHARS];
-              nungetc(get_alpha_token(buf));
+              get_label_name(buf);
               code(JMP);
               if ((p = LabelLookup(buf)) == NULL)
               {
@@ -411,9 +408,9 @@ expro   : /* empty */     { $$ = Prog_sp; }
 
 expr    : nexpr           { $$ = $1; }
         | nvar '[' expr ']' '=' expr
-                          { $$ = code2(ASSIGN_NARRAY, $1);   }
+                          { need_array($1);  $$ = code2(ASSIGN_NARRAY, $1);   }
         | SVAR '[' expr ']' '=' expr
-                          { $$ = code2(ASSIGN_SARRAY, $1);   }
+                          { need_array($1);  $$ = code2(ASSIGN_SARRAY, $1);   }
         | call            { $$ = $1; }
         | addr            { $$ = $1; }
         | sexpr           { $$ = $1; }
@@ -463,8 +460,8 @@ expr    : nexpr           { $$ = $1; }
 
 nexpr   : NUMBER            { $$ = code2(NUMBER, $1); }
         | nvar              { no_array($1);  $$ = code2(NVAR, $1);   }
-        | nvar '[' expr ']' { $$ = code2(NVAR, $1);    }
-        | SVAR '[' expr ']' { $$ = code2(SVAR, $1);    }
+        | nvar '[' expr ']' { need_array($1);  $$ = code2(NVAR, $1);    }
+        | SVAR '[' expr ']' { need_array($1);  $$ = code2(SVAR, $1);    }
         ;
 
 nvar    : NVAR              { $$ = $1; }
@@ -479,8 +476,8 @@ sexpr   : STRING          { $$ = code2(STRING, $1); }
 
 addr    : addr_op nvar              { $$ = code2(ADDR,  $2); }
         | addr_op SVAR              { $$ = code2(ADDR,  $2); }
-        | addr_op nvar '[' expr ']' { $$ = code2(ADDR2, $2); }
-        | addr_op SVAR '[' expr ']' { $$ = code2(ADDR2, $2); }
+        | addr_op nvar '[' expr ']' { need_array($2);  $$ = code2(ADDR2, $2); }
+        | addr_op SVAR '[' expr ']' { need_array($2);  $$ = code2(ADDR2, $2); }
         ;
 
 addr_op : '&' %prec UNARYMINUS
@@ -544,6 +541,47 @@ add_param(sym)
     execerror(msg, NULL);
   }
   change_scope(sym, PARAM);
+}
+
+
+/* declare - gives a declared name its type, and its width if it is an array */
+#define MAXWIDTH  100000000
+
+declare(sym, type, width, is_array)
+  int sym, type, width, is_array;
+{
+  SYMBOL *sp = &Symtab[sym];
+  char   msg[MAXCHARS + 40];
+
+  if (is_array && (width <= 0 || width > MAXWIDTH))
+  {
+    sprintf(msg, "the size of the array %s is wrong", sp->name);
+    execerror(msg, NULL);
+  }
+  if (sp->declared && (sp->type != type || sp->array_width != width))
+  {
+    sprintf(msg, "%s is declared twice, and not as the same", sp->name);
+    execerror(msg, NULL);
+  }
+  sp->declared = YES;
+  change_type(sym, type);
+  change_array_width(sym, width);
+  if (GlobalsOn)
+    change_scope(sym, GLOBAL);
+}
+
+
+/* need_array - only an array can be used with a subscript */
+need_array(sym)
+  int sym;
+{
+  char msg[MAXCHARS + 40];
+
+  if (!Symtab[sym].array_width)
+  {
+    sprintf(msg, "%s is not an array", Symtab[sym].name);
+    execerror(msg, NULL);
+  }
 }
 
 
