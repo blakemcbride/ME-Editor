@@ -489,6 +489,8 @@ extern  int pascal init_tabs(void);
 extern  int pascal fill_TAB_FILL(UCHAR *s);
 extern  int pascal find_next_stop(COLNUMBER col);
 extern  int pascal user_set_tabs(void);
+extern  int pascal TabsNumber(void);
+extern  int pascal TabsUse(int number);
 extern  int pascal parse_tabstops(UCHAR *buf);
 
 /* TELLMEM.C */

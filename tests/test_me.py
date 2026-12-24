@@ -1645,6 +1645,29 @@ macro('fast_insert in insert mode, undo', 't() { command(210); '
       'fast_insert("XYZ"); }', b'abcdef\n', [UNDO, 'Q'], b'Qbcdef\n')
 
 
+# The columns in the undo records are those of the old tab stops
+for how, change in (
+        ('ta 4', 'change_option("ta", 4);'), ('tabs', 'tabs("5 9 13");'),
+        ('none', 'tabs("");'),
+        ('ta 4 and 8', 'change_option("ta", 4); change_option("ta", 8);')):
+    for body, n in (
+            ('right(); command(210); insert("Q");', 1),
+            ('goeol(); insert("Q");', 1),
+            ('goeol(); left(); delchar();', 1),
+            ('goeol(); left(); delchar(); %s goeol(); insert("Z");' % change, 2),
+            ('goeol(); left(); insert("\\n");', 1),
+            ('delline();', 1)):
+        macro('undo after tabs %s, %s' % (how, body),
+              't() { change_option("ta", 8); %s %s }' % (body, change),
+              b'\tab\tcd\nq\n', [UNDO] * n, b'\tab\tcd\nq\n')
+    macro('undo after tabs %s, cursor' % how,
+          't() { change_option("ta", 8); right(); insert("Q"); %s }' % change,
+          b'\tab\tcd\nq\n', [UNDO, 'X'], b'\tXb\tcd\nq\n')
+edit('key undo after another tab option', b'\tab\tcd\n',
+     [alt('o'), 'ta 8\r', '\x1b', RIGHT, INS, 'Q', alt('o'), 'ta 4\r', '\x1b',
+      UNDO, 'X'], b'\tXab\tcd\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

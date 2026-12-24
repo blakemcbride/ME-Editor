@@ -133,6 +133,7 @@ UNDOREC *UndoNewRecord(buffer, cmd, linenum, col, nchars)
   u->undo_numchars = nchars;
   u->undo_serial  = buffer->undo_info->total;
   u->undo_sealed  = NO;
+  u->undo_tabs    = TabsNumber();
   if (IS_DEFINING_CMD(buffer))
     u->undo_cmd |= DEFINING_CMD;
   return u;
@@ -477,6 +478,7 @@ UndoCollapse(buffer, cmd, linenum, col, szText, nchars)
   
   if (u != NULL && !u->undo_sealed         &&
       (u->undo_cmd & ~DEFINING_CMD) == cmd &&
+       u->undo_tabs == TabsNumber()        &&
        u->undo_linenum == linenum          &&
       (cmd==U_DELETE ? u->undo_column==col : u->undo_column+u->undo_numchars==col)
      )
@@ -512,6 +514,7 @@ int pascal DoUndo()
   char     charbuf[257];
   int      oldhead;
   int      len, start, nbreaks;
+  int      tabs_now = TabsNumber(), other_tabs = NO;
 #ifdef UNIX
   HANDLE   hStart;
   int      moves;
@@ -575,6 +578,10 @@ int pascal DoUndo()
   for (;;)
   {
     urec = &uinfo->undo_stack[uindex];
+
+    /* Its column is one with the tab stops of that time */
+    if (TabsUse(urec->undo_tabs))
+      other_tabs = YES;
 
     /* The text may have been saved since the command */
     if ((urec->undo_cmd & ~DEFINING_CMD) != U_GOTO && urec->undo_numchars > 0)
@@ -696,6 +703,14 @@ int pascal DoUndo()
     if (uindex == start_uindex)
       break;
   } 
+
+  if (other_tabs)
+  {
+    TabsUse(tabs_now);
+    if (CurrBuffer->window)
+      set_image_bad(CurrBuffer->window, CurrBuffer->window->top_corner.row,
+                                        CurrBuffer->window->bot_corner.row);
+  }
 
   if (!Is_Interpreting && CurrBuffer->window && CurrBuffer->window->win_visible)
     refresh();

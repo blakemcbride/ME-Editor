@@ -220,6 +220,7 @@ typedef struct undorec
 
   long   undo_serial; /* Where the chars start in all text ever saved */
   int    undo_numchars;
+  int    undo_tabs;   /* The tab stops then, as undo_column depends on them */
   int    undo_sealed; /* TRUE if later changes must not join this record */
 
 } UNDOREC;

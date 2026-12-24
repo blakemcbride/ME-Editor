@@ -32,6 +32,65 @@ pascal init_tabs()
 }
 
 
+/* The undo records have screen columns, which depend on the tab stops. So */
+/* each set of stops which was in use during a change is kept here.        */
+typedef struct tabstate
+{
+  char    stops[MAXTABS+1];
+  char    increment;
+  char    real_tabs;
+  BOOLEAN regular;
+  struct tabstate *next;        /* the one before it */
+  int     number;
+} TABSTATE;
+
+static TABSTATE *TabStates = NULL;
+
+/* TabsNumber - returns the number of the tab stops which are in use now */
+int pascal TabsNumber()
+{
+  TABSTATE *t;
+
+  for (t = TabStates;  t;  t = t->next)
+    if (t->increment == Tab_Increment && t->real_tabs == UseRealTabs &&
+        t->regular == TabsAreRegular && !memcmp(t->stops, TABS, sizeof(TABS)))
+      return t->number;
+
+  t = (TABSTATE *) emalloc(sizeof(TABSTATE));
+  memcpy(t->stops, TABS, sizeof(TABS));
+  t->increment = Tab_Increment;
+  t->real_tabs = UseRealTabs;
+  t->regular   = TabsAreRegular;
+  t->number    = (TabStates) ? TabStates->number + 1 : 0;
+  t->next      = TabStates;
+  TabStates    = t;
+  return t->number;
+}
+
+/* TabsUse - goes back to the tab stops with this number. The cursor stays at */
+/*   the same character. Returns YES if other ones were in use.               */
+int pascal TabsUse(number)
+  int number;
+{
+  TABSTATE *t;
+  int      idx;
+
+  if (number == TabsNumber())
+    return NO;
+  for (t = TabStates;  t && t->number != number;  t = t->next)  ;
+  if (t == NULL)
+    return NO;
+
+  idx = lineidx(currentline, scr_col);
+  memcpy(TABS, t->stops, sizeof(TABS));
+  Tab_Increment  = t->increment;
+  UseRealTabs    = t->real_tabs;
+  TabsAreRegular = t->regular;
+  scr_col = linecol(currentline, idx);
+  return YES;
+}
+
+
 /* fill_TAB_FILL - pads position s with the proper # of blanks till tab stop */
 pascal fill_TAB_FILL(s)
   char *s;
