@@ -1333,6 +1333,10 @@ def _(d):
     equal(open(d + '/f', 'rb').read()[-len(A):], A)
 
 
+macro('fast_insert with an insert hook', '''string s;
+h() { s = strcat(repstr("Z", 9), repstr("Y", 9)); }
+t() { add_hook(0, "h"); fast_insert("abc\tdef\\nghi"); }''', A, [],
+      b'abc\tdef\nghi' + A[3:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

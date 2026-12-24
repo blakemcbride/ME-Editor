@@ -41,10 +41,12 @@ pascal InsertString(str, inserting)
 FastInsertString(str)
   char *str;
 {
-  char *s;
+  char *s, *copy;
   int  c, len;
 
   if (!*str)  return 0;
+  /* A hook may be run meanwhile, which overwrites the interpreter's stack */
+  str = copy = strsave(str);
   get_text(insmode, *str++);
   
   for (s = str; ; str = ++s)
@@ -64,6 +66,7 @@ FastInsertString(str)
       get_text(insmode, c);
   }
 
+  free(copy);
   return 1;
 }
 
