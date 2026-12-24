@@ -908,10 +908,13 @@ pascal restore_position(go_there)
 
   if (NumPositions > 0)
   {
+    b = find_buffer(PositionBuf[NumPositions - 1]);
+    if (go_there && b && b != CurrBuffer)
+      return;                                 /* keep it for its buffer */
     c = MAXBOOKMKS + --NumPositions;          /* pop a position    */
-    if ((b = find_buffer(PositionBuf[NumPositions])) == NULL)
+    if (b == NULL)
       return;
-    if (go_there && b == CurrBuffer)
+    if (go_there)
       _go_bookmark(c);                        /* move to position  */
     setmem(&b->bookmarks[c], sizeof(struct markpoint), 0);
   }

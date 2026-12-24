@@ -2725,6 +2725,20 @@ for name, opts, col in ('ai', '"ai 1"', b'6'), ('ta', '"ta 4"', b'6'), ('TA', '"
 edit('options menu keeps the tab stops', b'\n', [INS, alt('t'), 'y', '5 9\r', alt('o'), 'rt 0\r', '\r', '\t', 'x'], b'    x\n')
 
 
+# A position stays on the stack while another buffer is current
+macro('restore_position in another buffer',
+      'int c;\nt() { goline(3); save_position(); c = currbuf(); setcurrbuf(create_buffer("g")); restore_position(); '
+      'setcurrbuf(c); goline(1); restore_position(); insert("|"); goline(1); restore_position(); insert("^"); }',
+      A, [], b'^one\ntwo\n|three\nfour\nfive\n')
+macro('clear_positions in another buffer',
+      'int c;\nt() { goline(3); save_position(); c = currbuf(); setcurrbuf(create_buffer("g")); clear_positions(); '
+      'setcurrbuf(c); goline(1); restore_position(); insert("|"); }', A, [], b'|' + A)
+macro('restore_position after its buffer was deleted',
+      'int b, c;\nt() { goline(3); save_position(); c = currbuf(); setcurrbuf(b = create_buffer("g")); save_position(); '
+      'setcurrbuf(c); delete_buffer(b); goline(1); restore_position(); restore_position(); insert("|"); }',
+      A, [], b'one\ntwo\n|three\nfour\nfive\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

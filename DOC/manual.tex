@@ -2105,6 +2105,7 @@ Is it at the start of the text (line 1, column 1), or behind the last character 
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{save\_position}{}\\\fnsig{}{restore\_position}{}\end{tabular}}]\index{saveposition@\texttt{save\_position}}\index{restoreposition@\texttt{restore\_position}}
 Remember the cursor on a stack, and return to the last one remembered. They may be nested, up to 26 deep. They are
 right even if lines before the position were deleted or inserted. Without a saved position nothing happens.
+Nor if the last one is in another buffer: it stays on the stack until its buffer is the current one.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{clear\_positions}{}\end{tabular}}]\index{clearpositions@\texttt{clear\_positions}}
 Forgets all saved positions.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{string }{filename}{}\end{tabular}}]\index{filename@\texttt{filename}}
