@@ -2587,6 +2587,17 @@ for cmd in 'home', 'delline', 'nextwindow', 'show_binding':
     init_macro('-l' + cmd, '', [' ', 'X'], message=NEEDS, args=['-l' + cmd, 'f'])
 
 
+# The idle hook must not change the text while a replacement waits for an answer
+for name, hook in ('deletes a line', 'delline();'), ('deletes the buffer', 'delete_buffer(currbuf());'):
+    macro('idle hook during the question of fsubst, ' + name,
+          'int n, on;\nt() { create_buffer("g"); n = 0; add_hook(31, "h"); fsubst("e", "E", 1); '
+          'delete_hook(31); }\nh() { if (n++ == 1) { %s } }' % hook,
+          A, ['y', 'y', 'n', 'q'], b'onE\ntwo\nthrEe\nfour\nfive\n')
+macro('idle hook after the question of fsubst',
+      'int n;\nt() { add_hook(31, "h"); fsubst("e", "E", 1); }\n'
+      'h() { if (n++ == 0) insert("H"); }', A, ['y', 'q'], b'onE\ntwo\nthrHee\nfour\nfive\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

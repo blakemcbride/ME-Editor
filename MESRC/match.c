@@ -1983,6 +1983,8 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
   COLNUMBER lastendcol, endcol;
   BOOLEAN bDidSub;
   int  c, iSubstLen, oldlen, matchwidth;
+  extern char HookBusy[];
+  char idle_busy;
   COLNUMBER scrcol;     /* undo wants screen columns, not positions */
   LINENUMBER sublnum;
   char *subchr;
@@ -2045,7 +2047,12 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
         {
           message("substitute this? (y/n/q/g)", YES);
           OnStatusLine++;
+          /* The idle hook must not change the text which we are in. If we */
+          /* are left by an error, InterpReset() lets it run again.        */
+          idle_busy = HookBusy[EVENT_IDLE];
+          HookBusy[EVENT_IDLE] = YES;
           c = raw_ngetc();   /* NOTE - don't combine with tolower() below */
+          HookBusy[EVENT_IDLE] = idle_busy;
           OnStatusLine--;
           if ((c = tolower(c)) == 'q')
             return(STOP_SUB);
