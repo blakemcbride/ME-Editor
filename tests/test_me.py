@@ -1835,6 +1835,21 @@ edit('cursor stays where g was pressed', b'xa\nyaa\n\nza\n',
      [SUBST, 'a\r', 'b\r', 'y', 'y', 'g', INS, '|'], b'xb\ny|bb\n\nzb\n')
 
 
+L = b'xa\n\nba\n\nca\n'
+for pat, new, want, n in (
+        ('$', '!', b'xa!\n!\nba!\n!\nca!\n', 5), ('^$', 'E', b'xa\nE\nba\nE\nca\n', 2),
+        ('a$', 'A', b'xA\n\nbA\n\ncA\n', 3), ('a', 'aa', b'xaa\n\nbaa\n\ncaa\n', 3),
+        ('$|x', '!', b'!a!\n!\nba!\n!\nca!\n', 6), ('[a-c]', '', b'x\n\n\n\n\n', 5)):
+    macro('rsubst at line ends, %s' % pat,
+          't() { int n; goeof(); goeol(); n = rsubst("%s", "%s", 0); gobof(); '
+          'gobol(); insert(itoa(n)); }' % (pat, new), L, [], b'%d' % n + want)
+    edit('rsubst at line ends, asking, %s' % pat, L,
+         [alt('g'), '$\r', END, SH_F6, pat + '\r', new + '\r', 'y'] + ['y'] * n, want)
+edit('rsubst at line ends, some refused', L,
+     [alt('g'), '$\r', END, SH_F6, '$\r', '!\r', 'y', 'n', 'y', 'n', 'y', 'y'],
+     b'xa!\n!\nba\n!\nca\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

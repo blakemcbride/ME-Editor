@@ -1499,7 +1499,7 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
 #ifdef VM
       MEM_DEREF_LINE(p, hLine);
 #endif /* VM */
-      pos = (dir) ? 0 : p->numchars - 1;
+      pos = (dir) ? 0 : p->numchars;    /* backwards the end comes first */
       LastSubstEnd = MatchLimit = ERR;
     }
   } /* for (;;) */
