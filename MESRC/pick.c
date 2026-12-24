@@ -361,11 +361,13 @@ pascal call_marked_cmd()
   bcol    = m->startmark.mked_col;     ecol  = m->endmark.mked_col;
 
   Marked_dispatch(m->marktype == RECT);   /* Perform the block command  */
+  /* The current line may be gone, and init_marker() draws the windows */
+  currentline = CurrBuffer->currentline = getnext(firstline, startln-1);
+  currlinenum = CurrBuffer->currlinenum = lmin(lastlnum, startln);
   init_marker();                          /* Reset marker_exists to NO  */
-  currentline = getnext(firstline, startln-1);
   MAKE_WINDOW_BAD();
 
-  set_new_cl(currentline,lmin(lastlnum,startln),lineidx(currentline,bcol)+1,YES);
+  set_new_cl(currentline, currlinenum, lineidx(currentline,bcol)+1, YES);
 }
 
 

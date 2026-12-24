@@ -1711,6 +1711,17 @@ for src in 'a() { }\n\0\nc() { }\n', 'a() { }\nc() { insert("x\0y"); }\n':
              'T(2) : there is a null character in the source', 1)
 
 
+for name, body, want in (
+        ('to the end of the last line', 'goline(2); setcol(3); mark(); '
+         'goline(5); goeol(); ', b'one\ntw|\n'),
+        ('to the end of a line', 'goline(2); setcol(3); mark(); goline(4); '
+         'goeol(); ', b'one\ntw|\nfive\n'),
+        ('backward', 'goline(4); goeol(); mark(); goline(2); setcol(3); ',
+         b'one\ntw|\nfive\n')):
+    macro('block_command ' + name, 't() { %s block_command(\'d\'); '
+          'insert("|"); }' % body, A, [], want)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
