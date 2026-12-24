@@ -772,6 +772,19 @@ def _(d):
     equal(open(d + '/f.bk2', 'rb').read(), b'Q' + A)
 
 
+@test('capture of a command in an enlarged window')
+def _(d):
+    for keys in [], [alt('2'), 'g\r']:
+        open(d + '/f', 'wb').write(A)
+        m = Me(['f'], d).keys(*keys)
+        m.keys('X', alt('+'), '\x18', 'echo hello\r')
+        equal('capture.out' in m.text(), True)
+        m.keys(alt('1'), 'Y')
+        equal(m.p.poll(), None)
+        m.p.kill()
+        m.end()
+
+
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

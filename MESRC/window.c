@@ -72,6 +72,11 @@ pascal AttachBufferToNewWindow(b)
   register WINDOW *w, *split_w;
   extern char SplittingVertically;
 
+  /* Make sure that all windows have their "true" dimensions. This draws */
+  /* them, so it has to come before there is one without a buffer.       */
+  if (CurrWindow)
+    unxplode_win();
+
   w = init_window();
   split_w = CurrWindow;
 
@@ -129,9 +134,6 @@ pascal NewWindowSize(win_to_split, new_win, is_vertical)
     
   if (win_to_split == new_win)
     return NO;          /* We can't split ourselve */
-
-  /* Make sure that all windows have their "true" dimensions */
-  unxplode_win();
 
   /* The new window always starts at the current window's upper-left point */
   new_win->top_corner.row = win_to_split->top_corner.row;
