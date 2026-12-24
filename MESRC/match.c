@@ -69,6 +69,7 @@ static char PatternCase = NO;  /* case_ignored when Pattern was compiled */
                                 /*   new text of a substitution            */
 #define MAXBRACES  9
 char   brace_stack[MAXBRACES];
+static char *brace_start[MAXBRACES];    /* where they begin in the pattern */
 int    braslist[MAXBRACES];
 int    braelist[MAXBRACES];
 static HANDLE brasline[MAXBRACES], braeline[MAXBRACES];  /* and in which line */
@@ -1143,6 +1144,7 @@ UCHAR *CompileTerm(startArg, pat, size)
         {
           if (NumGroups >= MAXBRACES)
              goto err;
+          brace_start[OpenGroups] = pat;
           *pat++ = STARTBRACE;
           *pat++ = NumGroups;
           brace_stack[OpenGroups++] = NumGroups++;
@@ -1154,6 +1156,7 @@ UCHAR *CompileTerm(startArg, pat, size)
           *pat++ = ENDBRACE;
           *pat++ = c = brace_stack[--OpenGroups];
           GroupsClosed |= 1 << c;
+          pps = brace_start[OpenGroups];    /* a '*' is for all of it */
         }
         else if (c >= '1' && c <= '9')
         {
@@ -1197,6 +1200,18 @@ UCHAR *CompileTerm(startArg, pat, size)
           goto a;
         else
         {
+          /* A \(...\) or a short name may have several elements. Put '{...}' */
+          /*   around them, so that all are repeated and not only the first.  */
+          if (pps + patsize(pps) != pat)
+          {
+            if (pat - pps + 3 > 255)
+              goto err;
+            SlideRight(pps, pat-1, 2);
+            pat += 2;
+            *pat++ = '\0';
+            pps[0] = '{';
+            pps[1] = pat - pps;
+          }
           *pat++ = 0;
           CHARinsert(pps, pat-1, 1);
           if (*arg == PLUS)

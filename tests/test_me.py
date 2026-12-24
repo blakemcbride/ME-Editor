@@ -2815,6 +2815,16 @@ macro('interrupted, line end put in, with a hook',
       ['y', '\x1c', 'y'], b'bxex\nq\n')
 
 
+# A '*' behind a group or a short name is for all of it
+search_strings('repeated group which is remembered', (
+    ('xxc', '\\(ab\\)*c', 2), ('xababc', '\\(ab\\)*c', 1), ('xababc', '\\(ab\\)+c', 1), ('xc', '\\(ab\\)+c', -1),
+    ('xaabaabc', '\\(\\(a\\)*b\\)*c', 1),
+    ('xababab', 'x\\(ab\\)*\\1$', 0), ('ababa', '\\(ab\\)+b', -1),
+    ('xy', 'x:l*y', 0), ('xfoobary', 'x:l*y', 0), ('x12y', 'x:i*y', 0), ('xfoo1y', 'x{:c:d}*:l+y', 0)))
+macro('replacing a repeated group which is remembered',
+      't() { fsubst("^\\\\(  \\\\)*-", "[\\\\1]", 0); }', b'-a\n  -b\n    -c\n', [], b'[]a\n[  ]b\n[  ]c\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
