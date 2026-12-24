@@ -2717,6 +2717,14 @@ for name, src, want in (
     macro('long which held ' + name, src, A, [], want + A)
 
 
+# Only the option "ta" replaces the tab stops of set_tabs
+for name, opts, col in ('ai', '"ai 1"', b'6'), ('ta', '"ta 4"', b'6'), ('TA', '"TA 3"', b'5'), ('ta and ai', '"ta 3", "ai 1"', b'5'):
+    macro('options keeps the tab stops, ' + name,
+          't() { set_tabs("5 9"); options(%s, ""); insert("\\tx"); insert(currcol()); }' % opts,
+          b'\n', [WRITE, 'g\r'], b'\tx' + col + b'\n')
+edit('options menu keeps the tab stops', b'\n', [INS, alt('t'), 'y', '5 9\r', alt('o'), 'rt 0\r', '\r', '\t', 'x'], b'    x\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

@@ -235,9 +235,12 @@ pascal fetch_options()
       if (!decode_options(buf))
         err("bad option");
       else
+      {
+        if (!strcmp(buf, "ta"))     /* decode_options() has cut off the value */
+          init_tabs();              /* other options leave the tab stops alone */
         print_Ovalues();
+      }
 
-  init_tabs();
   SetTempStatusRow(0, RESTORE);
 }
 
