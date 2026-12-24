@@ -1249,6 +1249,21 @@ def _(d):
 macro('buffer after an error', 't() { setcurrbuf(create_buffer("zz")); '
       'insert("Q"); set_buffer_modified(currbuf(), 0); nosuch(1); }', A,
       [' ', 'X'], b'X' + A[1:])
+macro('error in a hook at a prompt, insert mode', 'h(s) string s; { nosuch(1); }\n'
+      't() { add_hook(30, "h"); }', A, [INS, SEARCH, alt('h'), ' ', 'XY'], b'XY' + A)
+
+
+@test('macro error in a hook at a prompt leaves the backup on')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    open(d + '/T', 'w').write('init() { change_option("ab", 1); change_option("sv", 5); '
+                              'add_hook(30, "h"); }\nh(s) { nosuch(1); }')
+    subprocess.run([MACCOMP, 'T'], cwd=d, capture_output=True, timeout=10)
+    m = Me(['-lT', 'f'], d).keys(SEARCH, alt('h'), ' ', *'abcdefghij')
+    equal(os.path.exists(d + '/f.bk2'), True)
+    equal(m.save(), 0)
+
+
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

@@ -26,7 +26,9 @@ int   Is_Interpreting = NO;     /* how deep the macro calls are nested */
 char  IsReturning     = 0;
 char  IsBreaking      = NO;
 BOOLEAN bHookStatusHelp = FALSE;
-extern char insmode;
+extern char insmode, putting, GetRawInput, OnStatusLine, ClrToEOL, SplittingVertically;
+extern BOOLEAN IsUndoing;
+extern int  PromptInsmode;
 jmp_buf intjmp;
 static char TopInsmode;         /* insmode when the outermost macro began */
 
@@ -212,9 +214,18 @@ HookDelete(event)
     Hooks[event] = NULL;
 }
 
-/* InterpReset - called when a macro is left by a longjmp */
+/* InterpReset - called when a macro is left by a longjmp, which skips the */
+/*   places where these are set back                                       */
 pascal InterpReset()
 {
+  if (Is_Interpreting)
+    insmode = TopInsmode;       /* as at the normal end of a macro */
+  else if (PromptInsmode >= 0)
+    insmode = PromptInsmode;    /* a prompt has its own mode */
+  PromptInsmode = -1;
+  GetRawInput = OnStatusLine = Highlite = ClrToEOL = NO;
+  putting = SplittingVertically = NO;
+  IsUndoing = bHookStatusHelp = FALSE;
   Is_Interpreting = NO;         /* Enable message printing */
   ShowPrompts = YES;
   GlobalCount = 1;              /* the next key must not be repeated */
@@ -308,7 +319,7 @@ DATUM *pascal exec_prog(p)
 
   if (top_level_call)
   {
-    TopInsmode = insmode;
+    TopInsmode = (PromptInsmode >= 0) ? PromptInsmode : insmode;
     ShowPrompts = NO;
     if (bHookStatusHelp != TRUE)  /* accept() has pushed an argument */
       stacksp = Oldstacksp = 0;  /* initialize the stack pointer   */
@@ -936,8 +947,6 @@ pascal execerror(msg)
   char buf[MAXCHARS + 40];
   int  hook = CurrHook;
 
-  if (Is_Interpreting)
-    insmode = TopInsmode;       /* as at the normal end of a macro */
   InterpReset();
 
   /* A hook which failed would fail again at once, and lock us up */

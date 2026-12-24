@@ -18,6 +18,7 @@
 
 char ShowPrompts = YES;     /* Turned off when executing a macro.     */
 char OnStatusLine = NO;     /* Turned ON so ngetc() doesn't do backup */
+int  PromptInsmode = -1;    /* insmode before the prompt, -1 if there is none */
 BYTE StatusHelpKey = ALT_H;
                             /*   in the middle of status line input.  */
 extern char putting;
@@ -244,8 +245,11 @@ pascal accept(arg, num)
   unsigned color = (CurrWindow) ? CurrWindow->color : 0x07;
   int  q = QueueHead();
   int  limit;
+  int  old_prompt = PromptInsmode;
 
   GetRawInput++;
+  if (PromptInsmode < 0)
+    PromptInsmode = insmode;
 
   /* An arg length with a negative is a signal to use the string in */
   if (num < 0)            /* 'arg' as a default value for the input.*/
@@ -426,6 +430,7 @@ bye:
     QueueAddCmd(arg);
   GetRawInput--;
   insmode = old_insmode;
+  PromptInsmode = old_prompt;
   cursize();
   return(retcode);
 }

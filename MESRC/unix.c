@@ -899,8 +899,6 @@ static void SaveAndQuit()
 /* CheckBreak - handles a pending CTRL-\, which interrupts the editor */
 void CheckBreak()
 {
-  extern char GetRawInput;
-
   if (GotHangup)
     SaveAndQuit();
   if (BrkFound)
@@ -913,7 +911,6 @@ void CheckBreak()
     }
     HookRun(EVENT_CTRL_BREAK);
     InterpReset();              /* as we are not going back there */
-    GetRawInput = OnStatusLine = Highlite = ClrToEOL = NO;
     bp = -1;
     MEinterrupt(YES);
   }

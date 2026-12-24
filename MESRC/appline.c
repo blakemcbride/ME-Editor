@@ -236,6 +236,13 @@ pascal get_text(iflag, c)
   UndoInsert(CurrBuffer, currlinenum, scr_col, s, 1, (iflag || c == '\t'));
 
   BufPutc(currentline, scr_col, c, 1, (iflag || c == '\t'));
+
+  /* The line must be in order before the hook, which may end in an error */
+  MEM_DEREF(currtext, pCL->text);
+  maxsize = pCL->numtext;
+  if ((pCL->numchars = strlen(currtext)) >= maxsize-1)
+    BufRealloc(pCL, maxsize);
+  CurrBuffer->buf_modified = YES;
   s = abs_pos(currentline, scr_col);    /* recompute s if I REALLOC'd */
   MEM_DEREF(currtext, pCL->text);	/* recompute currtext */
   HookRun(EVENT_CHAR_INSERTED);
