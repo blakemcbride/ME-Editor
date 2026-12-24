@@ -2514,6 +2514,26 @@ def _(d):
     equal(open(d + '/f', 'rb').read(), A)
 
 
+# A macro may put the current line above or below the window, which is only
+# corrected when the window is drawn again
+L60 = b''.join(b'%d\n' % i for i in range(1, 61))
+AT = 'insert(sprintf("<%d>", currlinenum())); '
+for name, body, text, keys, want in (
+        ('insline and home', 'insline(); home(); ' + AT, A, [], b'<1>\n' + A),
+        ('insline and home further down', 'goline(40); home(); n = currlinenum(); insline(); home(); '
+         'if (currlinenum() == n) ' + AT + 'delline(); ', L60, [], L60),
+        ('insline, home and nextscreen', 'insline(); home(); nextscreen(); ' + AT, A, [],
+         b'\none\ntwo\nthree\nfour\n<6>five\n'),
+        ('insline, home and goline', 'insline(); home(); goline("+1"); ' + AT, A, [],
+         b'\n<2>' + A),
+        ('insline, home, delline and undo', 'insline(); home(); delline(); ', A,
+         [UNDO, INS, 'X'], b'X\n' + A),
+        ('many lines and bottom', 'bottom(); n = currlinenum(); insert("a\\nb\\nc\\n"); '
+         'bottom(); if (currlinenum() == n + 3) { gobof(); insert("Q"); }', L60, [],
+         b'Q' + L60.replace(b'\n29\n', b'\na\nb\nc\n29\n'))):
+    macro('home and bottom, ' + name, 'int n;\nt() { %s}' % body, text, keys, want)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

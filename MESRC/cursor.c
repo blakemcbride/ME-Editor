@@ -294,6 +294,11 @@ pascal home()
     MEM_DEREF_LINE(LINE *pLine, hLine);
     hLine = pLine->next; 
   }
+  if (!hLine)           /* a macro has put the current line above the top */
+  {
+    CurrWindow->top = currentline;
+    ln = 0;
+  }
   set_new_cl(CurrWindow->top, currlinenum - ln, 1, YES);
 #else
   LINE *p = CurrWindow->top;
@@ -320,6 +325,11 @@ pascal go_bottom()
   {
     MEM_DEREF_LINE(LINE *pLine, hLine);
     hLine = pLine->next; 
+  }
+  if (!hLine)           /* a macro has put the current line below it */
+  {
+    CurrWindow->bottom = currentline;
+    ln = 0;
   }
   set_new_cl(CurrWindow->bottom, currlinenum + ln, 1, YES);
 #else
