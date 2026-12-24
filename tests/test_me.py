@@ -2096,6 +2096,22 @@ macro('recording which is played before it has begun',
       't() { capture(); play_macro(); play_macro(); capture(); insert("k"); }',
       A, [HOME, CAPTURE, 'z', CAPTURE, ' ', PLAY], b'zzne' + A[3:])
 
+for name, hook, body, want in (
+        ('the line', 'delline();', 'insert("ab");', A[8:]),
+        ('the last line', 'delline();', 'goline(5); insert("abcd");', b'one\n'),
+        ('the end of the line', 'gobol(); deleol();', 'setcol(3); insert("a\\tb");', b'\n' + A[4:]),
+        ('and inserts a line', 'delline(); insline();', 'insert("a\\tbc");',
+         b'\n' + A[4:]),
+        ('nothing but goes down', 'down();', 'insert("ab"); insert("c");', b'aone\nbtwo\ncthree\nfour\nfive\n'),
+        ('nothing', 's = strcat("x", "y"); s = strcat(s, s);', 'insert("abcd");', b'abcd' + A)):
+    macro('hook for a typed character deletes ' + name,
+          'string s;\nhk() { %s }\nt() { add_hook(0, "hk"); %s delete_hook(0); }'
+          % (hook, body), A, [], want)
+macro('hook for a typed character deletes the buffer',
+      'hk() { delete_buffer(currbuf()); }\n'
+      't() { int b; b = currbuf(); setcurrbuf(create_buffer("g")); add_hook(0, "hk");'
+      ' insert("ab"); delete_hook(0); show_buffer(b); }', A, [], b'b' + A)          # the b is typed in f
+
 
 def main():
     words = sys.argv[1:]

@@ -204,6 +204,9 @@ pascal get_text(iflag, c)
   LINE *pCL;
   char *currtext;
   extern char ClrToEOL;
+  HANDLE hLine;                         /* where we are before the hook */
+  BUFINFO *buffer;
+  COLNUMBER col;
 
 #ifdef OS2
   SyncAsynchWrt(CurrBuffer, HOLD);                    // (DON)
@@ -243,11 +246,24 @@ pascal get_text(iflag, c)
   if ((pCL->numchars = strlen(currtext)) >= maxsize-1)
     BufRealloc(pCL, maxsize);
   CurrBuffer->buf_modified = YES;
-  s = abs_pos(currentline, scr_col);    /* recompute s if I REALLOC'd */
-  MEM_DEREF(currtext, pCL->text);	/* recompute currtext */
+  hLine = currentline;
+  buffer = CurrBuffer;
+  col = scr_col;
   HookRun(EVENT_CHAR_INSERTED);
 
-  if (c == '\t' && !UseRealTabs)        /* a tab character? */
+  /* The hook may have deleted the line or the buffer, or gone elsewhere */
+  if (CurrBuffer != buffer || currentline != hLine)
+  {
+#ifdef OS2
+    SyncAsynchWrt(CurrBuffer, RELEASE);
+#endif
+    return;
+  }
+  MEM_DEREF_LINE(pCL, currentline);     /* and it may have changed the text */
+  MEM_DEREF(currtext, pCL->text);
+  s = abs_pos(currentline, col);
+
+  if (c == '\t' && !UseRealTabs && *s == '\t')   /* a tab character? */
   {
     *s = tab_filler;                    /* fill buffer with tab character */
     fill_TAB_FILL(s+1);
