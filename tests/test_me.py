@@ -826,6 +826,15 @@ hidden_test('its window was removed',
             'open_window("h"); remove_window(get_window_id()); setcurrbuf(c);')
 
 
+for cond, want in (('i', b'3'), ('!j', b'3'), ('i > 0', b'3'), ('-i', b'3'),
+                   ('i--', b'3'), ('', b'5'), ('1', b'5'), ('0', b'0'),
+                   ('l', b'3'), ('s', b'0'), ('chk()', b'3'), ('a[i+1]', b'3')):
+    macro('for with the condition "%s"' % cond,
+          'int i, j, n, a[9]; long l; string s;\nchk() { return i; }\n'
+          't() { n = 0; j = 0; l = 3; s = ""; for (i = 1; i < 9; i++) a[i] = i - 1; '
+          'i = 3; for (; %s; ) { n++; if (n >= 5) break; %s l = l - 1; '
+          'if (!i) j = 1; } insert(itoa(n)); }' %
+          (cond, '' if cond == 'i--' else 'i--;'), A, [], want + A)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

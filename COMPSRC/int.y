@@ -229,7 +229,7 @@ stmt    : ';'
   | for '(' expro $clr ';' $start expro ';' $jz $jmp $start expro $clr $jmp ')'
                         $start stmt $jmp
           {
-            if ($6 == $7)            /* there was no test (ie - for(;;)) */
+            if ($6 == $9)            /* there was no test (ie - for(;;)) */
             {
               Prog[$9]   = JMP;      /* turn the 'JZ next' into 'JMP stmt' */
               Prog[$9+1] = $16;

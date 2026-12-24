@@ -1215,7 +1215,7 @@ case 47:{
             LoopLevel--;
           } break;
 case 48:{
-            if (yypvt[-12] == yypvt[-11])            /* there was no test (ie - for(;;)) */
+            if (yypvt[-12] == yypvt[-9])             /* there was no test (ie - for(;;)) */
             {
               Prog[yypvt[-9]]   = JMP;      /* turn the 'JZ next' into 'JMP stmt' */
               Prog[yypvt[-9]+1] = yypvt[-2];
