@@ -904,6 +904,24 @@ for name, hook, typed in (
           b'one\ntwo\nthree\nYour\nfive\n')
 
 
+H = b'xx\nHello\nhello hEllO\nend\n'
+for pat, want in (('[h-z]e', b'xx\n-llo\n-llo -llO\nend\n'),
+                  ('[^E]l', b'xx\nHe-o\nhe-o hE-O\nend\n'),
+                  ('\\\\hE', b'xx\n-llo\n-llo -llO\nend\n'),
+                  ('\\\\(l\\\\)\\\\1', b'xx\nHe-o\nhe-o hE-O\nend\n'),
+                  ('\\\\(hello\\\\) \\\\1', b'xx\nHello\n-\nend\n')):
+    macro('ignoring case, ' + pat,
+          't() { gobof(); ignore_case(1); fsubst("%s", "-", 0); }' % pat, H, [], want)
+CASE = '\x1b[15;3~'
+edit('ignoring case for the same pattern', H,
+     [SEARCH, 'hello\r', UP, UP, CASE, ' ', SEARCH, '\r', 'X'],
+     b'xx\nXello\nhello hEllO\nend\n')
+edit('ignoring case no longer', H,
+     [CASE, ' ', SEARCH, 'hello\r', UP, CASE, ' ', SEARCH, '\r', 'X'],
+     b'xx\nHello\nXello hEllO\nend\n')
+edit('ignoring case after Esc', H,
+     [CASE, ' ', SEARCH, 'HELLO\r', UP, SEARCH, '\x1b', SEARCH, '\r', 'X'],
+     b'xx\nXello\nhello hEllO\nend\n')
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

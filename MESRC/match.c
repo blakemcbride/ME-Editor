@@ -51,6 +51,7 @@ int    MatchedCursorPos;
 HANDLE hEndingLine;
 static char *PatLimit;         /* the compiled pattern must stay below this */
 static int GroupLevel;         /* how many '{' are open while compiling */
+static char PatternCase = NO;  /* case_ignored when Pattern was compiled */
 
 
 #define STARTBRACE '('
@@ -414,7 +415,9 @@ int pascal omatch(lin, i, pat, j)
                 cnt = braelist[next_patc] - start;
                 if (cnt < 0)
                   break;
-                bump = (!strncmp(lin+i, lin+start, cnt)) ? cnt : -1;
+                bump = (!(case_ignored ? strnicmp(lin+i, lin+start, cnt)
+                                       : strncmp(lin+i, lin+start, cnt)))
+                       ? cnt : -1;
                 break;
     case SETCURSOR:
                 MatchedCursorPos = i;
@@ -523,26 +526,30 @@ int pascal getpat(pat)
   char *pat;          /* Buffer of the pattern in the internal format */
 {
   char msg[MAXCHARS + 40];
+  char oldpat[MAXCHARS];
   int  status;
 
   MatchedCursorPos = ERR;
+  strcpy(oldpat, last_pattern);
 
   /* Prompt the user for the pattern to search for */
   sprintf(msg, "search for : %s%c", last_pattern, (case_ignored) ? '!' : ' ');
   search_prompt = YES;
   if (!(status = getarg(last_pattern, msg, -MAXCHARS)))
   {
-    last_pattern[0] = '\0';
-    case_ignored = search_prompt = NO;
+    strcpy(last_pattern, oldpat);       /* it is still in Pattern */
+    search_prompt = NO;
     return(ERR);
   }
   search_prompt = NO;
 
-  if (status != GETARG_USEOLD)   /* the user typed in a new pattern */
+  /* An old pattern must be compiled again if the case flag has changed */
+  if (status != GETARG_USEOLD || PatternCase != case_ignored)
   {
     char *s;
-    if (case_prompt)
+    if (case_prompt && status != GETARG_USEOLD)
       case_ignored = choice("ignore case? (y/n)");
+    PatternCase = case_ignored;
     /* See if pattern has metacharacters. If not, we can do a fast match.*/
     for (s = last_pattern;  *s && !strchr("?+*^$[|\\:", *s);  s++)  ;
     if (PatHasMetachars = (*s != '\0' || case_ignored != NO))
@@ -561,7 +568,7 @@ int pascal getpat(pat)
     }
     else
       strcpy(pat, last_pattern);
-    return(NEWPAT);
+    return((status == GETARG_USEOLD) ? AGAIN : NEWPAT);
   }
   return(AGAIN);          /* we're searching for old pattern */
 } /* getpat */
@@ -680,8 +687,16 @@ UCHAR *CompileTerm(startArg, pat, size)
         else
         {
           *pat++ = CHAR;
-          *pat++ = (c) ? esc(c) : '\\';
-          if (!c)  arg--;
+          if (c)
+          {
+            c = esc(c);
+            *pat++ = case_ignored ? toupper(c) : c;
+          }
+          else
+          {
+            *pat++ = '\\';
+            arg--;
+          }
         }
         break;
 
@@ -828,6 +843,14 @@ UCHAR *getccl(arg, pat)
         patchar = esc(*++szArg);
       pat[patchar >> 3] |= bittable[patchar & 0x07];
     }
+  }
+
+  if (case_ignored)     /* the text is changed to capitals in omatch() */
+  {
+    int c;
+    for (c = 'a';  c <= 'z';  c++)
+      if (pat[c >> 3] & bittable[c & 0x07])
+        pat[toupper(c) >> 3] |= bittable[toupper(c) & 0x07];
   }
 
   if (negate)
