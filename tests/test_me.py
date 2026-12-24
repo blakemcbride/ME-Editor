@@ -855,6 +855,11 @@ macro('assignment operators on a long',
       'l /= 10; say(); l *= 3; say(); l %= 7; say(); i = 17; i -= 3; i /= 2; i %= 4; '
       'insert(itoa(i)); }', A, [],
       b'9999999999 10000000000 1000000000 3000000000 4 3' + A)
+macro('smallest int divided by -1',
+      't() { int a, b; a = -2147483647 - 1; b = -1; insert(itoa(a / b)); '
+      'insert(" "); insert(itoa(a % b)); insert(" "); insert(itoa(7 / b)); '
+      'insert(itoa(7 % b)); a /= b; insert(itoa(a)); }', A, [],
+      b'-2147483648 0 -70-2147483648' + A)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

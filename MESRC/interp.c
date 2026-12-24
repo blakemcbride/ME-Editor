@@ -670,7 +670,10 @@ DATUM *pascal express(p)
                   if (d2->type == NUMBER)
                     if (d2->u_num.nval == 0)
                       execerror("Division by zero");
-                  if (ops_are_numeric)
+                  if (ops_are_numeric && d2->u_num.nval == -1)
+                    push(NUMBER,              /* the processor may fail here */
+                         (op == '/') ? (int) (0 - d1->u_num.unval) : 0, NULL);
+                  else if (ops_are_numeric)
                     push(NUMBER,
                         (op == '/') ? (d1->u_num.nval/d2->u_num.nval) : (d1->u_num.nval%d2->u_num.nval),
                         NULL);
