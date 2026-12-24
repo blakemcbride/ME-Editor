@@ -2777,6 +2777,12 @@ for line in '#include', '#include ""', '#include <>', '#include /* a */':
     compiler('include without a name, ' + line, '\n%s\n"x.h"\n' % line, 'T(2) : there is no name behind #include', 1)
 
 
+for line in '#define', '#define   ', '#define /* a */', '#define + 5', '#define "a" 5':
+    compiler('define without a name, ' + line, '\n%s\nFOO 5\n' % line, 'T(2) : there is no name behind #define', 1)
+macro('define with a comment before the name', '#define /* a */ FOO 5\n#define/**/BAR 6\nt() { insert(itoa(FOO + BAR)); }',
+      A, [], b'11' + A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

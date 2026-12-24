@@ -329,6 +329,10 @@ start:
       char expansion[MAXCHARS];
       int  c2, quote = 0;       /* the quote of the string we are in */
 
+      c = directive_name("define");
+      nungetc(c);
+      if (!iscsym(c))
+        execerror("there is no name behind #define", NULL);
       nungetc(get_alpha_token(buf));     /* get the macro token */
       /* and the expansion, which may be empty but is on the same line */
       while ((c = ngetc()) != '\n' && c != EOF && isspace(c))  ;
