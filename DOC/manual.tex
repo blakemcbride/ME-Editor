@@ -1477,7 +1477,7 @@ built-in function.
 
 \begin{keys}
 \texttt{42} & Decimal number. A leading zero does not make it octal.\\
-\texttt{0x2A} & Hexadecimal number.\\
+\texttt{0x2A} & Hexadecimal number, of 32 bits like an \texttt{int}: \texttt{0xFFFFFFFF} is $-1$, also in a \texttt{long}.\\
 \texttt{'a'} & The code of a character.\\
 \texttt{"text"} & A string, on one line, of at most 1023 characters. Adjacent strings are not joined.\\
 \end{keys}
@@ -1853,7 +1853,9 @@ Keyboards saved with \texttt{keyboard\_push} & 8\\
 \scr{syntax error} & Usually a missing \texttt{;}, parenthesis or quote on that line or the
   one before, or a word such as \texttt{do} that does not exist. A variable with the name of a function also gives it.\\
 \scr{missing quote in line n} & A string must end on its line.\\
+\scr{missing ' behind a character} & Only one character, or one with a backslash, can be between the quotes. Longer texts need \texttt{"}.\\
 \scr{the string is too long} & More than 1023 characters.\\
+\scr{there is text behind a \textbackslash 0 in the string} & The string would end there.\\
 \scr{the name is too long} & More than 1023 characters, or a \texttt{struct} and its member together more than 1022.\\
 \scr{x is not an array} & It has a subscript, but its declaration has none.\\
 \scr{the size of the array x is wrong} & It must be from 1 to 100000000.\\

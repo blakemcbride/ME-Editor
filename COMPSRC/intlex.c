@@ -214,13 +214,32 @@ int AtEndOfFile = NO;           /* YES if all of the source has been read */
 int InParamList = NO;           /* YES from the name of a function to the ')' */
 int InParamDecls = NO;          /* and from there to the '{' */
 
-static int LastToken = 0;
+static int LastToken = 0, TokenBefore = 0;      /* the last two */
 static int next_token();
 
 /* yylex - gives the next token to yyparse() */
 yylex()
 {
-  return LastToken = next_token();
+  int token = next_token();
+
+  TokenBefore = LastToken;
+  return LastToken = token;
+}
+
+/* behind_unary_minus - is the last token a minus with nothing to its left */
+/*   from which it could be subtracted?                                    */
+static int behind_unary_minus()
+{
+  if (LastToken != '-')
+    return(NO);
+  switch (TokenBefore)
+  {
+    case NUMBER :  case STRING :  case NVAR :  case UNVAR :  case LVAR :
+    case ULVAR  :  case SVAR   :  case INC  :  case DEC   :
+    case ')'    :  case ']'    :
+      return(NO);
+  }
+  return(YES);
 }
 
 /* next_token - lexical analyzer used by yylex(). */
@@ -318,12 +337,13 @@ getnum:
     }
     *p = '\0';
     nungetc(c);
-    /* 2147483648 is allowed as it is needed with a minus */
+    /* 2147483648 is allowed as it is needed with a minus, but it is stored */
+    /* as a negative number, so it must not be subtracted from another one  */
     for (p = buf;  *p == '0' && p[1];  p++)  ;
     if (ishex && !*buf)
       execerror("there are no digits behind 0x", NULL);
     if (ishex ? strlen(p) > 8 : strlen(p) > 10 || strtoul(p, NULL, 10) >
-                                2147483647UL + (LastToken == '-'))
+                                2147483647UL + behind_unary_minus())
     {
       char msg[MAXCHARS + 40];
       sprintf(msg, "the number %s%s is too large", (ishex) ? "0x" : "", buf);
@@ -343,7 +363,8 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
     num = ngetc();    /* get the character     */
     if (num == '\\')  /* escaped character     */
       num = esc(ngetc());
-    ngetc();          /* get the closing quote */
+    if (ngetc() != '\'')             /* get the closing quote */
+      execerror("missing ' behind a character", NULL);
     goto n;           /* install it as a number*/
   }
 
@@ -359,6 +380,8 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
         execerror("there is a null character in the source", NULL);
       if (p >= buf+MAXCHARS-1)
         execerror("the string is too long", NULL);
+      if (p > buf && p[-1] == '\0')     /* the rest would be lost */
+        execerror("there is text behind a \\0 in the string", NULL);
       if (c == '\\')
         c = esc(ngetc());  /* may have '\b', '\n', '\t' or '\nnn' */
     } /* for */

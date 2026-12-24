@@ -2659,6 +2659,25 @@ for pat, answers, want in (('x', 'yyyy', b'ab\n'), ('x', 'ynyn', b'xabx\n'), ('^
          [SUBST, pat + '\r', '\r', 'y'] + list(answers), want)
 
 
+# 2147483648 is only a number with a minus of its own
+for expr in 'l - 2147483648', 'a[1] - 2147483648', '(l) - 2147483648', '5 - 2147483648', 'l++ - 2147483648':
+    compiler('subtracts 2147483648, ' + expr, 'long l;\nint a[2];\nt()\n{\n  l = %s;\n}\n' % expr,
+             'T(5) : the number 2147483648 is too large', 1)
+macro('-2147483648 in expressions',
+      'long l;\ng(n) int n; { return n; }\nt() { l = 5; if (l > -2147483648 && l * -2147483648 < 0) insert("a"); '
+      'l = l - -2147483648; insert(sprintf("%ld ", l)); insert(itoa(g(-2147483648))); '
+      'switch (l) { case 1: return -2147483648; } }', A, [], b'a2147483653 -2147483648' + A)
+for name, code in ('no quote', "'a ;"), ('nothing', "'' ;"), ('two', "'ab';"), ('line end', "'a\n;"):
+    compiler('character constant, ' + name, 't()\n{\n  int c; c = %s\n}\n' % code,
+             "T(3) : missing ' behind a character", 1)
+macro('character constants', "t() { insert(sprintf(\"%d %d %d %d %d\", 'a', ''', '\\'', '\\0', '\\065')); }", A, [],
+      b'97 39 39 0 65' + A)
+for text in 'a\\0b', '\\000 ', '\\0\\0':
+    compiler('null character in a string, ' + text, 't()\n{\n  insert("%s");\n}\n' % text,
+             'T(3) : there is text behind a \\0 in the string', 1)
+macro('codes in a string', 't() { insert("\\065\\0066\\\\0"); insert("c\\0"); }', A, [], b'AB\\0c' + A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
