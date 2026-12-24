@@ -41,8 +41,12 @@ def edit(name, before, keys, after, args=[], **kw):
         open(d + '/f', 'wb').write(before)
         m = Me(args + ['f'], d, **kw).keys(*keys)
         m.keys(EXIT)
-        if m.p.poll() is None:              # asks only if it was modified
-            m.keys('y')
+        try:
+            if m.p.poll() is None:          # asks only if it was modified
+                m.keys('y')
+        except AssertionError:              # it was just about to end
+            if m.p.poll() != 0:
+                raise
         equal(m.end(), 0)
         equal(open(d + '/f', 'rb').read(), after)
     TESTS.append((name, f))
