@@ -56,7 +56,21 @@ FastInsertString(str)
     *--s = '\0';
     if (str != s)
     {
-      UndoInsert(CurrBuffer, currlinenum, scr_col, str, len, insmode);
+      char *old = NULL;
+      if (!insmode)
+      {
+        /* The undo wants the text which is overwritten. As when typing, a */
+        /* null stands for a character beyond the end of the line.         */
+        MEM_DEREF_LINE(LINE *pCL, currentline);
+        MEM_DEREF(char *txt, pCL->text);
+        int idx = lineidx(currentline, scr_col);
+        old = emalloc(len + 1);
+        memset(old, '\0', len + 1);
+        memcpy(old, txt + idx, min(len, (int) pCL->numchars - idx));
+      }
+      UndoInsert(CurrBuffer, currlinenum, scr_col, old, len, insmode);
+      if (old)
+        free(old);
       BufPuts(currentline, scr_col, str, insmode);
       scr_col += len;
     }

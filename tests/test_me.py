@@ -1632,6 +1632,19 @@ delete_in_windows('which have no neighbour, after others were removed', [
     [0, 1, 2, '\x0e', 3, 4, 5], b'X' + A)
 
 
+for before, new, over, undos in (
+        ('abcdef', 'XYZ', 'XYZdef', 1), ('ab', 'XYZWV', 'XYZWV', 1),
+        ('abc', 'XYZ', 'XYZ', 1), ('', 'XYZ', 'XYZ', 1),
+        ('a\tb c', 'XYZ', 'XYZ c', 1), ('abcdefgh', 'XY\tYZ', 'XY\tYZefgh', 3)):
+    for undo in 0, undos:
+        macro('fast_insert %r over %r, undo %d' % (new, before, undo),
+              't() { fast_insert("%s"); }' % new.replace('\t', '\\t'),
+              (before + '\nq\n').encode(), [UNDO] * undo,
+              ((before if undo else over) + '\nq\n').encode())
+macro('fast_insert in insert mode, undo', 't() { command(210); '
+      'fast_insert("XYZ"); }', b'abcdef\n', [UNDO, 'Q'], b'Qbcdef\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
