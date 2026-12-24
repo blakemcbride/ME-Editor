@@ -895,6 +895,15 @@ macro('key names which do not exist',
       'assign_key("up", "ALT"), assign_key("up", "SHIFT-Q"), assign_key("up", ""), '
       'assign_key("up", "SHIFT-F7-AND-A-LOT-OF-OTHER-THINGS"))); }',
       A, [], b'00000' + A)
+# The answer of the hook is taken at once, without Enter
+for name, hook, typed in (
+        ('with a parameter', 'k(s) string s; { return strcat(s, "ur"); }', 'fo'),
+        ('without a parameter', 'k() { return "four"; }', 'e')):
+    macro('help at a prompt ' + name, hook + '\nt() { add_hook(30, "k"); }', A,
+          [SEARCH, typed, alt('h'), UP, UP, UP, SEARCH, typed, alt('h'), 'Y'],
+          b'one\ntwo\nthree\nYour\nfive\n')
+
+
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '
