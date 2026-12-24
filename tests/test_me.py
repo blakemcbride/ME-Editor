@@ -1800,6 +1800,22 @@ for name, body, want in (
           b'|' + want)
 
 
+for pat, new, text, want in (
+        ('\\(a\\){\\(b\\)}', '<\\1\\2>', b'ab', b'<ab>'),
+        ('{\\(a\\)}\\(b\\)', '\\2\\1', b'ab', b'ba'),
+        ('\\(a\\){\\1}', '-', b'xaa', b'x-'),
+        ('\\(a\\(b\\)\\2\\)', '\\2\\1', b'abb', b'babb'),
+        ('{\\(a\\)|\\(b\\)}\\(c\\)', '\\2\\1', b'acbc', b'cacb'),
+        ('{\\(a\\)\\(b\\)|\\(c\\)}\\(d\\)', '<\\3\\1>', b'abdcd', b'<da><dc>'),
+        ('\\(a\\)c|\\(b\\)d', '\\1', b'acbd', b'ab'),
+        ('{{\\(a\\)}\\(b\\)}{\\(c\\)}', '\\3\\2\\1', b'abc', b'cba')):
+    edit('group inside braces, %s' % pat, text + b'\n',
+         [SUBST, pat + '\r', new + '\r', 'n'], want + b'\n')
+for pat in '\\(a{b\\)}', '{\\(a}\\)', '{a|\\1}\\(b\\)', '{\\(a\\)|\\1}', '\\(a\\1\\)':
+    edit('group inside braces, illegal %s' % pat, b'ab\n',
+         [SUBST, pat + '\r', ' ', 'X'], b'Xb\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

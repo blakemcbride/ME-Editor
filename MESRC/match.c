@@ -51,8 +51,14 @@ int    MatchedCursorPos;
 HANDLE hEndingLine;
 static char *PatLimit;         /* the compiled pattern must stay below this */
 static int GroupLevel;         /* how many '{' are open while compiling */
-static int PatGroups;          /* how many \(...\) the compiled pattern has */
-static int PatternGroups = 0;  /* the same for Pattern */
+/* The groups \(...\) are counted through the whole pattern, also into and out */
+/*   of '{...}'. Each side of a '|' goes on from the same number, so that both */
+/*   may have a \1, and what follows goes on from the higher one. Bit n of a   */
+/*   set is for group \n+1.                                                    */
+static int NumGroups;          /* how many were begun while compiling    */
+static int GroupsClosed;       /* the set of those which \1 to \9 can use */
+static int OpenGroups;         /* how many of them are in brace_stack    */
+static int PatternGroups = 0;  /* the set of the groups in Pattern       */
 static char PatternCase = NO;  /* case_ignored when Pattern was compiled */
 
 
@@ -714,7 +720,7 @@ int pascal getpat(pat)
         return(ERR);
       }
 #ifdef NEWGREP
-      PatternGroups = PatGroups;
+      PatternGroups = GroupsClosed;
 #endif
     }
     else
@@ -735,7 +741,7 @@ char *CompilePattern(char *src, char *dest)
   memset(dest, '\0', MAXPATTERN);
   PatLimit = dest + MAXPATTERN - 64;
   GroupLevel = 0;
-  PatGroups = 0;
+  NumGroups = GroupsClosed = OpenGroups = 0;
   if ((rc = (char *) CompileExpr(&src, dest)) == NULL)
     memset(dest, '\0', MAXPATTERN);
   return rc;
@@ -745,9 +751,13 @@ UCHAR *CompileExpr(startArg, pat)
   char **startArg, *pat;
 {
   UCHAR *lastPat = pat;
+  int   num = NumGroups, maxnum;
+  int   closed = GroupsClosed, allclosed;
 
   if ((pat = CompileTerm(startArg, pat, MAXCHARS)) == NULL)
     return NULL;
+  maxnum = NumGroups;
+  allclosed = GroupsClosed;
 
   while (*startArg[0] == '|')
   {
@@ -759,8 +769,12 @@ UCHAR *CompileExpr(startArg, pat)
       return NULL;
     lastPat[2] = pat - lastPat;
     (*startArg)++;                  /* span the '|' */
+    NumGroups = num;
+    GroupsClosed = closed;
     if ((pat = CompileTerm(startArg, pat, MAXCHARS)) == NULL)
       return NULL;
+    maxnum = max(maxnum, NumGroups);
+    allclosed |= GroupsClosed;
     if (!*startArg[0] ||            /* if we ended the pattern here */
          *startArg[0] == '}')
       *pat++ = '\0';                /* close off the RHS */
@@ -768,6 +782,8 @@ UCHAR *CompileExpr(startArg, pat)
       return NULL;
     lastPat[1] = pat - lastPat;
   }
+  NumGroups = maxnum;
+  GroupsClosed = allclosed;
   return pat;
 }
 
@@ -780,9 +796,7 @@ UCHAR *CompileTerm(startArg, pat, size)
   char *arg = *startArg;
   int  c;
   char *lastpp, *pps;
-  int  closed = 0;
-  int  numbraces = 0;
-  char *brstack = brace_stack;
+  int  outer = OpenGroups;      /* a group must end in the term it began in */
   char *s;
 
 
@@ -811,24 +825,23 @@ UCHAR *CompileTerm(startArg, pat, size)
       case '\\' :
         if ((c = *++arg) == '(')
         {
-          if (numbraces >= MAXBRACES)
+          if (NumGroups >= MAXBRACES)
              goto err;
           *pat++ = STARTBRACE;
-          *pat++ = numbraces;
-          *brstack++ = numbraces++;
+          *pat++ = NumGroups;
+          brace_stack[OpenGroups++] = NumGroups++;
         }
         else if (c == ')')
         {
-          if (brstack <= brace_stack)
+          if (OpenGroups <= outer)
              goto err;
           *pat++ = ENDBRACE;
-          *pat++ = *--brstack;
-          if (++closed > PatGroups)
-            PatGroups = closed;
+          *pat++ = c = brace_stack[--OpenGroups];
+          GroupsClosed |= 1 << c;
         }
         else if (c >= '1' && c <= '9')
         {
-          if ((c -= '1') >= closed)
+          if (!(GroupsClosed & (1 << (c -= '1'))))
              goto err;
           *pat++ = BRACEREF;
           *pat++ = c;
@@ -900,6 +913,7 @@ UCHAR *CompileTerm(startArg, pat, size)
        if (arg == *startArg)
          goto a;
        *startArg = arg;
+       OpenGroups = outer;
        return pat;
 
      case '{'  :
@@ -924,6 +938,7 @@ UCHAR *CompileTerm(startArg, pat, size)
        if (GroupLevel == 0)           /* it closes nothing, so it is text */
          goto a;
        *startArg = arg;
+       OpenGroups = outer;
        return pat;
 
     case PREDEF_ABBREV_CHAR :
@@ -949,6 +964,7 @@ a:     *pat++ = CHAR;
 
   *pat = '\0';
   *startArg = arg;
+  OpenGroups = outer;
   return pat;
 err:
   return NULL;
@@ -1322,7 +1338,7 @@ static int groups_exist(sub)
   char msg[50];
 
   for (  ;  *sub;  sub++)
-    if (*sub == BRACEREF && !(*++sub & LITERAL) && *sub >= PatternGroups)
+    if (*sub == BRACEREF && !(*++sub & LITERAL) && !(PatternGroups & (1 << *sub)))
     {
       sprintf(msg, "the pattern has no group \\%d", *sub + 1);
       err(msg);
