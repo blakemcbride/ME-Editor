@@ -40,8 +40,8 @@ BUFINFO *pascal find_buffer(id)
 {
   register BUFINFO *b;
 
-  if (id < 0)           /* an id of -n means pick buffer n */
-    return (PickBuffer[-id - 1]);
+  if (id < 0)           /* an id of -1 to -10 means pick buffer 0 to 9 */
+    return (id > -MAXPICKBUF) ? PickBuffer[-id - 1] : NULL;
 
   for (b = BufferList;  b && b->buf_id != id;  b = b->next_buf)  ;
   return (b);     /* b is either NULL or the correct buffer */
@@ -82,7 +82,8 @@ pascal delete_buffer(id)
   /* If we exit from a pick buffer, just delete the window it's in */
   if (id < 0)
   {
-    b = PickBuffer[-id - 1];
+    if ((b = find_buffer(id)) == NULL)
+      return (0);
     b->window = NULL;
     goto rm;
   }

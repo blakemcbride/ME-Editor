@@ -238,6 +238,7 @@ pascal init()
   extern int keycnt;
   extern char BrkFound;
   unsigned ThdID_AsyBkup;             // (DON)
+  char name[8];
 
   if (!re_editing)
   {
@@ -267,7 +268,9 @@ pascal init()
     for (i = 0; i < MAXPICKBUF; i++)        /* Clear out the pick buffers */
     {
       PickBuffer[i] = (BUFINFO *) emalloc(sizeof(BUFINFO));
-      PickBuffer[i]->buf_id = -(i+1);   /* The buf id of pick buf n is -n */
+      PickBuffer[i]->buf_id = -(i+1);   /* The buf id of pick buf n is -n-1 */
+      sprintf(name, "$%d", i);          /* a macro may make it current      */
+      PickBuffer[i]->filename = strsave(name);
     }
   }
   re_editing = NO;           /* Insure that re-editing flag is reset.     */

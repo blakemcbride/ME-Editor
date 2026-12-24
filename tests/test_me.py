@@ -1337,6 +1337,20 @@ macro('fast_insert with an insert hook', '''string s;
 h() { s = strcat(repstr("Z", 9), repstr("Y", 9)); }
 t() { add_hook(0, "h"); fast_insert("abc\tdef\\nghi"); }''', A, [],
       b'abc\tdef\nghi' + A[3:])
+macro('buffer numbers which do not exist', 't() { insert(itoa(setcurrbuf(-11))); '
+      'insert(itoa(delete_buffer(-11))); insert(itoa(show_buffer(-12))); '
+      'insert(itoa(get_buffer_modified(-2000000000))); }', A, [], b'000-1' + A)
+
+
+@test('macro exit from a pick buffer without a window')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    open(d + '/T', 'w').write('t() { setcurrbuf(-10); }\n'
+                              'init() { assign_key("t", "F11"); }\n')
+    subprocess.run([MACCOMP, 'T'], cwd=d, capture_output=True, timeout=10)
+    equal(Me(['-lT', 'f'], d).keys('\x1b[23~', EXIT).end(), 0)
+
+
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,
