@@ -1787,6 +1787,19 @@ macro('assign_key takes the key from a sequence',
       b'one\nXwo\nthree\nfour\nfive\n')
 
 
+for name, body, want in (
+        ('home', 'show_buffer(-1); home();', A),
+        ('open_window', 'show_buffer(-1); open_window("");', A),
+        ('attach_window', 'show_buffer(-3); '
+         'attach_window(create_window(3, 3, 9, 40), -1); home();', A),
+        ('typed into', 'show_buffer(-1); insert("ab\\ncd");', b'ab\ncd\n' + A)):
+    macro('empty pick buffer shown, ' + name,
+          't() { int n; %s for (n = 0; n < 6; n++) if (currbuf() < 0) '
+          'close_window(); else nextwindow(); gobof(); %s insert("|"); }' %
+          (body, 'paste();' if want != A else ''), A, [],
+          b'|' + want)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

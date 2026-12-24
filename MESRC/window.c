@@ -119,6 +119,7 @@ pascal AttachBufferToWindow(w, b)
       }
     }
   }
+  need_line(b);                         /* an empty pick buffer has none */
   b->window = CurrWindow = w;           /* Set the current window */
   w->buffer = CurrBuffer = b;           /* Set the current buffer */
   w->top    = b->firstline;             /* Set the top line of the window */

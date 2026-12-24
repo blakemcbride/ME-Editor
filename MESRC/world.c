@@ -28,6 +28,23 @@
 #define BELOW  1
 
 
+/* need_line - gives a buffer a current line, and a first one, if it has none. */
+/*   This is a pick buffer which is empty, or whose lines have been replaced.  */
+pascal need_line(b)
+  BUFINFO *b;
+{
+  if (b->currentline != (HANDLE) NULL)
+    return;
+  if (b->firstline == (HANDLE) NULL)
+  {
+    b->firstline = b->lastline = init_line(64);
+    b->lastlnum = 1;
+  }
+  b->currentline = b->firstline;
+  b->currlinenum = 1;
+}
+
+
 /* save_world - save the state of all the important global variables */
 pascal save_world(mode)
   int  mode;
@@ -55,17 +72,7 @@ pascal save_world(mode)
     b->currentline = currentline;
   }
   else {       /* mode is RESTORE */
-    if (b->currentline == (HANDLE) NULL)
-    {
-      /* This is a pick buffer whose lines have been replaced */
-      if (b->firstline == (HANDLE) NULL)
-      {
-        b->firstline = b->lastline = init_line(64);
-        b->lastlnum = 1;
-      }
-      b->currentline = b->firstline;
-      b->currlinenum = 1;
-    }
+    need_line(b);
     if (w)
     {
       scr_row   = w->cursor.row;
