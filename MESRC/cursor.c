@@ -556,6 +556,7 @@ pascal prev_word()
 #endif /* VM */
   LINENUMBER newcln = currlinenum;
   int moved  = NO;  /* TRUE if we backed up past the EOL before scanning */
+  extern char *WordDelimiters;
   char   *pText;
 
   MEM_DEREF_LINE(LINE *pCL, currentline);
@@ -581,7 +582,7 @@ pascal prev_word()
 
   /* If we're already at the start of a word, move into the blank area */
   MEM_DEREF(pText, pCL->text);
-  if (!moved && pos > pText && !isalnum(*(pos-1)))  pos--;
+  if (!moved && pos > pText && WordDelimiters[*(pos-1)])  pos--;
 
   /* Make sure that we don't get trapped at the beginning of the line */
   if (pos <= pText && !moved)

@@ -2598,6 +2598,16 @@ macro('idle hook after the question of fsubst',
       'h() { if (n++ == 0) insert("H"); }', A, ['y', 'q'], b'onE\ntwo\nthrHee\nfour\nfive\n')
 
 
+# prevword must use the delimiters which the macro has set
+for name, body, text, want in (
+        ('a letter', 'set_word_delimiter("n", 1); setcol(3);', b'one', b'|one'),
+        ('a digit', 'set_word_delimiter("5", 1); goeol();', b'a5b55c', b'|a5|b55|c'),
+        ('_ in a word', 'set_word_delimiter("_", 0); goeol();', b'a_b c__d _e', b'|a_b |c__d |_e'),
+        ('as always', 'goeol();', b'a_b  c, d', b'|a_|b  |c, |d')):
+    macro('prevword, ' + name, 'int n;\nt() { %s n = 0; while (prevword() && n++ < 20) '
+          '{ insert("|"); left(); } reset_word_delimiter(); }' % body, text + b'\n', [], want + b'\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
