@@ -68,6 +68,14 @@ static char PatternCase = NO;  /* case_ignored when Pattern was compiled */
 #define LITERAL    0x80         /* BRACEREF, LITERAL+c is c itself, in the */
                                 /*   new text of a substitution            */
 #define MAXBRACES  9
+
+/* A group is '{', its length in two bytes, its elements and a 0. An OR is '|', */
+/*   its length, how far the right side is from it, and both sides with a 0.    */
+#define GROUPHEAD  3
+#define ORHEAD     5
+#define GETLEN(p)     (((p)[0] & 0xFF) | (((p)[1] & 0xFF) << 8))
+#define PUTLEN(p, n)  ((p)[0] = (n) & 0xFF, (p)[1] = ((n) >> 8) & 0xFF)
+
 char   brace_stack[MAXBRACES];
 static char *brace_start[MAXBRACES];    /* where they begin in the pattern */
 int    braslist[MAXBRACES];
@@ -457,8 +465,8 @@ static int has_backref(pat)
 {
   for (  ;  *pat;  pat += patsize(pat))
     if (*pat == BRACEREF ||
-        *pat == '{' && has_backref(pat+2) ||
-        *pat == '|' && (has_backref(pat+3) || has_backref(pat+pat[2])))
+        *pat == '{' && has_backref(pat+GROUPHEAD) ||
+        *pat == '|' && (has_backref(pat+ORHEAD) || has_backref(pat+GETLEN(pat+3))))
       return(YES);
   return(NO);
 }
@@ -495,7 +503,7 @@ static int rmatch(lin, i, pat, rest)
       here.pat  = pat + patsize(pat);
       here.next = rest;
       here.repeat = NULL;
-      return(rmatch(lin, i, pat+2, &here));
+      return(rmatch(lin, i, pat+GROUPHEAD, &here));
     }
 
     if (*pat == '|')
@@ -506,11 +514,11 @@ static int rmatch(lin, i, pat, rest)
       here.next = rest;
       here.repeat = NULL;
       save_groups(&groups);
-      if ((m = rmatch(lin, i, pat+3, &here)) >= 0)
+      if ((m = rmatch(lin, i, pat+ORHEAD, &here)) >= 0)
         return(m);
       restore_groups(&groups);
       hEndingLine = hStart;
-      return(rmatch(lin, i, pat+pat[2], &here));
+      return(rmatch(lin, i, pat+GETLEN(pat+3), &here));
     }
 
     if (*pat == CLOSURE)
@@ -715,7 +723,7 @@ static int repeat_group(lin, i, r)
   again.repeat = r;
   r->start = i;
   RepeatDepth++;
-  m = rmatch(lin, i, r->pat + 2, &again);
+  m = rmatch(lin, i, r->pat + GROUPHEAD, &again);
   RepeatDepth--;
   r->start = start;
   if (m >= 0)
@@ -746,7 +754,7 @@ static int many_groups(lin, i, r)
   {
     /* It has to get longer, or else we would never stop */
     InManyGroups++;
-    m = rmatch(lin, k, r->pat + 2, (REST *) NULL);
+    m = rmatch(lin, k, r->pat + GROUPHEAD, (REST *) NULL);
     InManyGroups--;
     if (m <= k || hEndingLine != r->hLine)
       break;
@@ -952,8 +960,7 @@ int pascal patsize(pat)
   if (c == CHAR)                return(2);
 #ifdef NEWGREP
   if (c == '[')                 return(33);
-  if (c == '{')                 return(*(pat+1));
-  if (c == '|')                 return(*(pat+1));
+  if (c == '{' || c == '|')     return(GETLEN(pat+1));
 #else
   if (c == '[' || c == NCCL)    return(*(pat+1) + 2);
 #endif
@@ -1089,13 +1096,13 @@ UCHAR *CompileExpr(startArg, pat)
 
   while (*startArg[0] == '|')
   {
-    *pat++ = '\0';                  /* close off the LHS of the OR */
-    SlideRight(lastPat, pat-1, 3);  /* insert an OR node before the pat */
-    pat += 3;
-    lastPat[0] = '|';
-    if (pat - lastPat > 255)        /* the offset must fit in a byte */
+    if (pat >= PatLimit)
       return NULL;
-    lastPat[2] = pat - lastPat;
+    *pat++ = '\0';                  /* close off the LHS of the OR */
+    SlideRight(lastPat, pat-1, ORHEAD);   /* insert an OR node before the pat */
+    pat += ORHEAD;
+    lastPat[0] = '|';
+    PUTLEN(lastPat+3, pat - lastPat);
     (*startArg)++;                  /* span the '|' */
     NumGroups = num;
     GroupsClosed = closed;
@@ -1106,9 +1113,7 @@ UCHAR *CompileExpr(startArg, pat)
     if (!*startArg[0] ||            /* if we ended the pattern here */
          *startArg[0] == '}')
       *pat++ = '\0';                /* close off the RHS */
-    if (pat - lastPat > 255)
-      return NULL;
-    lastPat[1] = pat - lastPat;
+    PUTLEN(lastPat+1, pat - lastPat);
   }
   NumGroups = maxnum;
   GroupsClosed = allclosed;
@@ -1240,13 +1245,11 @@ UCHAR *CompileTerm(startArg, pat, size)
           /*   around them, so that all are repeated and not only the first.  */
           if (pps + patsize(pps) != pat)
           {
-            if (pat - pps + 3 > 255)
-              goto err;
-            SlideRight(pps, pat-1, 2);
-            pat += 2;
+            SlideRight(pps, pat-1, GROUPHEAD);
+            pat += GROUPHEAD;
             *pat++ = '\0';
             pps[0] = '{';
-            pps[1] = pat - pps;
+            PUTLEN(pps+1, pat - pps);
           }
           *pat++ = 0;
           CHARinsert(pps, pat-1, 1);
@@ -1300,16 +1303,16 @@ UCHAR *CompileTerm(startArg, pat, size)
          goto a;
        *pat++ = '{';
        gotoLoc = pat;
-       *pat++ = 0;
+       pat += GROUPHEAD - 1;
        arg++;
        GroupLevel++;
        if ((pat = CompileExpr(&arg, pat)) == NULL)
          return NULL;
        GroupLevel--;
-       if (*arg != '}' || pat - gotoLoc + 2 > 255)
+       if (*arg != '}' || pat >= PatLimit)
          goto err;
        *pat++ = '\0';
-       *gotoLoc = pat - gotoLoc + 1;  /* # of bytes to jump */
+       PUTLEN(gotoLoc, pat - gotoLoc + 1);   /* # of bytes to jump */
        break;
      }
 
@@ -1485,15 +1488,16 @@ UCHAR *DumpPat(pat)
         for (len = level;  len;  len--)
           printf("\t");
         numgroups++;
-        printf("[GROUP - GOTO .+%d]", *pat++);
+        printf("[GROUP - GOTO .+%d]", GETLEN(pat));
+        pat += GROUPHEAD - 1;
         level++;
         break;
 
       case '|' :
         for (len = level;  len;  len--)
           printf("\t");
-        printf("[OR - true GOTO .+%d false GOTO .+%d]", pat[0], pat[1]);
-        pat += 2;
+        printf("[OR - true GOTO .+%d false GOTO .+%d]", GETLEN(pat), GETLEN(pat+2));
+        pat += ORHEAD - 1;
         printf("\n");
         level++;
         pat = DumpPat(pat);

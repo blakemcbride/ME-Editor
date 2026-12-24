@@ -2883,6 +2883,16 @@ macro('rsearch of a line end at the cursor',
 macro('rsubst, plain text refused', 't() { goeof(); goeol(); rsubst("aa", "b", 1); }', b'aaaa\n', ['n', 'y'], b'baa\n')
 
 
+# Groups may be longer than 255 bytes
+SETS = '[a-c][a-c][a-c][a-c]'
+search_strings('large groups', (
+    ('1 foo bar', '{:l:b:l}', 2), ('1 foo', '{:l|:l|:l}', 2), ('+ab cd 1', '{:l :l :i}', 1),
+    ('xx7', '{:l:b:l|:l:l:l|x:i}', 1), ('xabcabcabcay', 'x{' + SETS * 5 + '|' + SETS + '}*y', -1),
+    ('xabcaabcay', 'x{' + SETS * 5 + '|' + SETS + '}*y', 0), ('xabcay', 'x{' + SETS + '|' + SETS * 5 + '}+y', 0),
+    ('ab ab cd ab', '{\\(:l\\) :l:b:l \\1}', 0), ('x' + 'abca' * 8 + 'y', 'x\\(' + SETS * 4 + '\\)+y', 0),
+    ('abc', '{' * 5 + SETS * 40 + '|abc' + '}' * 5, 0), ('abc', '{' + ':l' * 70 + '|abc}', 0), ('abc', '{' + ':l' * 100 + '|abc}', -1)))
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
