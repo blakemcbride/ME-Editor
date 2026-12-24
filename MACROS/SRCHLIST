@@ -14,6 +14,10 @@ srchlist()
   int temp_buf, old_buf;        /* buffer ids */
   int found;
 
+  /* Prompt the user for the pattern to search for. */
+  pattern = get_tty_str("Pattern : ");
+  if (strlen(pattern) < 1)  return;
+
   found = 0;                    /* boolean to record if we found any matches */
   old_buf = currbuf();
   temp_buf = create_buffer("$$$list$");   /* create a new buf to hold matches */
@@ -21,10 +25,6 @@ srchlist()
   /* Go to the beginning of the file in order to start the matching. */
   save_position();
   gobof();
-
-  /* Prompt the user for the pattern to search for. */
-  pattern = get_tty_str("Pattern : ");
-  if (strlen(pattern) < 1)  return;
 
   while (fsearch(pattern))
   {

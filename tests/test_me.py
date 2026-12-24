@@ -2268,6 +2268,11 @@ for name, bakdir, file, want in (
         equal(open(d + want, 'rb').read(), b'X' + A[1:])
         equal([n for n in os.listdir(d) if '\\' in n], [])
 
+sample('no pattern leaves the cursor alone', 'SRCHLIST', S, [DOWN, '\x13', ENTER, 'X'],
+       S.replace(b'two', b'Xwo', 1))
+sample('Esc goes back', 'SRCHLIST', S, [DOWN, '\x13', 'tw\r', ENTER, '\x1b', 'X'],
+       S.replace(b'two', b'Xwo', 1))
+
 
 def main():
     words = sys.argv[1:]
