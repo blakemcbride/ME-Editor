@@ -2825,6 +2825,16 @@ macro('replacing a repeated group which is remembered',
       't() { fsubst("^\\\\(  \\\\)*-", "[\\\\1]", 0); }', b'-a\n  -b\n    -c\n', [], b'[]a\n[  ]b\n[  ]c\n')
 
 
+# A repeat count on a key with a recording is for all of it
+for name, keys, n, text, want in (
+        ('moving down', ['X', HOME, DOWN], '3', A, b'Xne\nXwo\nXhree\nXour\nfive\n'),
+        ('deleting', [DELLINE, DOWN], '2', b'1\n2\n3\n4\n5\n6\n7\n8\n', b'2\n4\n6\n7\n8\n'),
+        ('with a count in it', ['\x1b', '2x'], '3', A, b'x' * 8 + b'\ntwo\nthree\nfour\nfive\n'),
+        ('0', ['X', HOME, DOWN], '0', A, b'Xne\n' + A[4:])):
+    edit('count on a recorded key, ' + name, text,
+         [CAPTURE, *keys, CAPTURE, ' ', '\x1b[1;2S', '\x14', '\x1b', '\x1b', n + '\x14'], want)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

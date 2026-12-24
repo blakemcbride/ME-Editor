@@ -706,8 +706,17 @@ pascal CommandDispatch()
   {
     case KEY_TEXTMAC :
       RecordCommand(REC_KEYS, "", c, nkeys);
-      ReplayMacro(ks->uaction.textmacro);
+    {
+      /* The count is for all of the recording, and not for its first command */
+      int count = GlobalCount;
+
+      while (count-- > 0)
+      {
+        GlobalCount = 1;
+        ReplayMacro(ks->uaction.textmacro);
+      }
       break;
+    }
 
     case KEY_USERMAC :
       RecordCommand(REC_MACRO, ks->uaction.usermacro->progname, c, nkeys);
