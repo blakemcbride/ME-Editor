@@ -1693,7 +1693,7 @@ Calls can be nested 1000 deep. A function that calls itself without end is stopp
   of \texttt{ME}.\\
 \end{keys}
 
-There is no \texttt{\#if} or \texttt{\#ifdef}.
+There is no \texttt{\#if} or \texttt{\#ifdef}; any other directive is an error.
 
 \file{mekeys.h}, which comes with the samples, defines names for the keys.
 
@@ -1869,6 +1869,7 @@ Keyboards saved with \texttt{keyboard\_push} & 8\\
 \scr{the parameter x is there twice} & Each parameter needs a name of its own.\\
 \scr{the function name x is too long} & More than 21 characters.\\
 \scr{Can't write the output file} & The disk may be full.\\
+\scr{unknown directive \#x} & There are only \texttt{\#define} and \texttt{\#include}.\\
 \scr{\#include files are nested too deep} & More than 16 deep; usually a file includes itself.\\
 \scr{Can't open file x} & The \texttt{\#include} file was not found.\\
 \scr{Unexpected EOF encountered} & Usually a missing \texttt{\}}.\\

@@ -2678,6 +2678,11 @@ for text in 'a\\0b', '\\000 ', '\\0\\0':
 macro('codes in a string', 't() { insert("\\065\\0066\\\\0"); insert("c\\0"); }', A, [], b'AB\\0c' + A)
 
 
+for d in 'endif', 'else', 'ifdef X', 'pragma', 'Define A 1':
+    compiler('unknown directive, ' + d, '\n#%s\nt()\n{\n}\n' % d,
+             'T(2) : unknown directive #' + d.split()[0], 1)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

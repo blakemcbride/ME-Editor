@@ -312,6 +312,12 @@ start:
       get_token(buf);          /* get the macro token */
       include_file(buf);
     }
+    else
+    {
+      char msg[MAXCHARS + 40];
+      sprintf(msg, "unknown directive #%s", buf);
+      execerror(msg, NULL);
+    }
     goto start;
   }
 
