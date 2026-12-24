@@ -1735,6 +1735,28 @@ for keys, want in ((['abcd', '\x1b'], b'[]'), (['abcd', EXIT], b'[]'),
           A, keys, want + A)
 
 
+for cmd, want in (('goline 3', b'one\ntwo\n|three\nfour\nfive\n'),
+                  ('goline +2', b'one\ntwo\n|three\nfour\nfive\n'),
+                  ('goline  4 77', b'one\ntwo\nthree\n|four\nfive\n'),
+                  ('insert hello there', b'hello there|' + A),
+                  ('fsearch three', b'one\ntwo\n|three\nfour\nfive\n'),
+                  ('fsubst t,T,0', b'|one\nTwo\nThree\nfour\nfive\n'),
+                  ('down', b'one\n|two\nthree\nfour\nfive\n')):
+    macro('domacro of a command, ' + cmd,
+          't() { domacro("%s"); insert("|"); }' % cmd, A, [], want)
+    if not cmd.startswith('fsubst'):
+        edit('key run a command, ' + cmd, A, [alt('p'), cmd + '\r', INS, '|'],
+             want)
+macro('domacro of a command, result',
+      't() { int n; n = domacro("fsearch three"); insert(itoa(n)); }', A, [],
+      b'one\ntwo\n1three\nfour\nfive\n')
+macro('domacro of a command in a command\'s argument',
+      't() { domacro("goline 2"); goline(4); insert("|"); }', A, [],
+      b'one\ntwo\nthree\n|four\nfive\n')
+macro('domacro of an unknown name', 't() { domacro("nosuch 3"); }', A, [' ', 'X'],
+      b'X' + A[1:], "Can't open macro file [nosuch]")
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

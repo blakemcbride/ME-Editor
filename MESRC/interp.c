@@ -82,6 +82,39 @@ pascal load_default_macros()
 }
 
 
+/* run_command - executes an editor command by its index. The words in args are */
+/*   its arguments, which are put back as do_edfunc() does.                    */
+static run_command(edfunc, args)
+  int  edfunc;
+  char *args;
+{
+  extern int bp;
+  int  base    = bp;
+  int  exiting = IS_STATE(EXITING);
+  char *delimiters = ";, \t";          /* as in env_parse() */
+  char *s;
+
+  CheckCommand(EdFunctions[edfunc].keynum);
+
+  /* The first one must be on top, so begin with the last one */
+  while (args && *args)
+  {
+    s = args + strlen(args);
+    while (s > args && strchr(delimiters, s[-1]))
+      *--s = '\0';
+    while (s > args && !strchr(delimiters, s[-1]))
+      s--;
+    if (*s)
+      PushArg(s);
+    *s = '\0';
+  }
+
+  (*EdFunctions[edfunc].funcaddr)();
+  if (exiting || !IS_STATE(EXITING))    /* exit() needs them later */
+    DropArgs(base);
+}
+
+
 /* interpret - loads a .exm file in for later execution, or executes an */
 /*  already loaded program. This is also called from main() if the user */
 /*  specified the "-l<prog>" (load prog) argument on the command line.  */
@@ -93,6 +126,7 @@ pascal interpret(starting_up, pname)
   PROGDEF *p;
   MY_FILE *f;
   int     edfunc;
+  char    *args;
 
   if (!starting_up)             /* prompt the user for the program name */
   {
@@ -105,7 +139,7 @@ pascal interpret(starting_up, pname)
     cmdline[MAXCHARS - 1] = '\0';
   }
 
-  env_parse(cmdline, progname);         /* extract the macro name */
+  args = env_parse(cmdline, progname);  /* extract the macro name */
 
   /* If the program was already loaded, then execute it */
   if ((p = find_program(progname)) != NULL)
@@ -127,7 +161,15 @@ pascal interpret(starting_up, pname)
 
       drop_extension(progname);
       if ((edfunc = find_cmd_name(progname)) >= 0)
-        (*EdFunctions[edfunc].funcaddr)();
+        if (starting_up)        /* it can't be left by an error yet */
+          (*EdFunctions[edfunc].funcaddr)();
+        else
+          run_command(edfunc, args);
+      else if (!strcmp(progname, "insert") && !starting_up)
+      {                         /* not a command, as it has no key */
+        NeedBuffer();
+        InsertString(args ? args : "", YES);
+      }
       else
         if (!starting_up)
         {
