@@ -55,7 +55,7 @@ DOS build file traps:
 
 `maccomp` flags: `-d` yacc debug, `-s` dump p-code and symbols.
 
-To compare with the original programs, run them in DOSBox on a copy in a scratch directory. `--exit` is required; ending with `-c exit` alone left DOSBox running until the timeout.
+To compare with the original programs, take `ME.EXE` or `MACCOMP.EXE` out of the first commit (`git show ed7ac0d:ME.EXE`), as they are no longer in the tree, and run them in DOSBox on a copy in a scratch directory. `--exit` is required; ending with `-c exit` alone left DOSBox running until the timeout.
 
 ```
 SDL_AUDIODRIVER=dummy timeout 30 xvfb-run -a env -u WAYLAND_DISPLAY SDL_VIDEODRIVER=x11 \
