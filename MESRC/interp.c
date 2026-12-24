@@ -231,6 +231,7 @@ pascal InterpReset()
   GlobalCount = 1;              /* the next key must not be repeated */
   memset(HookBusy, NO, sizeof(HookBusy));
   CurrHook = -1;
+  ReplayReset();
 
   /* The user must not type into a buffer which is not on the screen */
   if (CurrWindow && CurrWindow->buffer && CurrBuffer != CurrWindow->buffer)

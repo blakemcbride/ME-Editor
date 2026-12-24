@@ -38,13 +38,33 @@ pascal play_macro()
     ReplayMacro(capture_buf);
 }
 
+#define MAXREPLAY  200         /* recorded keys may call others this deep */
+
+static int ReplayDepth = 0;
+static int ReplayBase;          /* what was put back before the outermost one */
+
+/* ReplayReset - drops the rest of the recorded keys after an error */
+pascal ReplayReset()
+{
+  extern int bp;
+
+  if (ReplayDepth > 0 && bp > ReplayBase)
+    bp = ReplayBase;
+  ReplayDepth = 0;
+}
+
 pascal ReplayMacro(buf)
   char *buf;
 {
   unsigned c;
+  extern int bp;
 
   if (buf)
   {
+    if (ReplayDepth >= MAXREPLAY)
+      execerror("Recorded keys are nested too deep");
+    if (ReplayDepth++ == 0)
+      ReplayBase = bp;
     nungetc(0);
     nungets(buf);
     while ((c = ngetc()) != 0)
@@ -53,6 +73,7 @@ pascal ReplayMacro(buf)
       CommandDispatch();
       fix_cursor();
     }
+    ReplayDepth--;
   }
 }
 

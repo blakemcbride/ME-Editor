@@ -1307,6 +1307,9 @@ t() {
   insert(itoa(10 < s)); insert(itoa(l == "1099511627776"));
   switch (7) { case "": insert("a"); break; case "7": insert("b"); }
 }''', A, [], b'11000011b' + A)
+edit('recorded key which contains itself', A,
+     [CAPTURE, 'q', CAPTURE, ' ', '\x1b[1;2S', 'q', '\x1b', DOWN, HOME, 'q', ' ', 'X'],
+     b'qne\nXwo\n' + A[8:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,
