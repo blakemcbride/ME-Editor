@@ -160,6 +160,8 @@ int    MaxKeymaps = 32;
 /**********************************************************************/
 
 
+KEYMAP *pascal KeymapCopy(), *pascal KeymapNested();
+
 /* KeymapsInit - must be called before any keymap processing is done */
 pascal KeymapsInit()
 {
@@ -172,25 +174,59 @@ KEYMAP *pascal KeymapCreate(src_keymap)
                            else a ptr to the keymap to copy             */
 {
   KEYMAP *k;
-  
-  k = (KEYMAP *) emalloc(sizeof(KEYMAP));
-  Keymaps[k->keymapID = KeymapFindFreeSlot()] = k;
+  int    id = KeymapFindFreeSlot();
 
-  if (!src_keymap)
-    KeymapSetDefaults(k);
-  else
-  {
-    register int i;
-    memcpy(k->keys, src_keymap->keys, sizeof(k->keys));
-    /* AssignKey() frees the text, so each keymap needs its own */
-    for (i = 0;  i < MAXKEYS;  i++)
-      if (k->keys[i].keytype == KEY_TEXTMAC)
-        k->keys[i].uaction.textmacro = strsave(k->keys[i].uaction.textmacro);
-  }
+  k = (src_keymap) ? KeymapCopy(src_keymap) : KeymapNested();
+  Keymaps[k->keymapID = id] = k;
 
   if (CurrKeymap == NULL)
     CurrKeymap = k;      
   return k;
+}
+
+/* KeymapNested - creates a keymap for the keys which come behind another. */
+/*   It has no slot of its own, as it is reached through that key only.    */
+KEYMAP *pascal KeymapNested()
+{
+  KEYMAP *k = (KEYMAP *) emalloc(sizeof(KEYMAP));
+
+  k->keymapID = -1;
+  KeymapSetDefaults(k);
+  return k;
+}
+
+/* KeymapCopy - copies a keymap and all that belongs to it */
+KEYMAP *pascal KeymapCopy(src)
+  KEYMAP *src;
+{
+  register int i;
+  KEYMAP *k = (KEYMAP *) emalloc(sizeof(KEYMAP));
+
+  memcpy(k->keys, src->keys, sizeof(k->keys));
+  k->keymapID = -1;
+  /* AssignKey() changes these, so each keymap needs its own */
+  for (i = 0;  i < MAXKEYS;  i++)
+    if (k->keys[i].keytype == KEY_TEXTMAC)
+      k->keys[i].uaction.textmacro = strsave(k->keys[i].uaction.textmacro);
+    else if (k->keys[i].keytype == KEY_KEYMAP)
+      k->keys[i].uaction.keymap = KeymapCopy(k->keys[i].uaction.keymap);
+  return k;
+}
+
+/* KeymapFree - frees a keymap and all that belongs to it */
+pascal KeymapFree(k)
+  KEYMAP *k;
+{
+  register int i;
+
+  for (i = 0;  i < MAXKEYS;  i++)
+    if (k->keys[i].keytype == KEY_TEXTMAC)
+      free(k->keys[i].uaction.textmacro);
+    else if (k->keys[i].keytype == KEY_KEYMAP)
+      KeymapFree(k->keys[i].uaction.keymap);
+  if (k->keymapID >= 0)
+    Keymaps[k->keymapID] = NULL;
+  free((char *) k);
 }
 
 pascal p_kybd_defaults(arglist)
@@ -353,12 +389,7 @@ int pascal KeymapPop(destroy_currmap)
 /*
       Keymaps[k->keymapID = CurrKeymap->keymapID] = k;
 */
-      int i;
-      for (i = 0;  i < MAXKEYS;  i++)
-        if (CurrKeymap->keys[i].keytype == KEY_TEXTMAC)
-          free(CurrKeymap->keys[i].uaction.textmacro);
-      Keymaps[CurrKeymap->keymapID] = NULL;
-      free((char *) CurrKeymap);        /* release the memory */
+      KeymapFree(CurrKeymap);           /* release the memory */
     }
     else
     {
@@ -536,8 +567,10 @@ KEYSTROKE *pascal KeymapTraverse(keys, create_new)
     {
       if (create_new)
       {
+        if (ks->keytype == KEY_TEXTMAC)
+          free(ks->uaction.textmacro);
         ks->keytype = KEY_KEYMAP;
-        ks->uaction.keymap = KeymapCreate(NULL);
+        ks->uaction.keymap = KeymapNested();
       }
       else
         return &nokey;

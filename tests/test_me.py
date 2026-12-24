@@ -1316,6 +1316,11 @@ for n, code in (('once', 'keyboard_push(); keyboard_set(0); keyboard_pop(1); '),
     macro('keyboard_pop after keyboard_set, ' + n, 't() { ' + code +
           'keyboard_push(); insert(itoa(keyboard_pop(1))); }', A, [LEFT, 'X'],
           b'X' + A)
+macro('keyboard_push copies key sequences', '''t() {
+  assign_key("gobol", "CTRL-T", 'e'); insert(itoa(keyboard_push()));
+  assign_key("goeof", "CTRL-T", 'e'); keyboard_push(); keyboard_pop(1);
+  insert(itoa(keyboard_pop(1)));
+}''', A, ['\x14e', 'X'], b'X0' + A)
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,
