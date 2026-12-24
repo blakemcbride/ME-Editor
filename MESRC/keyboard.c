@@ -489,8 +489,8 @@ int pascal AssignKey(funcname, keys)
     ky->keytype = KEY_EDFUNC;
     ky->uaction.edfunction = SELF_INSERT_FUNC;
   }
-  else if ((p = find_program(funcname)) != NULL)
-  {
+  else if (strcmp(funcname, "init") && (p = find_program(funcname)) != NULL)
+  {                             /* init is freed when it has been run */
     ky->keytype = KEY_USERMAC;
     ky->uaction.usermacro = p;
   }

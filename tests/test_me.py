@@ -1321,6 +1321,18 @@ macro('keyboard_push copies key sequences', '''t() {
   assign_key("goeof", "CTRL-T", 'e'); keyboard_push(); keyboard_pop(1);
   insert(itoa(keyboard_pop(1)));
 }''', A, ['\x14e', 'X'], b'X0' + A)
+@test('macro init on a key and for a hook')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    open(d + '/T', 'w').write(
+        'int n;\ninit() { n = assign_key("init", "F2"); add_hook(9, "init"); '
+        'assign_key("t", "F11"); }\nt() { insert(itoa(n)); }\n')
+    subprocess.run([MACCOMP, 'T'], cwd=d, capture_output=True, timeout=10)
+    m = Me(['-lT', 'f'], d).keys('\x1b[23~', LEFT, F[2], 'X', DOWN)
+    equal(m.save(), 0)
+    equal(open(d + '/f', 'rb').read()[-len(A):], A)
+
+
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

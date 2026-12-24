@@ -203,7 +203,9 @@ HookCreate(event, progname)
 {
   PROGDEF *p;
 
-  if (event >= 0 && event < MAXHOOKS && (p = find_program(progname)))
+  /* init is freed when it has been run */
+  if (event >= 0 && event < MAXHOOKS && strcmp(progname, "init") &&
+      (p = find_program(progname)))
     Hooks[event] = p;
 }
 

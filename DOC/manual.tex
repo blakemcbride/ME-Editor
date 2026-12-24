@@ -1717,7 +1717,8 @@ The first key of a sequence has no function of its own any more.
 
 An empty name, \texttt{assign\_key("", 'x')}, makes the key insert itself again.
 The result is 1 if it worked and 0 if the function or the key is not known. A function must be loaded
-before it is assigned; those in the same file are.
+before it is assigned; those in the same file are. \texttt{init} cannot be assigned to a key or used
+for a hook, as it is gone once it has run.
 
 \begin{note}
 \hd{Ctrl keys that are really other keys.} \key{Ctrl-I} is \key{Tab},
