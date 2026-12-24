@@ -103,6 +103,7 @@ typedef struct fileinfo         /* nested file info for the compiler */
 } FILEINFO;
 
 extern FILEINFO *CurrFileInfo;
+extern char     *MainFileName;
 extern int      linectr;
 extern char     *yytext;
 extern char     yylinebuf[256];
@@ -124,7 +125,7 @@ yywhere()
   int colon = 0;
   char *fname;
   
-  fname = (CurrFileInfo) ? CurrFileInfo->filename : NULL;
+  fname = (CurrFileInfo) ? CurrFileInfo->filename : MainFileName;
 
   /* 1) Print the current file name */
 

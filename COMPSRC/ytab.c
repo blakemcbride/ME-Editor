@@ -1276,7 +1276,12 @@ case 3:{
             LabelCleanup();
           } break;
 case 4:{ yyval = yypvt[-0]; } break;
-case 5:{ init_def(); } break;
+case 5:{
+            extern int AtEndOfFile;
+            if (AtEndOfFile && yychar == 0)
+              YYACCEPT;         /* there were only declarations at the end */
+            init_def();
+          } break;
 case 6:{ nparams = 0; } break;
 case 7:{ nparams = 1; add_param(yypvt[-0]); } break;
 case 8:{ nparams++;   add_param(yypvt[-0]); } break;

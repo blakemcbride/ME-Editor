@@ -210,6 +210,7 @@ char *BadEOFMsg  = "Fatal Error - Unexpected EOF encountered";
 int LabelsPending = NO;         /* YES if there are labels without address */
 static int InDeclaration = NO;  /* YES between a type like 'int' and the ';' */
 int IsNewSymbol;                /* was the last name not known before? */
+int AtEndOfFile = NO;           /* YES if all of the source has been read */
 int InParamList = NO;           /* YES from the name of a function to the ')' */
 
 /* yylex - lexical analyzer used by yyparse(). */
@@ -227,7 +228,10 @@ yylex()
 start:
   /* span whitespace && non ascii characters */
   if ((c = eat_whitespace()) == EOF)
+  {
+    AtEndOfFile = YES;
     return (0);
+  }
   if (c == '\0')                /* the parser would take it for the end */
     execerror("there is a null character in the source", NULL);
   tokpos = bp + 1;
@@ -363,16 +367,16 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
 #ifdef STRUCT
     else if (c == '.')                  /* we have a structure member "x.y" */
     {
-      char *s;
+      char *s, name[2*MAXCHARS + 40];
       s = buf + strlen(buf);
       *s++ = '.';                       /* append the "." */
       c = get_alpha_token(s);           /* get the member name */
       nungetc(c);
       
-      if ((YYLVAL = member_lookup(buf)) > 0)
-        return (Symtab[YYLVAL].type);
-      else
-        return(0);
+      sprintf(name, "%s is not in a struct", buf);
+      if ((YYLVAL = member_lookup(buf)) <= 0)
+        execerror(name, NULL);
+      return (Symtab[YYLVAL].type);
     }
 #endif /* STRUCT */
     else                /* Next symbol not ':' - not a label */

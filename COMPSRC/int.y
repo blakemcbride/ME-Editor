@@ -86,7 +86,12 @@ macrodef: startgbl decls endgbl
 $funcid : NVAR          { $$ = $1; }
         ;
 
-initdef : { init_def(); }
+initdef : {
+            extern int AtEndOfFile;
+            if (AtEndOfFile && yychar == 0)
+              YYACCEPT;         /* there were only declarations at the end */
+            init_def();
+          }
         ;
 
 paramlist:                    { nparams = 0; }

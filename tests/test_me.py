@@ -1944,6 +1944,32 @@ def _(d):
         '  ungetc(%s);\n' % c for c in ('13', "'b'", "'a'")))
 
 
+for name, source in (('only', 'int a;'), ('last', 'f() { up(); }\nint a, b[3];\nstring s;\n'),
+                     ('struct', 'f() {}\nstruct p { int x; };\n/* end */\n')):
+    compiler('globals at the end, ' + name, source, 'The compiled macro is in file T.exm', 0)
+for name, source, message in (
+        ('without ;', 'int a', 'T(1) : syntax error near column 0'),
+        ('unfinished function', 'int a;\nf() { up();', 'T(2) : syntax error near column 0'),
+        ('name of a function', 'int a; f', 'T(1) : syntax error near column 0'),
+        ('unknown member', 'f() {}\nx.y\ng( }\n', 'T(2) : x.y is not in a struct')):
+    compiler('globals at the end, ' + name, source, message, 1)
+
+
+@test('macro globals at the end, used by another file')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    open(d + '/G', 'w').write('init() { }\nstring s;\nint n[3];\n')
+    open(d + '/O', 'w').write('int only;\n')
+    open(d + '/T', 'w').write(
+        'string s;\nint n[3];\nint only;\nt() { s = "ab"; n[3] = 5; only = 6; u(); }\n'
+        'u() { insert(sprintf("%s%d%d", s, n[3], only)); }\n'
+        'init() { loadmacro("G"); loadmacro("O"); assign_key("t", "F11"); }\n')
+    for n in 'GOT':
+        subprocess.run([MACCOMP, n], cwd=d, capture_output=True, timeout=10)
+    equal(Me(['-lT', 'f'], d).keys('\x1b[23~').save(), 0)
+    equal(open(d + '/f', 'rb').read(), b'ab56' + A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

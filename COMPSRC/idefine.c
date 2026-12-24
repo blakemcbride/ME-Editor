@@ -62,6 +62,7 @@ typedef struct fileinfo         /* nested file info for the compiler */
 } FILEINFO;
 
 FILEINFO *CurrFileInfo = NULL;
+char *MainFileName = NULL;              /* known when it has been read */
 
 /* source_name - the name of the file which is being compiled */
 char *source_name()
@@ -204,7 +205,10 @@ pop_file()
   oldfi = CurrFileInfo;
   CurrFileInfo = CurrFileInfo->prevfile;
   fclose(oldfi->fp);
-  free((char *) oldfi->filename);
+  if (CurrFileInfo != NULL)
+    free((char *) oldfi->filename);
+  else                                  /* for errors at the end of it */
+    MainFileName = oldfi->filename;
   free((char *) oldfi);
   
   if (CurrFileInfo != NULL)
