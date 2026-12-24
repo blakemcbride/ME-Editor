@@ -231,6 +231,7 @@ int pascal matchaline(line, pos, pat, dir)
 
 static int rmatch(), closure();
 static int EolMatched = NO;     /* did the last match look at the line's end? */
+static int MatchLimit = ERR;    /* if not ERR, a match must end here or before */
 
 /* clear_groups - forgets what the \(...\) matched, maybe in another line */
 static clear_groups()
@@ -602,6 +603,8 @@ int pascal omatch(lin, i, pat, j)
                 break;
   }
   if (bump < 0)
+    return(ERR);
+  if (bump > 0 && MatchLimit != ERR && i + bump > MatchLimit)
     return(ERR);
   return(i + bump);
 }
@@ -1420,7 +1423,7 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
 
   UndoGoto(CurrBuffer, currlinenum, linecol(currentline, pos));
 
-  LastSubstEnd = ERR;
+  LastSubstEnd = MatchLimit = ERR;
 
   for (;;)
   {
@@ -1453,6 +1456,8 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
       }
       CurrBuffer->buf_modified = YES;
       LastSubstEnd = (dir) ? pos : ERR;
+      if (!dir)
+        MatchLimit = pos;       /* the new text must not be changed again   */
       if (!dir)  pos--; /* if subbing backwards, move back a column */
       else if (PatHasMetachars && pat[0] == '$' && !pat[1])
         pos = ERR;      /* there is only one end on each line       */
@@ -1477,11 +1482,13 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
       MEM_DEREF_LINE(p, hLine);
 #endif /* VM */
       pos = (dir) ? 0 : p->numchars - 1;
-      LastSubstEnd = ERR;
+      LastSubstEnd = MatchLimit = ERR;
     }
 
     oldpos = pos;
   } /* for (;;) */
+
+  MatchLimit = ERR;                 /* searches have no limit */
 
   if (!approval && oldpos != ERR)   /* Global sub should leave column alone */
     scr_col = linecol(currentline, oldpos);

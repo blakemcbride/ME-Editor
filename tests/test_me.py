@@ -1563,6 +1563,29 @@ for n in 300, 600:                  # one or both edges are beyond column 255
          b'x' * n + b'Q\nq\n', cols=80)
 
 
+# The new text must not be changed again. Each letter of "a+" is a match of
+# its own, as in DOS.
+for pat, new, before, after in (
+        ('a+', '&&', 'a' * 40, 'a' * 80),
+        ('[0-9]+', '(&)', 'x123 45', 'x(1)(2)(3) (4)(5)'),
+        ('a*b', '&b', 'aab ab', 'aabb abb'),
+        ('{ab}+', '&ab', 'ababab', 'ab' * 6),
+        ('\\\\(a\\\\)\\\\1', 'ab', 'aaaa', 'abab'),
+        ('aa', 'ab', 'aaaaa', 'aabab'),
+        ('aa', 'aaa', 'aaaa', 'aaaaaa'),
+        ('ab', 'b', 'aab', 'ab'),
+        (' +$', '', 'ab   ', 'ab')):
+    macro('rsubst %s by %s in %s' % (pat, new, before),
+          't() { goeof(); goeol(); rsubst("%s", "%s", 0); fsearch("b|a|x"); }' %
+          (pat, new), ('%s\n%s\n' % (before, before)).encode(), [],
+          ('%s\n%s\n' % (after, after)).encode())
+edit('key substitute backward, asking', b'aaaa\n',
+     [END, SH_F6, 'a+\r', '&&\r', 'y', 'y', 'n', 'y', 'y'], b'aaaaaaaa\n')
+edit('key substitute backward, search afterward', b'aab\nabab\n',
+     [DOWN, END, SH_F6, 'b\r', 'c\r', 'n', SEARCH, 'c\r', INS, 'X'],
+     b'aac\naXcac\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
