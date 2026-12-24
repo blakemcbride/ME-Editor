@@ -90,8 +90,8 @@ initdef : { init_def(); }
         ;
 
 paramlist:                    { nparams = 0; }
-        | NVAR                { nparams = 1; change_scope($1, PARAM); }
-        | paramlist ',' NVAR  { nparams++;   change_scope($3, PARAM); }
+        | NVAR                { nparams = 1; add_param($1); }
+        | paramlist ',' NVAR  { nparams++;   add_param($3); }
         ;
 
 /*---------------------------------------------------------------------------*/
@@ -528,6 +528,22 @@ end_struct()
   Sym_start  = StructStart;     /* find the symbols before it again */
   GlobalsOn  = StructGlobals;
   ParseState = 0;
+}
+
+
+/* add_param - the arguments go to the symbols which start with the first */
+/*   parameter, so each parameter must have its own                       */
+add_param(sym)
+  int sym;
+{
+  char msg[MAXCHARS + 40];
+
+  if (Symtab[sym].scope == PARAM)
+  {
+    sprintf(msg, "the parameter %s is there twice", Symtab[sym].name);
+    execerror(msg, NULL);
+  }
+  change_scope(sym, PARAM);
 }
 
 

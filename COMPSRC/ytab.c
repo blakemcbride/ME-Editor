@@ -136,6 +136,22 @@ end_struct()
 }
 
 
+/* add_param - the arguments go to the symbols which start with the first */
+/*   parameter, so each parameter must have its own                       */
+add_param(sym)
+  int sym;
+{
+  char msg[MAXCHARS + 40];
+
+  if (Symtab[sym].scope == PARAM)
+  {
+    sprintf(msg, "the parameter %s is there twice", Symtab[sym].name);
+    execerror(msg, NULL);
+  }
+  change_scope(sym, PARAM);
+}
+
+
 /* no_array - an array can only be used with a subscript */
 no_array(sym)
   int sym;
@@ -1221,8 +1237,8 @@ case 3:{
 case 4:{ yyval = yypvt[-0]; } break;
 case 5:{ init_def(); } break;
 case 6:{ nparams = 0; } break;
-case 7:{ nparams = 1; change_scope(yypvt[-0], PARAM); } break;
-case 8:{ nparams++;   change_scope(yypvt[-0], PARAM); } break;
+case 7:{ nparams = 1; add_param(yypvt[-0]); } break;
+case 8:{ nparams++;   add_param(yypvt[-0]); } break;
 case 9:{ GlobalsOn = 1; } break;
 case 10:{ GlobalsOn = 0; } break;
 case 13:{ yyval = yypvt[-1];  change_type(yypvt[-0], yypvt[-1]);

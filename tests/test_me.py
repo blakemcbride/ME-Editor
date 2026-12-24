@@ -690,6 +690,10 @@ compiler('function twice', 't() { }\nu() { }\nt() { insert("a"); }\n',
          'T(3) : function t is defined twice', 1)
 
 
+compiler('parameter twice', 'h(a) { }\ng(a, b, a)\n  int a;\n{ }\n',
+         'T(2) : the parameter a is there twice', 1)
+
+
 def nested(n):
     return 't() { insert(' + 'itoa(atoi(' * n + '"7"' + '))' * n + '); }\n'
 
