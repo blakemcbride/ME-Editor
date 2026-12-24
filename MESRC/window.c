@@ -217,7 +217,7 @@ pascal _wincolor(w, color)
 /****************************************************************************/
 
 RECT OldExplodedCoords;
-unsigned char OldExplodedLeft, OldExplodedRight;
+COLNUMBER OldExplodedLeft, OldExplodedRight;
 
 /* xplode_window - executes the <EXPLODE> command */
 pascal xplode_currwin()

@@ -1557,6 +1557,12 @@ edit('close window, the other one keeps its line', A,
      b'one\nXtwo\nYthree\nfour\nfive\n')
 
 
+for n in 300, 600:                  # one or both edges are beyond column 255
+    edit('restore a window scrolled sideways, %d' % n, b'x' * n + b'\nq\n',
+         [ALT2, '\r', END, alt('='), alt('='), INS, 'Q', EXIT],
+         b'x' * n + b'Q\nq\n', cols=80)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
