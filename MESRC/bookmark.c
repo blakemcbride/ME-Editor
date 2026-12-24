@@ -20,7 +20,7 @@ pascal del_bkmk(p)
 #endif /* VM */
 {
   register int c;
-  for (c = 0;  c < MAXBOOKMKS;  c++)
+  for (c = 0;  c < MAXMARKS;  c++)
     if (CurrBuffer->bookmarks[c].mked_line == p)
       CurrBuffer->bookmarks[c].mked_line = (HANDLE) NULL;
 }

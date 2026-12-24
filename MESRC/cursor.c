@@ -872,32 +872,21 @@ GotoLine(n)
 /*****************************************************************************/
 /*       THIS CODE IMPLEMENTS THE SAVE/RESTORE-POSITION MACRO COMMANDS       */
 /*                                                                           */
-/*  The trick here is that we use the unused bookmarks to store the saved    */
-/*  position. We have an array (PositionList) that contains indexes into     */
-/*  the unused portions of the bookmark[] array. Saving a position entails   */
-/*  searching the bookmarks for an unused one, and storing that index into   */
-/*  the next available space in PositionList.                                */
+/*  The positions are kept like bookmarks, so that they are right after     */
+/*  lines were deleted or inserted, but behind the 26 which have a letter.   */
+/*  The n-th position on the stack is always in the n-th of these places, in */
+/*  the buffer where it was saved.                                           */
 /*****************************************************************************/
 
-int  PositionList[MAXBOOKMKS];  /* the bookmark, or -1 if none was free */
-int  PositionBuf[MAXBOOKMKS];   /* the id of the buffer which it is in  */
+int  PositionBuf[MAXPOSITIONS];  /* the id of the buffer which it is in */
 int  NumPositions = 0;
 
 pascal save_position()
 {
-  register int i;
-
-  if (NumPositions >= MAXBOOKMKS)
+  if (NumPositions >= MAXPOSITIONS)
     return;
-  for (i = 0;  i < MAXBOOKMKS;  i++)     /* search for an unused bookmark */
-    if (CurrBuffer->bookmarks[i].mked_line == NULL)  break;
-
-  if (i < MAXBOOKMKS)
-    _set_bookmark(i);
-  else
-    i = -1;               /* the next restore_position() belongs to this */
   PositionBuf[NumPositions] = CurrBuffer->buf_id;
-  PositionList[NumPositions++] = i;
+  _set_bookmark(MAXBOOKMKS + NumPositions++);
 }
 
 pascal restore_position(go_there)
@@ -908,8 +897,8 @@ pascal restore_position(go_there)
 
   if (NumPositions > 0)
   {
-    c = PositionList[--NumPositions];         /* pop a position    */
-    if (c < 0 || (b = find_buffer(PositionBuf[NumPositions])) == NULL)
+    c = MAXBOOKMKS + --NumPositions;          /* pop a position    */
+    if ((b = find_buffer(PositionBuf[NumPositions])) == NULL)
       return;
     if (go_there && b == CurrBuffer)
       _go_bookmark(c);                        /* move to position  */

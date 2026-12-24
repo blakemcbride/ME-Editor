@@ -110,6 +110,8 @@ extern char *CompilePattern(char *, char *);
 #define MAXTABS     257
 #define MAXWINDOWS  24
 #define MAXBOOKMKS  26
+#define MAXPOSITIONS 26         /* which save_position() can remember      */
+#define MAXMARKS    (MAXBOOKMKS + MAXPOSITIONS)  /* they come behind 'z'   */
 #define MAX_SCREENLINES  128
 
 /* The following are return codes from getarg() */
@@ -347,7 +349,7 @@ typedef struct _bufinfo
   char   reference_count;    /* # of windows it occupies */
   LINEMARK linemark;
   MARK   mark;
-  struct markpoint bookmarks[MAXBOOKMKS];
+  struct markpoint bookmarks[MAXMARKS];
   struct undoinfo *undo_info;	/* This struct is def'n in UNDO.C */
 #ifdef UNIX
   WORD   file_flags;            /* how the file on disk looks */
@@ -361,7 +363,7 @@ typedef struct _bufinfo
     BOOLEAN is_lost;
     int     add;                /* 1 if the line starts after the char    */
     long    serial;             /* which char of the undo text it is      */
-  } lostmarks[MAXBOOKMKS];
+  } lostmarks[MAXMARKS];
 #endif
 } BUFINFO;
 

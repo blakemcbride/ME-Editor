@@ -2098,7 +2098,7 @@ Is the cursor at the start, end of the line?
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{is\_bof}{}\\\fnsig{int }{is\_eof}{}\end{tabular}}]\index{isbof@\texttt{is\_bof}}\index{iseof@\texttt{is\_eof}}
 Is it at the start of the text (line 1, column 1), or behind the last character of the last line?
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{save\_position}{}\\\fnsig{}{restore\_position}{}\end{tabular}}]\index{saveposition@\texttt{save\_position}}\index{restoreposition@\texttt{restore\_position}}
-Remember the cursor on a stack, and return to the last one remembered. They may be nested. They are
+Remember the cursor on a stack, and return to the last one remembered. They may be nested, up to 26 deep. They are
 right even if lines before the position were deleted or inserted. Without a saved position nothing happens.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{clear\_positions}{}\end{tabular}}]\index{clearpositions@\texttt{clear\_positions}}
 Forgets all saved positions.

@@ -228,7 +228,7 @@ UndoLoseMarks(buffer, hLine, add)
 
   if (!UndoEnable || IsUndoing || buffer->undo_info == NULL)
     return;
-  for (c = 0;  c < MAXBOOKMKS;  c++)
+  for (c = 0;  c < MAXMARKS;  c++)
     if (hLine && buffer->bookmarks[c].mked_line == hLine)
     {
       buffer->lostmarks[c].is_lost = YES;
@@ -247,7 +247,7 @@ static UndoFindMarks(uinfo, urec)
   long s;
   int  c;
 
-  for (c = 0;  c < MAXBOOKMKS;  c++)
+  for (c = 0;  c < MAXMARKS;  c++)
     if (lost[c].is_lost && lost[c].serial >= urec->undo_serial &&
                     lost[c].serial < urec->undo_serial + urec->undo_numchars)
     {
@@ -648,7 +648,7 @@ int pascal DoUndo()
         }
 #ifdef UNIX
         if (nbreaks && moves)
-          for (i = 0;  i < MAXBOOKMKS;  i++)
+          for (i = 0;  i < MAXMARKS;  i++)
           {
             struct markpoint *m = &CurrBuffer->bookmarks[i];
             if (m->mked_line == hStart && m->mked_col >= urec->undo_column)

@@ -2359,6 +2359,26 @@ for name, body in (
               ('%s setcurrbuf(c); %s if (h) delete_buffer(h);' % (body, code)), A, [], want)
 
 
+for name, body, want in (
+        ('a bookmark set later', 'goline(4); save_position(); goline(2); bookmark("a"); '
+         'restore_position(); insert("4"); goline("a"); insert("2");',
+         b'one\n2two\nthree\n4four\nfive\n'),
+        ('all bookmarks set', 'for (i = 0; i < 26; i++) { goline(i % 5 + 1); '
+         'bookmark(chr(\'a\' + i)); } goline(4); save_position(); goline(1); '
+         'restore_position(); insert("4"); goline("z"); insert("z");',
+         b'zone\ntwo\nthree\n4four\nfive\n'),
+        ('nested, with a line deleted', 'goline(2); save_position(); goline(4); '
+         'save_position(); goline(2); delline(); save_position(); goline(1); '
+         'restore_position(); insert("3"); restore_position(); insert("4"); '
+         'restore_position(); insert("x");', b'one\n3three\n4xfour\nfive\n'),
+        ('a line deleted and back', 'goline(4); save_position(); delline(); goline(1); '
+         'command(136); goline(1); restore_position(); insert("4");',
+         b'one\ntwo\nthree\n4four\nfive\n')):
+    macro('save_position, ' + name, 'int i;\nt() { %s }' % body, A, [], want)
+macro('save_position is not a bookmark',
+      't() { goline(4); save_position(); goline(1); goline("a"); insert("1"); }',
+      A, [], b'1' + A)
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
