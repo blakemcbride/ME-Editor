@@ -2341,6 +2341,23 @@ for name, body, want in (
     macro('buffer without a window, ' + name,
           'string s; int n;\n' + OTHER % (body + ' delete_buffer(h);'), A, [], want)
 
+for name, body in (
+        ('delline', 'setcount(3); gobof(); delline(); setcount(1); '),
+        ('deleting a block', 'gobof(); mark(); goeof(); goeol(); block_command(\'d\'); '),
+        ('nextscreen', 'for (i = 0; i < 90; i++) insert("x\\n"); gobof(); '
+         'nextscreen(); nextscreen(); '),
+        ('prevscreen', 'for (i = 0; i < 90; i++) insert("x\\n"); prevscreen(); '),
+        ('cut and paste', 'gobof(); setcount(3); cut(); setcount(1); paste(); '),
+        ('a new last line', 'insert("\\nx"); ')):
+    for then, code, want in (
+            ('home', 'home(); insert("Z");', b'Z' + A),
+            ('bottom', 'bottom(); insert("Z");', A.replace(b'five', b'Zfive')),
+            ('open_window', 'open_window(""); insert("Z"); remove_window(get_window_id());',
+             b'Z' + A),
+            ('delete_buffer', 'delete_buffer(h); h = 0; home(); insert("Z");', b'Z' + A)):
+        macro('window of another buffer, %s, %s' % (name, then), 'int i;\n' + OTHER %
+              ('%s setcurrbuf(c); %s if (h) delete_buffer(h);' % (body, code)), A, [], want)
+
 
 def main():
     words = sys.argv[1:]

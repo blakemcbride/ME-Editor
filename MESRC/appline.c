@@ -348,7 +348,11 @@ pascal split_line(old_line)
 
   currlinenum++;   lastlnum++;
   if (old_line == lastline)
-    CurrWindow->bottom = lastline = currentline;
+  {
+    lastline = currentline;
+    if (WIN_SHOWS_BUFFER())
+      CurrWindow->bottom = lastline;
+  }
 
   /* If the cursor is at the end of a line ('\0'), no splitting of */
   /* text is necessary, or else we split right before the cursor.  */

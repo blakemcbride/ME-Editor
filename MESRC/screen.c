@@ -110,6 +110,13 @@ pascal refresh()
 {
   int  on_screen;
 
+  /* The window must not get lines of a buffer which it does not show */
+  if (!WIN_SHOWS_BUFFER())
+  {
+    fix_cursor();
+    return;
+  }
+
   /* If the current line is off the screen, we want to set the */
   /* line to appear at the middle row of the current window.   */
   if ((on_screen = scr_row = is_on_screen(currentline)) == NO)

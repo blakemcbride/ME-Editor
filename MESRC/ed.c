@@ -67,9 +67,10 @@ HANDLE pascal del_line(hLine)
 
       CurrBuffer->currlinenum = CurrBuffer->lastlnum = 
         currlinenum = lastlnum = 1;
-      CurrWindow->top = CurrWindow->bottom =
-        CurrBuffer->firstline = CurrBuffer->lastline =
+      CurrBuffer->firstline = CurrBuffer->lastline =
              firstline = currentline = lastline = init_line(64);
+      if (WIN_SHOWS_BUFFER())
+        CurrWindow->top = CurrWindow->bottom = firstline;
       MEM_DEREF_LINE(pLine, currentline);
       pLine->prev = pLine->next = (HANDLE) NULL;
       initlinemark(CurrBuffer);

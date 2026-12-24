@@ -396,7 +396,7 @@ pascal go_screen(dir)
   else if (cln > lastlnum)
     cln = lastlnum;
   set_new_cl(cl, cln, 1, NO);                   /* and go to it */
-  if (!is_on_screen(currentline))
+  if (WIN_SHOWS_BUFFER() && !is_on_screen(currentline))
   {
     CurrWindow->top = getnext(currentline, 
                         (LINENUMBER) CurrWindow->top_corner.row - scr_row);

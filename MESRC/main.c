@@ -305,7 +305,8 @@ int pascal MEinterrupt(sig)
    KbdFlush();           /* Flush keystrokes */
    if (choice("INTERRUPT!!! - type y to continue processing"))
    {
-     CurrWindow->top=getnext(currentline,
+     if (WIN_SHOWS_BUFFER())
+       CurrWindow->top=getnext(currentline,
                           (LINENUMBER) -(scr_row - CurrWindow->top_corner.row));
      DrawAllWindows();
      Cursor_msg();
