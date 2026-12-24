@@ -7,11 +7,9 @@
 Dear ME user,
 
     On this diskette, you will find the complete source code to the ME text
-editor and the ME macro compiler. You may NOT distribute this source code
-under any circumstance. The editor and its source code can NOT be
-redistributed in any shape or form. However, you may modify this code for
-your own needs. Please contact us if you have any questions concerning site
-licenses or redistribution of the editor. 
+editor and the ME macro compiler. You may modify this code for your own
+needs. Please contact us if you have any questions concerning site licenses
+or redistribution of the editor. 
 
     To dearchive the editor source, type "ARCE MESRC21" at the DOS prompt.
 The compiler souce, COMPSRC.ARC, has the source to the macro compiler and

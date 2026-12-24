@@ -120,6 +120,5 @@ not been tried since the port.
 ME is copyright © 1986–1989 Marc Adler, Magma Software Systems. Marc Adler has kindly released it under
 the [MIT License](LICENSE).
 
-The original terms, in [LICENSE.1986](LICENSE.1986) and [README.SRC](README.SRC), are kept only as
-history. The MIT License replaces them, and also the older notices in some source files, such as "All
-Rights Reserved" and the non-commercial terms in `MESRC/undo.c`.
+The MIT License replaces the original terms, and also the older notices in some source files, such as
+"All Rights Reserved" and the non-commercial terms in `MESRC/undo.c`.

@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Source and binary distribution of ME 2.2, a 1986-89 MS-DOS programmer's text editor by Marc Adler / Magma Software Systems, with its macro compiler. It is 16-bit K&R C plus MASM assembly, ported to 64-bit Linux and macOS. The first commit holds the original distribution unchanged.
 
-Marc Adler released it under the MIT License (`LICENSE`). `LICENSE.1986` and `README.SRC` hold the original terms, which prohibited redistribution, as history only.
+Marc Adler released it under the MIT License (`LICENSE`). The original terms, which prohibited redistribution, are in the first commit.
 
 - `MESRC/` - the editor (`me`)
 - `COMPSRC/` - the macro compiler (`maccomp`), which compiles macro source to `.exm` p-code
