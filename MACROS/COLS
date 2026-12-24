@@ -34,7 +34,8 @@ col_copy()
     insert(str);
     insert("\n");
     setcurrbuf(old_id);
-    setcol(col1);  down();
+    setcol(col1);
+    if (!down())  break;                /* that was the last line */
   }
 
   clear_mark();

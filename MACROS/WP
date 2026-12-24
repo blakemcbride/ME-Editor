@@ -43,9 +43,20 @@ reform()
     if (len > margin)                   /* we must split the line */
     {
       setcol(margin);                   /* move to the first word before */
-      if (currchar() != ' ')            /*  the right margin */
+      if (currchar() != ' ' && !is_bol())   /*  the right margin */
         prevword();
-      if (!is_bol())                     /* move backwards to the first blank */
+      if (is_bol())                     /* the first word is too long, so */
+      {                                 /*  split the line behind it */
+        while (!is_eol() && currchar() != ' ')
+          right();
+        if (is_eol())                   /* there is nothing to split */
+        {
+          if (!down())  break;
+          gobol();
+          continue;
+        }
+      }
+      else                              /* move backwards to the first blank */
       {
         left();
         while (!is_bol() && currchar() == ' ')
@@ -59,7 +70,7 @@ reform()
 
     else if (len <= margin)     /* too short - join next line if we can */
     {
-      if (down() && is_line_blank(currline())) break;  /* no next line */
+      if (!down() || is_line_blank(currline())) break;  /* no next line */
 
       /* trim the blanks off the end of the current line */
       up();
@@ -91,7 +102,7 @@ just_para()
   while (!is_line_blank(currline()))
   {
     expand();
-    down();
+    if (!down())  break;                /* that was the last line */
   }
 }
 

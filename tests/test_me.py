@@ -35,11 +35,11 @@ def equal(got, want):
         raise AssertionError('got  %.400r\n    want %.400r' % (got, want))
 
 
-def edit(name, before, keys, after, **kw):
+def edit(name, before, keys, after, args=[], **kw):
     """Edits a file with some keys; it must then contain 'after'."""
     def f(d):
         open(d + '/f', 'wb').write(before)
-        m = Me(['f'], d, **kw).keys(*keys)
+        m = Me(args + ['f'], d, **kw).keys(*keys)
         m.keys(EXIT)
         if m.p.poll() is None:              # asks only if it was modified
             m.keys('y')
@@ -2157,6 +2157,34 @@ for name, pattern, text, want in (
     macro('pattern, repeated group, ' + name,
           't() { int n; n = fsearch("%s"); gobol(); insert(itoa(n > 0)); }' % pattern,
           text, [], want + text)
+
+def sample(name, macros, text, keys, want):
+    """A macro of MACROS/, with its keys"""
+    edit('macro sample %s, %s' % (macros, name), text, keys, want,
+         args=['-l' + ROOT + '/build/macros/' + macros])
+
+
+W = b'one two three\nsix seven\neight nine\n'
+J = b'one%stwo%sthree\nsix%sseven\neight%snine\n' % (b' ' * 27, b' ' * 27, b' ' * 57, b' ' * 56)
+sample('justifies the last paragraph', 'WP', W, [alt('j')], J)
+sample('justifies a paragraph', 'WP', W + b'\na b\n', [alt('j')], J + b'\na b\n')
+for name, text, margin, want in (
+        ('the last paragraph', W, '12', b'one two\nthree six\nseven eight\nnine\n'),
+        ('a paragraph', W + b'\na b\n', '80', W[:-1].replace(b'\n', b' ') + b'\n\na b\n'),
+        ('to one column', b'ab c\nd\n', '1', b'ab\nc\nd\n'),
+        ('a word beyond the margin', b'a supercalifragilistic b c\nd\n', '10',
+         b'a\nsupercalifragilistic\nb c d\n'),
+        ('words beyond the margin', b'X' * 20 + b' ' + b'Y' * 20 + b'\nz\n', '10',
+         b'X' * 20 + b'\n' + b'Y' * 20 + b'\nz\n')):
+    sample('reformats ' + name, 'WP', text, [alt('k'), margin + '\r'], want)
+
+@test('macro sample COLS, a block up to the last line')
+def _(d):
+    open(d + '/f', 'wb').write(b'abcd\nefgh\nijkl\n')
+    m = Me(['-l' + ROOT + '/build/macros/COLS', 'f'], d)
+    m.keys(RIGHT, MARK, DOWN, DOWN, RIGHT, '\x03', HOME, UP, UP, '\x10', EXIT)
+    equal(m.keys('y', 'n', 'y').end(), 0)        # not the buffer of the macro
+    equal(open(d + '/f', 'rb').read(), b'bcabcd\nfgefgh\njkijkl\n')
 
 
 def main():
