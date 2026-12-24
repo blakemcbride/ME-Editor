@@ -136,11 +136,16 @@ pascal exit_split()
 
   /* Set the new Current Window and the new Current Buffer. Do this here  */
   /* before any of the info associated with old window/buffer are free()d */
+  /* Save first, as the other window may show the same buffer, and its    */
+  /* old current line may have been deleted.                              */
+  save_world(SAVE);
   CurrWindow = OtherWindow(oldwindow);
   SetWindowVisibility(VISIBLE);
   CurrBuffer = CurrWindow->buffer;
   CurrBuffer->window = CurrWindow;
   save_world(RESTORE);
+  if (CurrBuffer == oldbuf || CurrBuffer->reference_count > 1)
+    sync_both();                  /* go to the line this window was at    */
 
   /* Unlink the old buffer and the old window from their respective lists */
   if (oldbuf->reference_count < 1)  /* delete the buffer AND the window   */

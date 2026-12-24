@@ -1544,6 +1544,19 @@ for call in ('insert("x")', 'gobof()', 'currline()', 'command(187)',
     TESTS.append(('macro without a file ' + call, no_file_test(call)))
 
 
+edit('close window, line deleted in the other one', A,
+     [ALT2, '\r', INSLINE, DEL, EXIT, INS, 'X'], b'X' + A)
+edit('close window, first line deleted', A,
+     [ALT2, '\r', DELLINE, EXIT, INS, 'X'], b'X' + A[4:])
+edit('close window, last lines deleted', A,
+     [DOWN, DOWN, DOWN, DOWN, ALT2, '\r', DOWN, DOWN, DOWN, DELLINE,
+      DELLINE, EXIT, INS, 'X'],
+     b'one\ntwo\nXthree\n')
+edit('close window, the other one keeps its line', A,
+     [DOWN, ALT2, '\r', DOWN, DOWN, INS, 'Y', EXIT, 'X'],
+     b'one\nXtwo\nYthree\nfour\nfive\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
