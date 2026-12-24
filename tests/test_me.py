@@ -2489,6 +2489,31 @@ for name, answers, want in (
          [SUBST, 'o\r', 'a\\n', 'b\r', 'y'] + list(answers) + [UNDO, INS, CTRL_PGUP, HOME, 'Q'],
          b'Q' + NL + b'\n')
 
+# A buffer without a window has a column of its own, which is 1 at first
+for name, file in ('an old file', 'T'), ('a new file', 'g'):
+    macro('column of a buffer without a window, ' + name,
+          'string s; int b, c, i, j;\n'
+          't() { c = currbuf(); setcol(4); b = create_buffer("%s"); setcurrbuf(b); i = currcol(); '
+          'insert("HEAD\\n"); up(); s = currline(); setcol(3); setcurrbuf(c); j = currcol(); '
+          'insert("|"); setcurrbuf(b); i = i * 10 + currcol(); setcurrbuf(c); delete_buffer(b); '
+          'gobof(); insert(s); insert(itoa(i)); insert(itoa(j)); }' % file,
+          A, [], b'HEAD134one|\n' + A[4:])
+
+
+@test('ADDHEAD of the manual with the cursor in column 4')
+def _(d):
+    src = open(ROOT + '/DOC/manual.tex').read().split('%!macro ADDHEAD\n')[1]
+    open(d + '/T', 'w').write(src.split('\\begin{code}\n')[1].split('\\end{code}')[0])
+    open(d + '/f', 'wb').write(A)
+    open(d + '/a.c', 'wb').write(b'int main;\n')
+    subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
+                   capture_output=True, timeout=10)
+    m = Me(['-lT', 'f'], d).keys(RIGHT, RIGHT, RIGHT, alt('j'), '*.c\r', '/* head */\r', ' ')
+    equal(m.keys(EXIT).end(), 0)
+    equal(open(d + '/a.c', 'rb').read(), b'/* head */\nint main;\n')
+    equal(open(d + '/f', 'rb').read(), A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

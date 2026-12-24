@@ -341,6 +341,7 @@ typedef struct _bufinfo
   struct _window *window;
   LINENUMBER currlinenum,
          lastlnum;
+  COLNUMBER save_col;           /* scr_col while it is not current, or 0 */
 #ifdef OS2
   WORD   asy_lst_line_chnged;   /* <--(DON) */
 #endif

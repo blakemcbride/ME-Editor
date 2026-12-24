@@ -42,6 +42,7 @@ pascal need_line(b)
   }
   b->currentline = b->firstline;
   b->currlinenum = 1;
+  b->save_col    = 1;
 }
 
 
@@ -65,6 +66,7 @@ pascal save_world(mode)
       w->savecln    = currlinenum;
       w->savecl     = currentline;
     }
+    b->save_col    = scr_col;   /* for when it has no window */
     b->lastlnum    = lastlnum;
     b->firstline   = firstline;
     b->lastline    = lastline;
@@ -78,6 +80,8 @@ pascal save_world(mode)
       scr_row   = w->cursor.row;
       scr_col   = w->cursor.col;
     }
+    else
+      scr_col   = (b->save_col) ? b->save_col : 1;
     currlinenum = b->currlinenum;
     lastlnum    = b->lastlnum;
     currentline = b->currentline;
