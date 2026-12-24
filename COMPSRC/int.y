@@ -691,6 +691,25 @@ LabelResolveGotos(p, addr)
   p->gotos = NULL;
 }
 
+/* define_labels - gives their address to the labels which were just read. */
+/*   The parser calls this when it shifts a token. NOTE: the call was put  */
+/*   into the parser in ytab.c by hand, after "valid shift".               */
+define_labels()
+{
+  register LABELINFO *p;
+  extern int LabelsPending;
+
+  if (!LabelsPending)
+    return;
+  for (p = LabelList;  p;  p = p->next)
+    if (p->addr == LABEL_PENDING)
+    {
+      p->addr = Prog_sp;
+      LabelResolveGotos(p, Prog_sp);
+    }
+  LabelsPending = NO;
+}
+
 LabelCleanup()
 {
   register LABELINFO *p, *p2;

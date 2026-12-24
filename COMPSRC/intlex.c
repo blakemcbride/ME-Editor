@@ -207,6 +207,7 @@ KEYWORD Reserved[] =
 char PreprocChar = '#';
 char *BadEOFMsg  = "Fatal Error - Unexpected EOF encountered";
 
+int LabelsPending = NO;         /* YES if there are labels without address */
 static int InDeclaration = NO;  /* YES between a type like 'int' and the ';' */
 int IsNewSymbol;                /* was the last name not known before? */
 int InParamList = NO;           /* YES from the name of a function to the ')' */
@@ -335,12 +336,13 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
     {
       extern LABELINFO *LabelInstall(), *LabelLookup();
       if ((lbl = LabelLookup(buf)) == NULL)     /* first instance */
-        lbl = LabelInstall(buf, Prog_sp);       /* add it to label list */
-      else if (lbl->addr == (-1))               /* Undefined so far */
-        lbl->addr = Prog_sp;                    /* We got the address */
-      else                                      /* Defined already */
+        lbl = LabelInstall(buf, -1);            /* add it to label list */
+      else if (lbl->addr != (-1))               /* Defined already */
         execerror("Label multiply defined");
-      LabelResolveGotos(lbl, Prog_sp);
+      /* The parser may still have to finish the statement before this one, */
+      /* so the address is only known when it takes the token which follows. */
+      lbl->addr = LABEL_PENDING;
+      LabelsPending = YES;
       goto start;
     }
 #ifdef STRUCT

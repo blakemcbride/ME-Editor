@@ -977,6 +977,17 @@ macro('global after a function',
       'g() { int v; string w; v = 1; w = "a"; }\nint v; string w;\n'
       't() { v = 5; w = "b"; g(); insert(itoa(v)); insert(w); h(); }\n'
       'int g2, z;\nh() { z = 4; insert(sprintf("%d%d", v, z)); }', A, [], b'5b54' + A)
+for name, code, want in (
+        ('after a loop', 'goto lab; while (c < 3) if (c < 9) c++; lab: insert(itoa(c));', b'0'),
+        ('after a for loop', 'goto lab; for (c = 1; c < 3; c++) if (c < 9) n++; lab: insert(itoa(c));', b'0'),
+        ('after an if', 'goto lab; if (!c) c = 7; lab: insert(itoa(c));', b'0'),
+        ('after an if in an if', 'if (!c) if (c) c = 5; lab: c++; if (c < 4) goto lab; insert(itoa(c));', b'4'),
+        ('at the end', 'insert("a"); goto lab; insert("b"); lab: }\nx() { insert("c");', b'a'),
+        ('at the end of a loop', 'while (c < 3) { c++; if (c == 2) goto lab; insert(itoa(c)); lab: }', b'13'),
+        ('before a loop', 'lab: while (n < 2) { n++; insert("a"); } if (!c) { c = 1; n = 0; goto lab; }', b'aaaa'),
+        ('twice', 'goto b; a: b: c++; if (c < 3) goto a; insert(itoa(c));', b'3'),
+        ('in a switch', 'switch (c) { case 0: goto lab; case 1: insert("x"); lab: case 2: insert("y"); }', b'y')):
+    macro('label ' + name, 'int c, n;\nt() { %s }' % code, A, [], want + A)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

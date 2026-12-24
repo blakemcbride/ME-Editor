@@ -128,6 +128,7 @@ typedef struct labelinfo
   unsigned addr;        /* addr where the label was defined, -1 if not defn */
   GOTOINFO *gotos;      /* linked list of unresolved goto's */
 } LABELINFO;
+#define LABEL_PENDING  (-2)     /* the address follows with the next token */
 
 
 /* This structure defines a stack entry */
