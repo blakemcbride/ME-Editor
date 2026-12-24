@@ -327,6 +327,8 @@ a:    err("the write is aborted");
   FileFlags = CurrBuffer->file_flags;
   if (wbuf != firstline)
     FileFlags &= ~FILE_NO_FINAL_NL;
+  if (FileFlags & FILE_EMPTY_LINE)
+    is_empty = NO;              /* the line was there before */
   fd_error = (!is_empty && file_write(fd, wbuf) == ERR);
   if (close(fd) != 0 || fd_error)
   {

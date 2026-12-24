@@ -2286,6 +2286,12 @@ for name, call, want in (
     macro('replaces nothing in an empty line, ' + name, 't() { %s; }' % call,
           b'one\n\n\ntwo\n', [], want)
 
+for name, before, keys, after in (
+        ('changed back', b'\n', [INS, 'a', BS], b'\n'), ('changed', b'\n', [INS, 'a'], b'a\n'),
+        ('CR LF', b'\r\n', [INS, 'a', BS], b'\r\n'), ('nothing in it', b'', [INS, 'a', BS], b''),
+        ('no line end', b'b', [INS, 'a', BS, DEL], b''), ('written', b'\n', [INS, 'a', BS, WRITE, '\r'], b'\n')):
+    edit('file with one empty line, ' + name, before, keys, after)
+
 
 def main():
     words = sys.argv[1:]

@@ -353,6 +353,7 @@ typedef struct _bufinfo
   WORD   file_flags;            /* how the file on disk looks */
 #define FILE_IS_CRLF     0x0001 /* all lines end in CR LF, not only LF */
 #define FILE_NO_FINAL_NL 0x0002 /* the last line has no line end */
+#define FILE_EMPTY_LINE  0x0004 /* there was one line, and nothing in it */
   long   disk_size,             /* what the file was like when we read or */
          disk_sec, disk_nsec;   /*   wrote it; the size is -1 if none     */
   struct lostmark               /* bookmarks of deleted lines, for undo:  */

@@ -130,6 +130,8 @@ pascal read_text(f, b)
     b->file_flags = (is_crlf) ? FILE_IS_CRLF : 0;
     if (size > 0 && end[-1] != '\n')
       b->file_flags |= FILE_NO_FINAL_NL;
+    if (size == 1 && data[0] == '\n' || size == 2 && is_crlf)
+      b->file_flags |= FILE_EMPTY_LINE;
   }
 
   cl = b->currentline;
