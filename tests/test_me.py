@@ -1700,6 +1700,17 @@ def _(d):
               [s.expandtabs(ta) for s in ['X'] + rows + ['']])
 
 
+compiler('quote between functions', 'a() { insert("x"); }\n"\nc() { nonsense( }\n',
+         'T(2) : missing quote in line 2', 1)
+compiler('quote missing in a function', 'a()\n{\n  insert("x);\n}\n',
+         'T(3) : missing quote in line 3', 1)
+compiler('quote missing at the end', 'a() { insert("x',
+         'T(1) : missing quote in line 1', 1)
+for src in 'a() { }\n\0\nc() { }\n', 'a() { }\nc() { insert("x\0y"); }\n':
+    compiler('null character %r' % src, src,
+             'T(2) : there is a null character in the source', 1)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

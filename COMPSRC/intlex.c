@@ -228,6 +228,8 @@ start:
   /* span whitespace && non ascii characters */
   if ((c = eat_whitespace()) == EOF)
     return (0);
+  if (c == '\0')                /* the parser would take it for the end */
+    execerror("there is a null character in the source", NULL);
   tokpos = bp + 1;
   define_done(tokpos);
 
@@ -308,9 +310,11 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
     for (p = buf;  (c = ngetc()) != '"';  *p++ = c)
     {
       if (c == '\n' || c == EOF) {
-        printf("missing quote in line %d\n", linectr);
-        return(NO);
+        sprintf(buf, "missing quote in line %d", linectr);
+        execerror(buf, NULL);
       }
+      if (c == '\0')
+        execerror("there is a null character in the source", NULL);
       if (p >= buf+MAXCHARS-1)
         execerror("the string is too long", NULL);
       if (c == '\\')
