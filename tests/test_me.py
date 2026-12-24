@@ -2246,6 +2246,12 @@ for name, text, line, want in (
         equal(m.keys(*[DOWN] * (line - 1), '\x1b[23~').save(), 0)
         equal(open(d + '/f', 'rb').read(), want)
 
+for n in 1, 3:
+    tags = ''.join('fun%d\tg\t/^fun%d()$/\n' % (i, i) for i in range(n)).encode()
+    shows('list of %d functions' % n, 'CTAGS', ['\x14', ENTER], 'fun%d' % (n - 1), {'TAGS': tags})
+    shows('last of %d functions' % n, 'CTAGS', ['\x14', ENTER] + [DOWN] * (n - 1) + [ENTER],
+          'found it', {'TAGS': tags, 'g': b'x\nfun%d()\nfound it\n' % (n - 1)})
+
 
 def main():
     words = sys.argv[1:]

@@ -159,13 +159,8 @@ show_all_tags()
   }
 
   /*
-    Get rid of the last blank line
+    show_file() gets rid of the last blank line
   */
-  setcurrbuf(tmp_buf);
-  goeof();
-  delline();
-  gobof();
-
   fname = show_file(tmp_buf);
   goto xxx;
 
