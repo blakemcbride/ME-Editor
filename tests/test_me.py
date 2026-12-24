@@ -1850,6 +1850,29 @@ edit('rsubst at line ends, some refused', L,
      b'xa!\n!\nba\n!\nca\n')
 
 
+LW = b'w1 w2 w3 w4 w5 w6 w7 w8 w9 x1 x2 x3 x4 x5 x6 x7 x8 x9 y1 y2\nend\n'
+for ta in (4, 8):
+    for name, before, keys, want in (
+            ('a tab at the margin', b'\n', 'aaaa bbbb cccc dddd\teeee ffff',
+             b'aaaa bbbb cccc dddd\t\neeee ffff|\n'),
+            ('a tab before it', b'\n', 'aaaa bbbb\tdd eeeee ff',
+             b'aaaa bbbb\tdd \neeeee ff|\n'),
+            ('a word of one letter', b'\n', 'foo   a barbarbarbarbar x',
+             b'foo   a \nbarbarbarbarbar x|\n'),
+            ('a long line', LW, [RIGHT] * 15 + list('NEWWORD OK'),
+             b'w1 w2 w3 w4 w5 \nNEWWORD OK|w6 w7 w8 w9 x1 \n'
+             b'x2 x3 x4 x5 x6 x7 \nx8 x9 y1 y2\nend\n'),
+            ('undo', LW, [RIGHT] * 15 + list('NEWWORD OK') + [UNDO] * 10 +
+             [alt('g'), '1\r', HOME], b'|' + LW)):
+        def f(d, ta=ta, before=before, keys=keys, want=want):
+            open(d + '/CONFIG.ME', 'w').write('ta %d\ner 0\nai 0\n\n' % ta)
+            open(d + '/f', 'wb').write(before)
+            m = Me(['f'], d, env={'ME': d})
+            equal(m.keys(alt('m'), '20\r', '\x17', INS, *keys, '|').save(), 0)
+            equal(open(d + '/f', 'rb').read(), want)
+        TESTS.append(('word wrap and %s, tabs %d' % (name, ta), f))
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
