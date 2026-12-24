@@ -323,6 +323,19 @@ int pascal KeymapPush()
 
 }
 
+/* KeymapOnStack - a keymap can be current and saved at the same time, as */
+/*   keyboard_set() may go back to one which was saved                    */
+static int KeymapOnStack(k)
+  KEYMAP *k;
+{
+  int i;
+
+  for (i = 0;  i <= KeymapSP;  i++)
+    if (KeymapStack[i] == k)
+      return(YES);
+  return(NO);
+}
+
 int pascal KeymapPop(destroy_currmap)
   int  destroy_currmap;  /* YES if we should get rid of the current kbd */
 {
@@ -334,7 +347,7 @@ int pascal KeymapPop(destroy_currmap)
   if (KeymapSP >= 0)                    /* there's something on the stack */
   {
     k = KeymapStack[KeymapSP--];        /* pop the last keymap off */
-    if (destroy_currmap)
+    if (destroy_currmap && CurrKeymap != k && !KeymapOnStack(CurrKeymap))
     {
       /* The popped keymap takes the same id/slot as the current one */
 /*
@@ -564,15 +577,24 @@ void CheckCommand(int keynum)
 pascal CommandDispatch()
 {
   register int c, i;
-  KEYMAP *km;
-  KEYSTROKE *ks;
+  KEYMAP *km, *top;
+  KEYSTROKE *ks, key;
   int (pascal *cmd)(); 
   extern char EightBitAccept;
   
-  for (km = CurrKeymap;  (ks = &km->keys[c = ngetc()])->keytype == KEY_KEYMAP;
-                                                       km = ks->uaction.keymap)
-    ;
-  
+  /* A hook may change or free the current keymap while we wait for a key; */
+  /* then the key is the first one of a sequence in the new keymap.        */
+  for (top = km = CurrKeymap;  ;  km = ks->uaction.keymap)
+  {
+    c = ngetc();
+    if (CurrKeymap != top)
+      top = km = CurrKeymap;
+    if ((ks = &km->keys[c])->keytype != KEY_KEYMAP)
+      break;
+  }
+  key = *ks;
+  ks = &key;                    /* and so may the hook before the command */
+
   switch (ks->keytype)
   {
     case KEY_TEXTMAC :

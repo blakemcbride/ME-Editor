@@ -1310,6 +1310,12 @@ t() {
 edit('recorded key which contains itself', A,
      [CAPTURE, 'q', CAPTURE, ' ', '\x1b[1;2S', 'q', '\x1b', DOWN, HOME, 'q', ' ', 'X'],
      b'qne\nXwo\n' + A[8:])
+for n, code in (('once', 'keyboard_push(); keyboard_set(0); keyboard_pop(1); '),
+                ('twice', 'keyboard_push(); keyboard_push(); keyboard_set(1); '
+                 'keyboard_pop(1); keyboard_pop(1); ')):
+    macro('keyboard_pop after keyboard_set, ' + n, 't() { ' + code +
+          'keyboard_push(); insert(itoa(keyboard_pop(1))); }', A, [LEFT, 'X'],
+          b'X' + A)
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,
