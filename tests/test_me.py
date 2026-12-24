@@ -2799,6 +2799,22 @@ for cmd, n in ('command(210);', 1), ('delword();', 1), ('play_macro();', 1), ('r
           b'a b\n1\n2\n3\n4\n', keys, b'a b\n1\n2\n3\n4\n'[2 + 2 * n:])
 
 
+# Ctrl-\ at the question after a replacement which has a line end in it
+for name, start, call, text, want in (
+        ('fsubst', '', 'fsubst("e", "a\\nb", 1);', b'xexex\nq\n', b'3 2 xa\nbxex\nq\n'),
+        ('fsubst, two line ends', '', 'fsubst("e", "\\n\\n", 1);', b'xexex\nq\n', b'4 3 x\n\nxex\nq\n'),
+        ('fsubst, last line', 'goline(2);', 'fsubst("e", "a\\nb", 1);', b'q\nxexex\n', b'3 3 q\nxa\nbxex\n'),
+        ('rsubst', 'bottom(); goeol();', 'rsubst("e", "a\\nb", 1);', b'q\nxexex\n', b'3 2 q\nxexa\nbx\n')):
+    src = ('int n;\nt() { if (n++ == 0) { %s %s } else { int c; c = currlinenum(); gobof(); gobol(); '
+           'insert(sprintf("%%d %%d ", lastlinenum(), c)); } }' % (start, call)).replace('int c; ', '').replace('int n;', 'int n, c;')
+    macro('interrupted, line end put in by ' + name, src, text, ['y', '\x1c', 'y', '\x1b[23~'], want)
+    macro('interrupted, line end put in by %s, undo' % name, 't() { %s %s }' % (start, call), text,
+          ['y', '\x1c', 'y', UNDO, UNDO, alt('g'), '1\r', INS, 'Q'], b'Q' + text)
+macro('interrupted, line end put in, with a hook',
+      'h() { gobof(); delline(); }\nt() { add_hook(3, "h"); fsubst("e", "a\\nb", 1); }', b'xexex\nq\n',
+      ['y', '\x1c', 'y'], b'bxex\nq\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

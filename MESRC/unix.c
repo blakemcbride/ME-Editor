@@ -971,6 +971,7 @@ void CheckBreak()
       ScreenEnd();
       exit(1);
     }
+    SubstReset();               /* the hook may look at the text */
     HookRun(EVENT_CTRL_BREAK);
     InterpReset();              /* as we are not going back there */
     bp = -1;

@@ -1820,10 +1820,30 @@ static COLNUMBER SubstPlace(hLine, idx, plnum)
 }
 #endif
 
-/* SubstReset - searches have no limit. Also called by InterpReset(), as a */
-/*   replacement may be left by a longjmp while it asks a question.        */
+#ifdef VM
+static HANDLE SubstLine = (HANDLE) NULL;    /* the line which do_sub() is in */
+static LINENUMBER SubstLineNum;
+#endif
+
+/* SubstReset - ends a replacement. Also called when it is left by a longjmp, */
+/*   maybe at a question. Searches have no limit then, and the line may still */
+/*   have line ends in it.                                                    */
 pascal SubstReset()
 {
+#ifdef VM
+  HANDLE hLine = SubstLine;
+  LINENUMBER oldlastlnum = lastlnum;
+  WINDOW *w;
+
+  SubstLine = (HANDLE) NULL;
+  if (hLine)
+  {
+    SplitLines(hLine, &SubstLineNum);
+    w = CurrBuffer->window;
+    if (lastlnum != oldlastlnum && w && w->win_visible)
+      set_image_bad(w, w->top_corner.row, w->bot_corner.row);
+  }
+#endif
   LastSubstEnd = MatchLimit = ERR;
 }
 
@@ -1861,11 +1881,14 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
     /*  index AFTER the match (if dir is FORWARD), or the starting   */
     /*  index (if the direction was BACKWARDS).                      */
 #ifdef VM
+    SubstLine    = hLine;
+    SubstLineNum = savecln;
     pos = sublin(hLine, p, pos, pat, sub, bHasMetas, approval, savecln, dir);
     if (pos < 0)                /* this line is done */
     {
       LINENUMBER ln = savecln;
       HANDLE     h  = SplitLines(hLine, &ln);
+      SubstLine = (HANDLE) NULL;
       if (dir)
       {
         hLine   = h;            /* go on behind the new lines */
