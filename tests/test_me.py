@@ -1774,6 +1774,19 @@ macro('result of goline to a bookmark',
       'insert(itoa(n)); }', A, [], b'one\ntwo\n1three\nfour\nfive\n')
 
 
+macro('assign_key of an unknown function, sequence',
+      't() { insert(itoa(assign_key("nosuch", "F5", \'e\'))); }', A,
+      [SEARCH, 'four\r', 'X'], b'0one\ntwo\nthree\nXour\nfive\n')
+macro('assign_key of an unknown function, recording',
+      't() { insert(itoa(assign_key("nosuch", 20))); }', A,
+      [CAPTURE, 'X', CAPTURE, ' ', '\x1b[1;2S', '\x14\x1b', '\x1b[23~', '\x14'],
+      b'0X0X' + A[2:])
+macro('assign_key takes the key from a sequence',
+      't() { assign_key("down", 20, \'e\'); assign_key("nosuch", 20); '
+      'assign_key("nosuch", 20, \'f\'); }', A, ['\x14e', 'X'],
+      b'one\nXwo\nthree\nfour\nfive\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

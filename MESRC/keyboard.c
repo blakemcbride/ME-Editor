@@ -460,7 +460,7 @@ static KEYSTROKE *FreshKey(keys)
   {
     free(ky->uaction.textmacro);
     ky->uaction.textmacro = NULL;
-    ky->keytype = KEY_EDFUNC;           /* in case funcname is unknown */
+    ky->keytype = KEY_EDFUNC;
     ky->uaction.edfunction = (-1);
   }
   return(ky);
@@ -472,29 +472,30 @@ int pascal AssignKey(funcname, keys)
 {
   KEYSTROKE *ky;
   int i;
-  PROGDEF *p;
+  PROGDEF *p = NULL;
+
+  /* Find the function first, so that the keys stay as they are if there is */
+  /* none. A null funcname should unbind the key (ie - assign_key("", 'c')) */
+  if (!*funcname)
+    i = SELF_INSERT_FUNC;
+  else if (!strcmp(funcname, "init") ||   /* it is freed when it has been run */
+           (p = find_program(funcname)) == NULL)
+    if ((i = find_cmd_name(funcname)) < 0)
+      return(0);
 
   if ((ky = FreshKey(keys)) == NULL)
     return(0);
 
-  /* A null funcname should unbind the key (ie - assign_key("", 'c')) */
-  if (!*funcname)
+  if (p)
   {
-    ky->keytype = KEY_EDFUNC;
-    ky->uaction.edfunction = SELF_INSERT_FUNC;
-  }
-  else if (strcmp(funcname, "init") && (p = find_program(funcname)) != NULL)
-  {                             /* init is freed when it has been run */
     ky->keytype = KEY_USERMAC;
     ky->uaction.usermacro = p;
   }
-  else if ((i = find_cmd_name(funcname)) >= 0)
+  else
   {
     ky->keytype = KEY_EDFUNC;
     ky->uaction.edfunction = i;
   }
-  else
-    return(0);
 
   return(1);
 }
