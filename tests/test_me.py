@@ -849,6 +849,12 @@ macro('parameter with the name of a global',
 macro('globals and locals', 'int n;\ng() { int i, j; i = 1; j = 2; n = i + j; }\n'
       'int m, q[2];\nt() { int i; g(); i = n; m = 4; q[1] = i; '
       'insert(sprintf("%d%d%d", i, m, q[1])); }', A, [], b'343' + A)
+macro('assignment operators on a long',
+      'long l; int i;\nsay() { insert(sprintf("%ld ", l)); }\n'
+      't() { l = 100000; l = l * 100000; l -= 1; say(); l += 1; say(); '
+      'l /= 10; say(); l *= 3; say(); l %= 7; say(); i = 17; i -= 3; i /= 2; i %= 4; '
+      'insert(itoa(i)); }', A, [],
+      b'9999999999 10000000000 1000000000 3000000000 4 3' + A)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

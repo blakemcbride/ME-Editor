@@ -518,9 +518,10 @@ DATUM *pascal express(p)
       case SWAP     :
                     if (stacksp >= 2)
                     {
-                      int tmp = stack[stacksp-1].u_num.nval;
-                      stack[stacksp-1].u_num.nval = stack[stacksp-2].u_num.nval;
-                      stack[stacksp-2].u_num.nval = tmp;
+                      DATUM tmp;             /* the types may differ too */
+                      tmp = stack[stacksp-1];
+                      stack[stacksp-1] = stack[stacksp-2];
+                      stack[stacksp-2] = tmp;
                     }
                     continue;
                     
