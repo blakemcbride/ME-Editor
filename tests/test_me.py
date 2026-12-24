@@ -1062,6 +1062,24 @@ def _(d):
 macro('switch which ends with the address 277',
       't() { int i, n; %s i++; switch (1) { case 1: while (i) { i = 0; n++; if (n > 9) return; } } '
       'insert(itoa(n)); }' % ('i; ' * 88), A, [], b'1' + A)
+macro('array elements keep their type',
+      'int a[3]; long l[2]; string s[3];\n'
+      't() { a[1] = "77"; l[1] = "-5000000000"; s[1] = 5; l[2] = 6; s[2] = l[2]; s[3] = "x"; '
+      'insert(sprintf("%d %ld %s %s%s", a[1], l[1], s[1], s[2], s[3])); }',
+      A, [], b'77 -5000000000 5 6x' + A)
+macro('address of an array element 0', 'int a[3];\nt() { ltrim(&a[0]); }', A, [' ', 'X'],
+      b'X' + A[1:], 'Bad subscript')
+macro('insert mode after an error', 't() { change_option("in", 1); g(1 / 0); }\ng(n) int n; { }',
+      A, [' ', 'X'], b'X' + A[1:], 'Division by zero')
+for flag in '-lNOPE', '-LNOPE':
+    @test('missing macro file ' + flag)
+    def _(d, flag=flag):
+        open(d + '/f', 'wb').write(A)
+        m = Me([flag, 'f'], d)
+        equal("Can't open macro file [NOPE]" in m.text(), True)
+        m.keys(' ', 'X')
+        equal(m.save(), 0)
+        equal(open(d + '/f', 'rb').read(), b'X' + A[1:])
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

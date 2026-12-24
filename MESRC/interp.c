@@ -28,6 +28,7 @@ char  IsBreaking      = NO;
 BOOLEAN bHookStatusHelp = FALSE;
 extern char insmode;
 jmp_buf intjmp;
+static char TopInsmode;         /* insmode when the outermost macro began */
 
 PROGDEF *Programs = NULL;
 PROGDEF *Hooks[MAXHOOKS];
@@ -128,6 +129,11 @@ pascal interpret(starting_up, pname)
         {
           sprintf(cmdline, "Can't open macro file [%s]", progname);
           execerror(cmdline);
+        }
+        else
+        {                       /* there is no command loop to return to yet */
+          sprintf(cmdline, "Can't open macro file [%s]", progname);
+          err(cmdline);
         }
     }
     else
@@ -278,6 +284,7 @@ DATUM *pascal exec_prog(p)
 
   if (top_level_call)
   {
+    TopInsmode = insmode;
     ShowPrompts = NO;
     if (bHookStatusHelp != TRUE)  /* accept() has pushed an argument */
       stacksp = Oldstacksp = 0;  /* initialize the stack pointer   */
@@ -502,6 +509,8 @@ DATUM *pascal express(p)
                       if (op == ADDR2)
                       {
                         int index = pop()->u_num.nval;
+                        index_check(index);       /* they start at 1 */
+                        index = min(index, sym->array_width) - 1;
                         switch (sym->type)
                         {
                           case NVAR :
@@ -795,8 +804,9 @@ SYMBOL *pascal set_array_var(sym, index, d)
   DATUM  *d;
 {
   int    width = sym->array_width;
-  char   *s;
+  char   *s, nbuf[32];
 
+  nbuf[0] = '\0';
   if (!width)
     execerror("Array assignment to a non-array");
 
@@ -805,24 +815,31 @@ SYMBOL *pascal set_array_var(sym, index, d)
   if (index >= width)
     index = width;
 
+  /* An element keeps its type, so the value is converted */
   switch (sym->type)
   {
     case NVAR  :
     case UNVAR :
-      sym->u.narrayval[index-1] = d->u_num.nval;
+      sym->u.narrayval[index-1] = (d->type == STRING) ? atol(d->sval)
+                                                      : LONGVAL(d);
       break;
     case LVAR  :
     case ULVAR :
-      sym->u.larrayval[index-1] = LONGVAL(d);
+      sym->u.larrayval[index-1] = (d->type == STRING) ? atol(d->sval)
+                                                      : LONGVAL(d);
       break;
     case ADDR  : 
       sym->u.ularrayval[index-1] = d->u_num.ulval;
       break;
     case SVAR  :
+      if (d->type == NUMBER)
+        sprintf(nbuf, "%d", d->u_num.nval);
+      else if (IS_LONG(d))
+        sprintf(nbuf, "%ld", d->u_num.lval);
       s = sym->u.sarrayval[index-1];
       if (s)  free(s);                   /* get rid of old value */
       sym->u.sarrayval[index-1] =        /* save new value of string */
-                  strsave((d->type == STRING && d->sval) ? d->sval : "");
+                  strsave((d->type == STRING && d->sval) ? d->sval : nbuf);
       break;
   }
 }
@@ -893,6 +910,8 @@ pascal execerror(msg)
 {
   extern jmp_buf savej;
 
+  if (Is_Interpreting)
+    insmode = TopInsmode;       /* as at the normal end of a macro */
   Is_Interpreting = NO;         /* Enable message printing */
   ShowPrompts = YES;
   err(msg);
