@@ -2696,6 +2696,14 @@ for name, hook in ('setcount(1)', 'setcount(1);'), ('setcount(7)', 'setcount(7);
               'h() { %s }\nt() { add_hook(0, "h"); }' % hook, A, [INS] + keys, want + A)
 
 
+# Ctrl-\ at the question of a replacement; later searches must have no limit
+macro('interrupted rsubst, then a search',
+      'int n;\nt() { if (n++ == 0) { bottom(); goeol(); rsubst("n+", "N", 1); } '
+      'else { goline(1); gobol(); insert(itoa(fsearch("z+"))); } }',
+      b'abcdefghijklmnopqrstuvwxyzz\nabn cdn\n', ['y', '\x1c', 'y', '\x1b[23~'],
+      b'abcdefghijklmnopqrstuvwxy26zz\nabn cdN\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

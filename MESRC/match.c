@@ -1820,6 +1820,13 @@ static COLNUMBER SubstPlace(hLine, idx, plnum)
 }
 #endif
 
+/* SubstReset - searches have no limit. Also called by InterpReset(), as a */
+/*   replacement may be left by a longjmp while it asks a question.        */
+pascal SubstReset()
+{
+  LastSubstEnd = MatchLimit = ERR;
+}
+
 /* do_sub - the driver for the substitution procedure */
 pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
   char *pat, *sub;
@@ -1919,7 +1926,7 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
     }
   } /* for (;;) */
 
-  MatchLimit = ERR;                 /* searches have no limit */
+  SubstReset();
 
   w = CurrBuffer->window;
   if (lastlnum != oldlastlnum && w && w->win_visible)

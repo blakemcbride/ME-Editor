@@ -296,6 +296,7 @@ pascal InterpReset()
   memset(HookBusy, NO, sizeof(HookBusy));
   CurrHook = -1;
   ReplayReset();
+  SubstReset();
   DropArgs(-1);
 
   /* The user must not type into a buffer which is not on the screen */
