@@ -583,14 +583,23 @@ pascal block_pick(which, dflag, copyflag, rect)
   HANDLE  p;
   LINE    *pLine;
 
+  char c = 'd';
+
   if (is_own_pickbuf(which))
     return;
+
+  /* Ask the user if they want to blank or delete the marked rectangle */
+  if (rect && !copyflag &&
+      !getarg(&c, "delete(d) or blank-out(b) column? (default d) : ", 1))
+    return;                         /* nothing has been changed yet */
 
   mark_type[which] = (rect) ? RECT : NORMAL;
   clear_pickbuf(which, dflag);
 
   if (rect) {
-    rect_pick(which, copyflag);
+    rect_pick(which);
+    if (!copyflag)
+      rect_block_delete((tolower(c) == 'b') ? YES : NO);
     return;
   }
 
@@ -619,12 +628,11 @@ pascal block_pick(which, dflag, copyflag, rect)
 
 
 /* Rect_pick - picks a rectangular region into pick buffer 'which' */
-pascal rect_pick(which, copyflag)
-  int which, copyflag;
+pascal rect_pick(which)
+  int which;
 {
   HANDLE   p;
   register LINE *pLine;
-  char c;
 
   /* Pick the columns from the lines from m_begin to m_end */
   for (p = m_begin;  p;  p = pLine->next)
@@ -632,12 +640,6 @@ pascal rect_pick(which, copyflag)
     MEM_DEREF_LINE(pLine, p);
     rect_pickchars(which, p);
     if (p == m_end) break;
-  }
-
-  /* Ask the user if they want to blank or delete the marked rectangle */
-  if (!copyflag) {
-    getarg(&c, "delete(d) or blank-out(b) column? (default d) : ", 1);
-    rect_block_delete((tolower(c) == 'b') ? YES : NO);
   }
 }
 

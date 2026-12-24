@@ -381,7 +381,7 @@ extern  int pascal range_del_char(struct buf *line,int cln,int scol,int ecol,int
 #endif
 extern  HANDLE pascal PickDelLine(HANDLE hLine, LINENUMBER cln);
 extern  int pascal block_pick(int which,int dflag,int copyflag,int rect);
-extern  int pascal rect_pick(int which,int copyflag);
+extern  int pascal rect_pick(int which);
 #ifdef VM
 extern  int pascal pickchars(int which,HANDLE line,COLNUMBER start,COLNUMBER end);
 extern  int pascal rect_pickchars(int which,HANDLE line);

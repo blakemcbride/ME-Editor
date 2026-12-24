@@ -947,6 +947,10 @@ edit('group from the line before', b'abc\nabd\nxx\nabc\nabc\n',
 for key, want in (('d', TEN[:12] + b'X' + TEN[32:]), ('c', TEN[:12] + b'X' + TEN[13:])):
     edit('block marked upwards, ' + key, TEN,
          [DOWN] * 5 + [MARK] + [UP] * 3 + [MARK, key, 'X'], want)
+edit('Esc when asked how to delete a rectangle', TEN,
+     [CUT, SH_F7, DOWN, RIGHT, SH_F7, 'd', '\x1b', PASTE], TEN)
+edit('Esc when asked how to cut a rectangle', TEN,
+     [CUT, SH_F7, DOWN, RIGHT, SH_F7, 'p', '\x1b', PASTE], TEN)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '
