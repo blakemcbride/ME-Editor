@@ -127,6 +127,9 @@ pascal Cfunc_call(progname, nargs)
         sprintf(msg, "Argument %d of %.40s must be a string", i+1, progname);
         execerror(msg);
       }
+      else if (cf->args[i] == 'n' && i < nargs &&
+               arglist[nargs-1-i]->type == STRING)
+        str_to_num(arglist[nargs-1-i]);
 
 #ifdef OS2
   uret = CFUNCCALL(cf->funcaddr, arglist, calling_DLL);

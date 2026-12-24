@@ -20,7 +20,7 @@ typedef struct cfuncs
   int (cdecl *funcaddr)();    /* pointer to the function to call */
   int  is_strret;       /* 1 if the function returns a string, 0 if an int */
   char *args;           /* 's' for each argument which must be a string, 'n' */
-                        /*   for the others; may end after the last string   */
+                        /*   for a number; the rest may be left out          */
 } CFUNC_TABLE;
 
 /* 1) Put the name of your external function here */
@@ -79,23 +79,23 @@ CFUNC_TABLE C_functions[] =
   "fast_insert",    FastInsertString,    0, "s",
   "clear_screen",   scrnclr,             0, "",  /* scrnclr() */
   "display",        strdisp,             0, "nnnns",  /* strdisp(row,col,maxcol,color,str) */
-  "vidsetcursor",   vidsetcursor,        0, "",  /* vidsetcursor(start, end) */
-  "sleep",          p_sleep,             0, "",  /* p_sleep(int nTicks) */
+  "vidsetcursor",   vidsetcursor,        0, "nn",  /* vidsetcursor(start, end) */
+  "sleep",          p_sleep,             0, "n",  /* p_sleep(int nTicks) */
   "interrupt",      p_interrupt,         0, "",  /* p_interrupt(intno, unsigned *regs) */
   "currrow",        p_currrow,           0, "",  /* scr_row */
-  "move_cursor",    scrnpos,             0, "",  /* scrnpos(row, col) */
+  "move_cursor",    scrnpos,             0, "nn",  /* scrnpos(row, col) */
   "add_hook",       HookCreate,          0, "ns",  /* HookCreate(event, progname) */
-  "delete_hook",    HookDelete,          0, "",  /* HookDelete(event) */
+  "delete_hook",    HookDelete,          0, "n",  /* HookDelete(event) */
   "get_lastkey",    GetLastKey,          0, "",  /* GetLastKey() */
   "get_option",     p_get_option,        0, "s",  /* p_get_option(name) */
   "get_os",         p_get_os,            1, "",  /* p_get_os() */
   "get_shiftstate", p_getshift,          0, "",  /* p_getshift(void)   */
   "get_window_id",  p_get_winid,         0, "",  /* p_get_winid()      */
   "get_window_color",p_get_wincolor,     0, "",  /* p_get_wincolor()   */
-  "remove_window",  WindowRemove,        0, "",  /* WindowRemove(id)   */
+  "remove_window",  WindowRemove,        0, "n",  /* WindowRemove(id)   */
   "reset_word_delimiter", p_initdelim,   0, "",  /* p_initdelim()            */
   "set_word_delimiter",   p_setdelim,    0, "sn",  /* p_set_delim(delims, val) */
-  "clr_word_delimiter",   p_clrdelim,    0, "",  /* p_clr_delim(val)         */
+  "clr_word_delimiter",   p_clrdelim,    0, "n",  /* p_clr_delim(val)         */
   "peekb",          p_peekb,             0, "",  /* p_peekb(seg, off) */
   "pokeb",          p_pokeb,             0, "",  /* p_pokeb(seg, off, b) */
   "peekw",          p_peekw,             0, "",  /* p_peekw(seg, off) */
@@ -103,20 +103,20 @@ CFUNC_TABLE C_functions[] =
   "strupper",       strupr,              1, "s",
   "strlower",       strlwr,              1, "s",
 #ifdef PALMER
-  "isalnum",              f_isalnum,     0, "",
-  "isalpha",              f_isalpha,     0, "",
-  "isascii",              f_isascii,     0, "",
-  "iscntrl",              f_iscntrl,     0, "",
-  "isdigit",              f_isdigit,     0, "",
-  "isgraph",              f_isgraph,     0, "",
-  "islower",              f_islower,     0, "",
-  "isprint",              f_isprint,     0, "",
-  "ispunct",              f_ispunct,     0, "",
-  "isspace",              f_isspace,     0, "",
-  "isupper",              f_isupper,     0, "",
-  "isxdigit",             f_isxdigit,    0, "",
-  "toupper",              f_toupper,     0, "",
-  "tolower",              f_tolower,     0, "",
+  "isalnum",              f_isalnum,     0, "n",
+  "isalpha",              f_isalpha,     0, "n",
+  "isascii",              f_isascii,     0, "n",
+  "iscntrl",              f_iscntrl,     0, "n",
+  "isdigit",              f_isdigit,     0, "n",
+  "isgraph",              f_isgraph,     0, "n",
+  "islower",              f_islower,     0, "n",
+  "isprint",              f_isprint,     0, "n",
+  "ispunct",              f_ispunct,     0, "n",
+  "isspace",              f_isspace,     0, "n",
+  "isupper",              f_isupper,     0, "n",
+  "isxdigit",             f_isxdigit,    0, "n",
+  "toupper",              f_toupper,     0, "n",
+  "tolower",              f_tolower,     0, "n",
   "get_command",          pget_command,  1, "",
   "is_interpreting",      pis_interpreting, 0, "",
 #endif
@@ -127,7 +127,7 @@ CFUNC_TABLE C_functions[] =
   "rmdir",                rmdir,         0, "s",
   "unlink",               unlink,        0, "s",
   "getdrive",             p_getdrive,    0, "",
-  "setdrive",             p_setdrive,    0, "",
+  "setdrive",             p_setdrive,    0, "n",
 NULL, NULL, 0, NULL     /* the last entry must consist of NULLS */
 };
 

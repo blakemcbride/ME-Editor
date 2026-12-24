@@ -128,6 +128,15 @@ static long_to_str(d, buf)
   sprintf(buf, (d->type == LONG) ? "%ld" : "%lu", d->u_num.ulval);
 }
 
+/* str_to_num - converts a string to an integer: its number, or the code of */
+/*   its first character                                                    */
+str_to_num(d)
+  DATUM *d;
+{
+  d->type = NUMBER;
+  d->u_num.nval = (isdigit(d->sval[0])) ? atoi(d->sval) : d->sval[0];
+}
+
 pascal do_args(funccode, nargs)
   int  funccode;
   int  nargs;
@@ -188,9 +197,7 @@ pascal do_args(funccode, nargs)
       }
       else if (type == STRING && *atype == NUMBER)
       {
-	/* convert from string to integer */
-	d->type = NUMBER;
-	d->u_num.nval = (isdigit(d->sval[0])) ? atoi(d->sval) : d->sval[0];
+	str_to_num(d);
       }
     }
 

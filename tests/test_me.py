@@ -2302,6 +2302,11 @@ for name, args, want in (
     macro('Alt-P with arguments, ' + name, source + 't() { }', A,
           [alt('p'), 'g %s\r' % args], want + A)
 
+macro('string for a number of a C function',
+      't() { sleep("1"); insert(itoa(isalpha("a") != 0)); insert(itoa(isdigit("a") != 0)); '
+      'insert(chr(toupper("b"))); add_hook("0", "h"); delete_hook("0"); insert("."); }\n'
+      'h() { nosuch(); }', A, [], b'10B.' + A)
+
 
 def main():
     words = sys.argv[1:]
