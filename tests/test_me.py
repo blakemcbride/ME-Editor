@@ -785,6 +785,17 @@ def _(d):
         m.end()
 
 
+for pat, want in (('}$', b'a {\nX\nb$X\n'), ('^}', b'a {\nX\nb$}\n'),
+                  ('$}', b'a {\n}\nbX\n'), ('}+', b'a {\nX\nb$X\n'),
+                  ('}|a', b'X {\nX\nb$X\n'),
+                  ('{b|a}?}', b'a {\n}\nX\n'),
+                  ('{ \\\\{$}', b'aX\n}\nb$}\n')):
+    macro('unmatched brace ' + pat,
+          't() { gobof(); fsubst("%s", "X", 0); }' % pat,
+          b'a {\n}\nb$}\n', [], want)
+macro('unmatched brace, ignoring case',
+      't() { gobof(); ignore_case(1); fsubst("}", "X", 0); ignore_case(0); }',
+      b'a {\n}\nb$}\n', [], b'a {\nX\nb$X\n')
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

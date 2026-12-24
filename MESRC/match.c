@@ -50,6 +50,7 @@ int    MatchedCursorPos;
 
 HANDLE hEndingLine;
 static char *PatLimit;         /* the compiled pattern must stay below this */
+static int GroupLevel;         /* how many '{' are open while compiling */
 
 
 #define STARTBRACE '('
@@ -575,6 +576,7 @@ char *CompilePattern(char *src, char *dest)
 
   memset(dest, '\0', MAXPATTERN);
   PatLimit = dest + MAXPATTERN - 64;
+  GroupLevel = 0;
   if ((rc = (char *) CompileExpr(&src, dest)) == NULL)
     memset(dest, '\0', MAXPATTERN);
   return rc;
@@ -641,7 +643,7 @@ UCHAR *CompileTerm(startArg, pat, size)
         break;
 
       case '$'  :
-        if (arg[1] == '\0' || arg[1] == '}' || arg[1] == '|')
+        if (arg[1] == '\0' || arg[1] == '}' && GroupLevel || arg[1] == '|')
           *pat++ = EOL;
         else               /* then '$' is a regular character */
           goto a;
@@ -739,8 +741,10 @@ UCHAR *CompileTerm(startArg, pat, size)
        gotoLoc = pat;
        *pat++ = 0;
        arg++;
+       GroupLevel++;
        if ((pat = CompileExpr(&arg, pat)) == NULL)
          return NULL;
+       GroupLevel--;
        if (*arg != '}' || pat - gotoLoc + 2 > 255)
          goto err;
        *pat++ = '\0';
@@ -749,6 +753,8 @@ UCHAR *CompileTerm(startArg, pat, size)
      }
 
      case '}'  :
+       if (GroupLevel == 0)           /* it closes nothing, so it is text */
+         goto a;
        *startArg = arg;
        return pat;
 
