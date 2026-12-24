@@ -835,6 +835,20 @@ for cond, want in (('i', b'3'), ('!j', b'3'), ('i > 0', b'3'), ('-i', b'3'),
           'i = 3; for (; %s; ) { n++; if (n >= 5) break; %s l = l - 1; '
           'if (!i) j = 1; } insert(itoa(n)); }' %
           (cond, '' if cond == 'i--' else 'i--;'), A, [], want + A)
+macro('local with the name of a global',
+      'int n; string s; int a[3];\n'
+      'g() { int n; int s; string a; n = 9; s = 8; a = "x"; insert(a); '
+      'insert(itoa(n + s)); }\nh() { insert(itoa(n)); insert(s); insert(itoa(a[2])); }\n'
+      't() { n = 5; s = "S"; a[2] = 7; g(); h(); }', A, [], b'x175S7' + A)
+macro('parameter with the name of a global',
+      'int n, k; string s;\n'
+      'g(k, n, s) { insert(sprintf("%d%d%d ", k, n, s)); n = 0; }\n'
+      'h(s, n) int s; string n; { insert(sprintf("%d%s ", s, n)); }\n'
+      't() { n = 5; k = 6; s = "S"; g(1, 2, 3); h(4, "x"); '
+      'insert(sprintf("%d%d%s", n, k, s)); }', A, [], b'123 4x 56S' + A)
+macro('globals and locals', 'int n;\ng() { int i, j; i = 1; j = 2; n = i + j; }\n'
+      'int m, q[2];\nt() { int i; g(); i = n; m = 4; q[1] = i; '
+      'insert(sprintf("%d%d%d", i, m, q[1])); }', A, [], b'343' + A)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

@@ -207,6 +207,9 @@ KEYWORD Reserved[] =
 char PreprocChar = '#';
 char *BadEOFMsg  = "Fatal Error - Unexpected EOF encountered";
 
+static int InDeclaration = NO;  /* YES between a type like 'int' and the ';' */
+int InParamList = NO;           /* YES from the name of a function to the ')' */
+
 /* yylex - lexical analyzer used by yyparse(). */
 yylex()
 {
@@ -216,7 +219,7 @@ yylex()
   int  sym;
   LABELINFO *lbl, *LabelLookup();
   unsigned xtoi();
-  extern int bp;
+  extern int bp, GlobalsOn;
   int  tokpos;          /* the place of the token in the put-back buffer */
 
 start:
@@ -363,7 +366,12 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
     strcpy(lowbuf, buf);    strlower(lowbuf);
 
     if ((c = check_reserved_word(lowbuf, Reserved, RESSIZE)) >= 0)
-      return(Reserved[c].val);
+    {
+      c = Reserved[c].val;
+      if (c == STR || c == INT || c == UNSIGNED || c == LONG)
+        InDeclaration = YES;
+      return(c);
+    }
     if ((c = check_reserved_word(lowbuf, ed_functions, EDFUNCSIZE)) >= 0)
     {
       YYLVAL = ed_functions[c].val;       /* we have an editor function */
@@ -374,7 +382,12 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
       YYLVAL = c;
       return(PRIMITIVE);
     }
-    if ((sym = ylookup(buf)) == 0)        /* assume we have a variable */
+    /* A parameter or a local hides the global with the same name */
+    if (InParamList || InDeclaration && !GlobalsOn)
+      sym = local_lookup(buf);
+    else
+      sym = ylookup(buf);
+    if (sym == 0)                         /* assume we have a variable */
       YYLVAL = install(buf, NVAR, 0, NULL);   /* declare it as an NVAR */
     else
       YYLVAL = sym;          /* already declared - return ptr to symtab */
@@ -407,6 +420,8 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
     case '%' :  return(follow('=', MOD_ASSN, '%'));
     case '~' :  return (BITNOT);
     case '^' :  return (BITXOR);
+    case ')' :  InParamList = NO;    return (c);
+    case ';' :  InDeclaration = NO;  return (c);
     default  :  return (c);
   }
 }

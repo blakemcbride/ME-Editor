@@ -37,6 +37,22 @@ init_prog()
 }
 
 
+/* local_lookup - finds a symbol of the function which is being defined */
+local_lookup(s)
+  register char *s;
+{
+  register int  sp;
+  register char *nam;
+
+  for (sp = Sym_start;  sp < Sym_sp;  sp++)
+  {
+    nam = Symtab[sp].name;
+    if (nam && !strcmp(nam, s))  return(sp);
+  }
+  return(0);
+}
+
+
 /* ylookup - tries to find string s in the symbol table. We search through */
 /*   the portion of the symbol table belonging to the currently defined    */
 /*   program. If the symbol isn't found there, search through the other    */
@@ -48,11 +64,8 @@ ylookup(s)
   register char *nam;
   extern int ParseState;
 
-  for (sp = Sym_start;  sp < Sym_sp;  sp++)
-  {
-    nam = Symtab[sp].name;
-    if (nam && !strcmp(nam, s))  return(sp);
-  }
+  if ((sp = local_lookup(s)) != 0)
+    return(sp);
 
   if (ParseState == STRUCT)
     return(0);
@@ -157,6 +170,7 @@ install(s, type, n, stng)
 init_def()
 {
   register PROGRAM *p;
+  extern int InParamList;
 
   if (LastProg >= MaxProgramSpace)
   {
@@ -171,6 +185,7 @@ init_def()
   p->firstsym  = Sym_sp;
   p->firststmt = Prog_sp;
   Sym_start = Sym_sp;        /* the start of the symtab for local defs */
+  InParamList = YES;         /* its name has been read, and '(' comes next */
 
   return(LastProg);
 }
