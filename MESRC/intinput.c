@@ -200,6 +200,7 @@ PROGDEF *pascal define_prog(prg)
   p->next = Programs;
   p->stmt_offset   = prg->firststmt;
   p->symtab_offset = prg->firstsym;
+  p->numparams     = prg->numparams;
   Programs = p;
   return(p);
 }

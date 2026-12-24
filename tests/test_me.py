@@ -875,6 +875,13 @@ macro('arrays with a subscript',
       'l[2] = a[3]; a[a[1]] = 7; '
       'insert(sprintf("%d%d%d%s%ld", a[1], a[2], a[3], s[2], l[2])); }',
       A, [], b'276x6' + A)
+macro('extra arguments are ignored',
+      'g() { return 5; }\nh(a) { int b; b = 3; return a * 10 + b; }\n'
+      's(a, b) string a; { return a; }\n'
+      't() { g(9); insert(itoa(g())); g("x", 8); insert(itoa(g())); '
+      'h(1, 2, 7, 8); insert(itoa(h(4, 6))); insert(itoa(h(2))); '
+      'insert(s("p", 1, "q")); insert(s("r")); }', A, [],
+      b'554323pr' + A)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

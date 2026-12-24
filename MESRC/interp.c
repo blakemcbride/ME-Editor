@@ -235,9 +235,15 @@ pascal do_maccall(cmdline, funccode, nargs)
   newsymtab = p->symtab;
   symoffset = p->symtab_offset;
 
-  /* Pop the arguments off the stack & assign them to the parameters */
+  /* Pop the arguments off the stack & assign them to the parameters. */
+  /* Behind the parameters are the locals and constants, so drop any  */
+  /* arguments for which there is no parameter.                       */
   for (i = nargs - 1;  i >= 0;  i--)
-    setvar(&newsymtab[symoffset+i], pop());
+  {
+    DATUM *d = pop();
+    if (i < p->numparams)
+      setvar(&newsymtab[symoffset+i], d);
+  }
 
   /* Recursively call the executor with a pointer to the macro to execute.  */
   exec_prog(p);
@@ -310,7 +316,9 @@ DATUM *pascal exec_prog(p)
   */
   if (bHookStatusHelp == TRUE)
   {
-    setvar(&Symtab2[p->symtab_offset], pop());
+    d = pop();
+    if (p->numparams > 0)
+      setvar(&Symtab2[p->symtab_offset], d);
     bHookStatusHelp++;
   }
 
