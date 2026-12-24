@@ -88,6 +88,9 @@ BETTER_THAN_DOS = {
     'fsubst(" *", "_", 0);':        # the same for what can match nothing
         '[1,1,7]_one\n_two\n_three_words_here\n_four_fourteen_(x_(y)_z)\n_\n'
         '_five\tand\ttabs\n_last_line\n',
+    # In DOS a match directly behind one which was deleted is missed
+    'fsubst("e", "", 0);':
+        '[1,1,7]on\ntwo\n  thr words hr\nfour fourtn (x (y) z)\n\nfiv\tand\ttabs\nlast lin\n',
     # DOS leaves the line ends within the lines, so that it has only 7 of them
     'fsubst("o", "a\\nb", 0);':
         '[1,1,12]a\nbne\ntwa\nb\n  three wa\nbrds here\nfa\nbur fa\nburteen (x (y) z)\n\n'
@@ -2636,6 +2639,24 @@ for a, b, ok in (600, 600, 0), (1023, 1, 0), (1022, 1, 0), (1021, 2, 0), (1021, 
     else:
         compiler('struct and member name, %d and %d' % (a, b), source, 'T(6) : the name is too long', 1)
 compiler('name of 1024 characters', 't()\n{\n  int %s;\n}\n' % ('k' * 1024), 'T(3) : the name is too long', 1)
+
+
+# What is replaced by nothing must not hide the match directly behind it, but
+# '^' is only the beginning which the line had before. n is the number of undos:
+# deletions at the same place share one.
+for call, text, want, n in (
+        ('fsubst("x", "", 0)', 'xxabxx', 'ab', 2), ('fsubst("x", "", 0)', 'xxx\nq', '\nq', 1),
+        ('fsubst("ab", "", 0)', 'aabbabab', 'ab', 2), ('fsubst("^x", "", 0)', 'xxx', 'xx', 1),
+        ('fsubst("^x|a", "", 0)', 'xaxa', 'x', 2), ('fsubst("x$", "", 0)', 'xxx', 'xx', 1),
+        ('rsubst("x", "", 0)', 'xxabxx', 'ab', 4)):
+    go = 'goeol(); ' if call[0] == 'r' else ''
+    macro('deletes %s in %s' % (call, text), 't() { %s%s; }' % (go, call),
+          text.encode() + b'\n', [], want.encode() + b'\n')
+    macro('deletes %s in %s, undo' % (call, text), 't() { %s%s; }' % (go, call),
+          text.encode() + b'\n', [UNDO] * n + [INS, HOME, 'Q'], b'Q' + text.encode() + b'\n')
+for pat, answers, want in (('x', 'yyyy', b'ab\n'), ('x', 'ynyn', b'xabx\n'), ('^x', 'y', b'xabxx\n'), ('x', 'yg', b'ab\n')):
+    edit('deletes %s if asked, %s' % (pat, answers), b'xxabxx\n',
+         [SUBST, pat + '\r', '\r', 'y'] + list(answers), want)
 
 
 def main():

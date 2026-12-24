@@ -240,6 +240,9 @@ static forget_tried();
 static char HasBackref = NO;    /* is there a \1 in the pattern? */
 static int EolMatched = NO;     /* did the last match look at the line's end? */
 static int BolMatched = NO;     /* or at its beginning?                       */
+static int NoBol = NO;          /* YES if '^' must not match: a replacement has */
+                                /*   taken away what was at the beginning      */
+static HANDLE hNoBolLine;       /*   of this line                              */
 static int MatchLimit = ERR;    /* if not ERR, a match must end here or before */
 
 /* What the \(...\) and the \c have matched so far. When an attempt fails, that */
@@ -858,7 +861,7 @@ int pascal omatch(lin, i, pat, j)
   switch (patc)
   {
     case CHAR : if (c == next_patc) bump = 1;  break;
-    case '^'  : if (i != 0)
+    case '^'  : if (i != 0 || NoBol && hEndingLine == hNoBolLine)
                   return(ERR);
                 BolMatched = YES;
                 return(0);
@@ -1985,6 +1988,7 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
   int  c, iSubstLen, oldlen, matchwidth;
   extern char HookBusy[];
   char idle_busy;
+  BOOLEAN was_empty;
   COLNUMBER scrcol;     /* undo wants screen columns, not positions */
   LINENUMBER sublnum;
   char *subchr;
@@ -2013,9 +2017,13 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
      then COL will be the 0-based index of the match and ENDCOL will be
      the 0-based index of the character *after* the match.
   */
-  while ((hEndingLine = hLine,
+  while ((hEndingLine = hNoBolLine = hLine,
+          NoBol = (dir && lastendcol == 0),
           col = match_one_line(lin, col, &endcol, pat, dir)) >= 0)
   {
+    NoBol = NO;
+    was_empty = (endcol == col);
+
     /* We can't replace text which goes over the end of a line */
     if (hEndingLine != hLine)
     {
@@ -2182,9 +2190,12 @@ a:
       continue;
     }
     /* Figure out the column to start the next match at */
-    col = endcol + (endcol == col); /* col is the position AFTER the match */
+    /* col is the position AFTER the match. If nothing was there and nothing */
+    /* was put in, go on, but text which was deleted may have more behind it. */
+    col = endcol + (was_empty && endcol == col);
     if (col < 0 || col >= p->numchars) break;
   } /* while */
+  NoBol = NO;
 
   /* 
      We get here when we have performed all the substitutions on this line.
