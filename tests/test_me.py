@@ -2429,6 +2429,13 @@ for color in '', ' COLOR 7':
         sample_files(name + color, 'MENUBAR', b'one\ntwo\n', ['\x02'] + keys + [INS, 'X'],
                      MNU, dict(MNU, f=want))
 
+for name, args in ('-uc', ['-uc110000000']), ('-ul', ['-ul2147483647']):
+    edit('a very large %s' % name, A, [DELLINE, UNDO, INS, 'X'], b'X' + A, args=args)
+macro('change_option with a very large uc',
+      't() { int b; change_option("uc", 110000000); b = create_buffer("g"); insert("1"); '
+      'delete_buffer(b); insert("2"); }', A, [], b'12' + A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

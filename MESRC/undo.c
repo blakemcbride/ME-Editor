@@ -31,9 +31,13 @@ UNDOINFO UndoInfo;
 /* Lines can be much longer than under DOS, and memory is not a problem */
 unsigned UndoMaxCmds = 1024;      /* Max # of cmds that can be undone */
 unsigned UndoBufLength = 1024*1024;
+#define MOSTUNDOCMDS   1000000    /* what the user may ask for. Commands   */
+#define MOSTUNDOBUF 1000000000    /*   and text which need more still fit. */
 #else
 unsigned UndoMaxCmds = MAXUNDO;   /* Max # of cmds that can be undone */
 unsigned UndoBufLength = 4096;
+#define MOSTUNDOCMDS   1000
+#define MOSTUNDOBUF   32000
 #endif
 
 
@@ -48,8 +52,9 @@ UNDOINFO *UndoCreate(buffer)
   UNDOINFO *uinfo;
   int      i;
 
-  UndoMaxCmds   = max(UndoMaxCmds, 2);  /* these come from the user */
-  UndoBufLength = max(UndoBufLength, 256);
+  /* These come from the user, and the memory must not be too large */
+  UndoMaxCmds   = min(max(UndoMaxCmds, 2), MOSTUNDOCMDS);
+  UndoBufLength = min(max(UndoBufLength, 256), MOSTUNDOBUF);
 
   uinfo = (UNDOINFO *) emalloc(sizeof(UNDOINFO));
 

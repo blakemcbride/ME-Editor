@@ -126,8 +126,8 @@ when you save it. Without a file name ME asks
 \texttt{-g}\emph{n} & Go to line \emph{n} of the file.\\
 \texttt{-l}\emph{name} & Load the compiled macro file \emph{name}\file{.exm}. May be repeated.\\
 \texttt{-r}\emph{n}, \texttt{-c}\emph{n} & Use \emph{n} rows or \emph{n} columns of the terminal.\\
-\texttt{-uc}\emph{n} & Number of commands that can be undone.\\
-\texttt{-ul}\emph{n} & Size of the undo buffer in bytes.\\
+\texttt{-uc}\emph{n} & Number of commands that can be undone, at most 1000000.\\
+\texttt{-ul}\emph{n} & Size of the undo buffer in bytes, at most 1000000000.\\
 \end{keys}
 
 There is no blank between an option and its value. Options are handled in the
