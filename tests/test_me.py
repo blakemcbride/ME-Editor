@@ -1757,6 +1757,23 @@ macro('domacro of an unknown name', 't() { domacro("nosuch 3"); }', A, [' ', 'X'
       b'X' + A[1:], "Can't open macro file [nosuch]")
 
 
+for call, keys, want in (
+        ('fsubst("[ab", "x", 0)', [], 0), ('rsubst("[ab", "x", 0)', [], 0),
+        ('capture_dos("")', [], -1), ('goline("a")', [], 0),
+        ('ask(1)', ['\x1b'], 0), ('ask(2)', ['\x1b'], 0),
+        ('ask(2)', ['o\r', '\x1b'], 0), ('ask(3)', ['\x1b'], -1),
+        ('ask(4)', ['\x1b'], -1)):
+    macro('result of a command which fails, %s %r' % (call, keys),
+          'ask(n) { setprompt(1); if (n == 1) return goline(); '
+          'if (n == 2) return fsubst(); if (n == 3) return capture_dos(); '
+          'return os_command(); }\n'
+          't() { int n; n = %s; setprompt(0); insert(itoa(n)); }' % call, A, keys,
+          b'%d' % want + A)
+macro('result of goline to a bookmark',
+      't() { int n; goline(3); bookmark("b"); gobof(); n = goline("b"); '
+      'insert(itoa(n)); }', A, [], b'one\ntwo\n1three\nfour\nfive\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

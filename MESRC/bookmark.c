@@ -25,7 +25,7 @@ pascal del_bkmk(p)
       CurrBuffer->bookmarks[c].mked_line = (HANDLE) NULL;
 }
 
-/* Go_bkmk - move to a bookmarked line 'a' - 'z' */
+/* Go_bkmk - move to a bookmarked line 'a' - 'z'. Returns YES if there is one */
 pascal go_bkmk(c)
   int c;
 {
@@ -33,12 +33,14 @@ pascal go_bkmk(c)
   if (!islower(c))
   {
     err("illegal name");
-    return;
+    return(NO);
   }
   if (CurrBuffer->bookmarks[c -= 'a'].mked_line == NULL)
+  {
     err("no line exists for that bookmark");
-  else
-    _go_bookmark(c);
+    return(NO);
+  }
+  return(_go_bookmark(c));
 }
 
 pascal _go_bookmark(c)

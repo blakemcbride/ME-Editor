@@ -791,11 +791,15 @@ pascal go_linenum()
   char arg[15], *s = arg, negative = NO;
   char *bad_linenum_msg = "Illegal line number";
 
-  if (!getarg(arg, "line number : ", 15)) return;
+  if (!getarg(arg, "line number : ", 15))
+  {
+    gen_int_return(NO);
+    return;
+  }
 
   /* See if we wanted to go to a bookmark (user typed a letter) */
   if (isalpha(*s)) {
-    go_bkmk(*s);
+    gen_int_return(go_bkmk(*s));
     return;
   }
 

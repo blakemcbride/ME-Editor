@@ -1353,7 +1353,10 @@ pascal substitute(dir)
   if (getpat(pat) == ERR  ||
 #endif
                 !getarg(last_replacement, sub, -MAXCHARS))
+  {
+    gen_int_return(0);
     return;
+  }
     
   /* Create the internal representation of the replacement text */
   bHasMetas = maksub(last_replacement, sub);

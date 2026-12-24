@@ -1022,7 +1022,10 @@ pascal do_unix_cmd()
   int  rc;
 
   if (!GetShellCmd(cmd))
+  {
+    gen_int_return(-1);
     return;
+  }
 
   ShellBegin();
   rc = MYsystem(cmd);
@@ -1046,11 +1049,15 @@ pascal dostrap()
 
   *cmd = '\0';
   if (!getarg(cmd, "Command to capture : ", MAXCHARS) || !*cmd)
+  {
+    gen_int_return(-1);
     return NO;
+  }
 
   if ((fd = mkstemp(tmpname)) < 0)
   {
     err("Can't open a temporary file");
+    gen_int_return(-1);
     return NO;
   }
 
