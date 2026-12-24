@@ -34,7 +34,7 @@ static char TopInsmode;         /* insmode when the outermost macro began */
 
 PROGDEF *Programs = NULL;
 PROGDEF *Hooks[MAXHOOKS];
-static char HookBusy[MAXHOOKS]; /* YES while the hook is being run */
+char HookBusy[MAXHOOKS]; /* YES while the hook is being run */
 static int  CurrHook = -1;      /* the innermost hook which is being run */
 
 #ifdef UNIX

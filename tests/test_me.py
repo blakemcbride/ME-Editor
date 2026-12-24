@@ -1475,6 +1475,22 @@ macro('assign_key with the code 168', 'u() { insert("u"); }\nt() { insert(itoa('
       b'1uX' + A[1:])
 macro('assign_key with 168 alone', 'u() { insert("u"); }\nt() { insert(itoa('
       'assign_key("u", 168))); ungetc(168); }', A, ['X'], b'1uX' + A[1:])
+def bad_key_hook(d):
+    for end, hook in (('', 1), ('return 1;', 1), ('return 0;', 1), ('', 0)):
+        open(d + '/f', 'wb').write(A)
+        open(d + '/T', 'w').write('init() { %s }\nh() { insert("H"); %s }\n'
+                                  % ('add_hook(2, "h");' * hook, end))
+        subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
+                       capture_output=True, timeout=10)
+        m = Me(['-lT', 'f'], d)
+        m.keys('\x14')
+        equal('Illegal Command' in m.text(), not hook)
+        m.keys(*([] if hook else [' ', 'X']))
+        equal(m.save(), 0)
+        equal(open(d + '/f', 'rb').read()[:1], b'H' if hook else b'X')
+
+
+TESTS.append(('hook for an unassigned key', bad_key_hook))
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

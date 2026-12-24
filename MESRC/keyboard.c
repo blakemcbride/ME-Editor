@@ -810,7 +810,12 @@ pascal PromptForKeystrokes(keys)
 
 pascal BadCommand()
 {
-  if (!HookRun(EVENT_BAD_KEY))
+  extern char HookBusy[];
+
+  /* HookRun() can't tell if there was a hook: a macro may return nothing */
+  if (Hooks[EVENT_BAD_KEY] && !HookBusy[EVENT_BAD_KEY])
+    HookRun(EVENT_BAD_KEY);
+  else
     err("Illegal Command");
 }
 
