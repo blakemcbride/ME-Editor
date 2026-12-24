@@ -657,17 +657,21 @@ pascal BuiltinCommand(key)
 pascal CommandDispatch()
 {
   register int c, i;
+  int    nkeys;
   KEYMAP *km, *top;
   KEYSTROKE *ks, key;
   extern char EightBitAccept;
   
   /* A hook may change or free the current keymap while we wait for a key; */
   /* then the key is the first one of a sequence in the new keymap.        */
-  for (top = km = CurrKeymap;  ;  km = ks->uaction.keymap)
+  for (top = km = CurrKeymap, nkeys = 1;  ;  km = ks->uaction.keymap, nkeys++)
   {
     c = ngetc();
     if (CurrKeymap != top)
+    {
       top = km = CurrKeymap;
+      nkeys = 1;
+    }
     if ((ks = &km->keys[c])->keytype != KEY_KEYMAP)
       break;
   }
@@ -677,21 +681,34 @@ pascal CommandDispatch()
   switch (ks->keytype)
   {
     case KEY_TEXTMAC :
+      RecordCommand(REC_KEYS, "", c, nkeys);
       ReplayMacro(ks->uaction.textmacro);
       break;
 
     case KEY_USERMAC :
+      RecordCommand(REC_MACRO, ks->uaction.usermacro->progname, c, nkeys);
       ExecUserMacro(ks->uaction.usermacro);
       break;
     case KEY_EDFUNC  :
-      HookRun(EVENT_PRECOMMAND);
+    {
+      int force_insert;
       i = ks->uaction.edfunction;
-      RunCommand(i, c, EightBitAccept && (c & 0x80) &&
-                       !(i >= 0 && EdFunctions[i].funcaddr == ToggleSevenBit));
+      force_insert = EightBitAccept && (c & 0x80) &&
+                       !(i >= 0 && EdFunctions[i].funcaddr == ToggleSevenBit);
+      if (force_insert || i == SELF_INSERT_FUNC)
+        RecordCommand(REC_TEXT, "", c, nkeys);
+      else if (i >= 0)
+        RecordCommand(REC_CMD, EdFunctions[i].funcname, EdFunctions[i].keynum, nkeys);
+      else
+        RecordCommand(REC_NONE, "", c, nkeys);
+      HookRun(EVENT_PRECOMMAND);
+      RunCommand(i, c, force_insert);
       HookRun(EVENT_POSTCOMMAND);
       break;
+    }
 
     default          :
+      RecordCommand(REC_NONE, "", c, nkeys);
       BadCommand();
       break;
   }

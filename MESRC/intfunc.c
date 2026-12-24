@@ -843,7 +843,7 @@ pascal p_tonum(arglist)
 pascal p_ungetc(arglist)
   DATUM *arglist[];
 {
-  nungetc(arglist[0]->u_num.nval);
+  UngetMacroKey(arglist[0]->u_num.nval);
 }
 
 /*************************** WINDOW MACROS **********************************/

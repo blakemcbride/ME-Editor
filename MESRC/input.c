@@ -27,11 +27,13 @@ int  savelength = 1000; /* after how many keystrokes should we save */
 short *getbuf;   /* for putting back chars on the input stack */
 #define ARGKEY   0x100     /* belongs to an argument of a command in a macro */
 #define ARGEND   0x200     /* the '\r' behind such an argument               */
+#define MACROKEY 0x400     /* put back by the macro function ungetc()        */
 int  MAXBP;      /* max memory allocated to getbuf */
 int  bp = -1;    /* current position in getbuf     */
 
 int  LastKeyPressed;
 char KeyIsArg = NO;             /* was the last key a character of an argument? */
+char KeyIsMacros = NO;          /* did it come from ungetc() in a macro? */
 char GetRawInput = NO;
 
 extern char CAPTURING;    /* TRUE if capture keystrokes for a macro */
@@ -58,6 +60,13 @@ pascal nungetc(c)
   int  c;
 {
   put_back(c & 0xFF);
+}
+
+/* UngetMacroKey - the same for the macro function ungetc() */
+pascal UngetMacroKey(c)
+  int  c;
+{
+  put_back((c & 0xFF) | MACROKEY);
 }
 
 /* UngetKey - puts back the key which ngetc() has just returned */
@@ -120,9 +129,10 @@ pascal ngetc()
   extern char OnStatusLine;
 
   /* See if there are characters in the internal character buffer   */
-  KeyIsArg = NO;
+  KeyIsArg = KeyIsMacros = NO;
   if (bp >= 0)
   {
+    KeyIsMacros = ((getbuf[bp] & MACROKEY) != 0);
     KeyIsArg = ((getbuf[bp] & ARGKEY) != 0);
     c = getbuf[bp--] & 0xFF;
   }

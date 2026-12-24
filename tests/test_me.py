@@ -1873,6 +1873,77 @@ for ta in (4, 8):
         TESTS.append(('word wrap and %s, tabs %d' % (name, ta), f))
 
 
+RT = b'one\ntwo two\nthree\nfour two\nfive\nsix\nseven\n'
+for name, keys, source in (             # what F4 records is written as source
+        ('search', [SEARCH, 'three\r', 'X'], 'fsearch("three");\n  fast_insert("X");'),
+        ('correction in an answer', [SEARCH, 'fob', BS, 'ur\r', 'X'], 'fsearch("four");'),
+        ('search given up', [SEARCH, 'fo', '\x1b', 'X'], 'ungetc(27);'),
+        ('moving in an answer', [SEARCH, 'our', HOME, INS, 'f\r', 'X'], 'fsearch();'),
+        ('insert mode', [INS, 'ab"\\\'c\rd'], r'''insert("ab\"\\\'c\rd");'''),
+        ('overstrike', ['ab', DOWN, 'c'], 'fast_insert("ab");'),
+        ('undo', [DELLINE, 'X', UNDO], 'command(136);  /* new_undo */'),
+        ('count', ['\x1b', '3', DELLINE, '\x1b', '12', 'z'],
+         'setcount(3);\n  delline();\n  setcount(1);\n  fast_insert("zzzzzzzzzzzz");'),
+        ('replace', [SUBST, 'two\r', '2\r', 'n', 'X'], 'fsubst("two", "2", 0);'),
+        ('replace, correction', [SUBST, 'o', BS, 'e\r', '3\r', 'n', 'X'],
+         'fsubst("e", "3", 0);'),
+        ('replace, moving', [SUBST, 'wo', HOME, INS, 't\r', '2\r', 'n', 'X'],
+         "ungetc('0');"),
+        ('replace, asking', [SUBST, 'two\r', '2\r', 'y', 'y', 'n', 'y', 'X'],
+         'fsubst("two", "2", 1);'),
+        ('replace, stopped', [SUBST, 'two\r', '2\r', 'y', 'y', 'q', INS, 'X'],
+         "ungetc('q');"),
+        ('block', [MARK, DOWN, RIGHT, MARK, 'd'], "ungetc('d');\n  mark();"),
+        ('go to line, quote', [alt('g'), '3\r', alt('q'), '\x01', '5'],
+         'goline("3");\n  fast_insert("\\00015");'),
+        ('bookmark', [DOWN, alt('b'), 'k', DOWN, DOWN, alt('g'), 'k\r', 'X'],
+         'bookmark("k");'),
+        ('pick', [CUT, DOWN, PASTE], 'cut();\n  down();\n  paste();'),
+        ('options', [alt('o'), 'ta 3\r', '\r', '\t', 'X'], 'options("ta 3", "");'),
+        ('long text', [INS] + ['0123456789' * 9] * 2, 'insert("0123456789')):
+    def f(d, keys=keys, source=source):
+        results = []
+        open(d + '/f', 'wb').write(RT)
+        m = Me(['f'], d).keys(CAPTURE, *keys, CAPTURE, ' ', '\x1b[1;2R', 'T\r', 't\r')
+        equal(m.save(), 0)
+        results.append(open(d + '/f', 'rb').read())
+        text = open(d + '/T').read()
+        equal(source if source in text else text, source)
+        open(d + '/T', 'a').write('\ninit() { assign_key("t", "F11"); }\n')
+        subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
+                       capture_output=True, timeout=10)
+        open(d + '/f', 'wb').write(RT)
+        equal(Me(['-lT', 'f'], d).keys('\x1b[23~').save(), 0)
+        equal(open(d + '/f', 'rb').read(), results[0])
+    TESTS.append(('recording as source, ' + name, f))
+
+
+@test('recording as source, keys of a macro and names of commands')
+def _(d):
+    # each command which has a key is known to the compiler, or written by its key
+    names = subprocess.run(['sed', '-n', '/^EDFUNCTIONS/,/^};/s/^[^"]*"\\([a-z_0-9]*\\)".*/\\1/p',
+                            ROOT + '/MESRC/keyboard.c'], capture_output=True).stdout
+    source = open(ROOT + '/MESRC/macro.c', encoding='latin-1').read()
+    by_key = source[source.index('NoFunction[] ='):].split('};')[0]
+    for n in names.decode().split():
+        if '"%s"' % n not in by_key and n not in ('self_insert', 'windebug', 'vmdebug'):
+            open(d + '/T', 'w').write('t() { %s(); }' % n)
+            r = subprocess.run([MACCOMP, '-s', 'T'], cwd=d, capture_output=True,
+                               text=True, timeout=10).stdout
+            equal((n, 'EDFUNCTION' in r), (n, True))
+            os.remove(d + '/T')
+    open(d + '/f', 'wb').write(RT)
+    open(d + '/M', 'w').write('u() { ungetc(\'Q\'); insert(get_tty_str("x")); }\n'
+                              'init() { assign_key("u", "F11"); }\n')
+    subprocess.run([MACCOMP, 'M'], cwd=d, capture_output=True, timeout=10)
+    m = Me(['-lM', 'f'], d)
+    m.keys(CAPTURE, '\x1b[23~', 'ab\r', DOWN, CAPTURE, ' ', '\x1b[1;2R', 'T\r', 't\r')
+    m.p.kill()
+    m.p.wait()
+    equal(open(d + '/T').read(), 't()\n{\n%s  u();\n  down();\n}\n' % ''.join(
+        '  ungetc(%s);\n' % c for c in ('13', "'b'", "'a'")))
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

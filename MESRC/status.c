@@ -415,15 +415,16 @@ delete_it:
       if (c == _QUOTE)       /* user may want to put an ESCAPE    */
         c = ngetc();         /*  into the search string           */
 typed:
+      if (insmode && *s)     /* inserting? slide the other chars over */
+      {
+        if ((int) strlen(arg) >= limit)         /* no more room */
+          continue;
+        byteins(s, 1);
+        if (ShowPrompts)
+          strdisp(orig_row, orig_col, screen.width-1, color, arg);
+      }
       if (ShowPrompts)
       {
-        if (insmode && *s)   /* inserting? slide the other chars over */
-        {
-          if ((int) strlen(arg) >= limit)       /* no more room */
-            continue;
-          byteins(s, 1);
-          strdisp(orig_row, orig_col, screen.width-1, color, arg);
-        }
         tty_outc(c, color);
         col++;
       }

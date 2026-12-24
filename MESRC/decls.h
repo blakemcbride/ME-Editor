@@ -298,6 +298,8 @@ extern  int pascal ReplayMacro(UCHAR *buf);
 extern  int pascal define_macro(void);
 extern  int pascal capture(int c);
 extern  int pascal gen_macro_from_keystrokes(void);
+extern  int pascal UngetMacroKey(int c);
+extern  int pascal RecordCommand(int kind, char *name, int code, int nkeys);
 extern  int pascal KeybdMacroExists(void);
 
 extern  int cdecl  main(int argc,UCHAR **argv);

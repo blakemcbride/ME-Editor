@@ -525,6 +525,13 @@ extern int  Highlite;     /* Should the current char be highlighted? */
 extern char redo_status_line;   /* YES if status line is bad    */
 extern char CAPTURING;    /* YES if are we capturing keystrokes */
 
+/* what a recorded key does, for RecordCommand() */
+#define REC_TEXT   0      /* it is put into the text             */
+#define REC_CMD    1      /* an editor command                   */
+#define REC_MACRO  2      /* a function of the user              */
+#define REC_KEYS   3      /* another recording                   */
+#define REC_NONE   4      /* nothing                             */
+
 extern WINDOW window[];
 extern SCREEN screen;
 extern LINE   *dash;          /* line of dashes for window split   */
