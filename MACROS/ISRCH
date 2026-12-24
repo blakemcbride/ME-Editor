@@ -36,7 +36,7 @@ i_search()
       break;
     }
 
-    else if (c == '\n' || c == '\E')      /* done!!! - stay where we are */
+    else if (c == '\r' || c == '\E')      /* done!!! - stay where we are */
       break;
 
     else                                  /* a regular search character */

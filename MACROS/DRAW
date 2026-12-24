@@ -19,7 +19,7 @@ mode.
 #define  PGUP     201
 #define  HOME     199
 #define  END      207
-#define  RETURN   10
+#define  RETURN   13
 #define  ESC      27
 #define  ALT_D    160
 

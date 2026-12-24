@@ -78,6 +78,8 @@ $(B)/macros/%.exm: MACROS/% $(B)/maccomp | $(B)/macros/MEKEYS.H
 	@install -m 644 $< $(B)/macros
 	@cd $(B)/macros && ../maccomp $(<F) > $(<F).log && test -f $(<F).exm || { cat $(<F).log; exit 1; }
 
+$(B)/macros/HELPME.exm: MACROS/MENU     # which it includes
+
 $(B)/macros/MEKEYS.H: MACROS/MEKEYS.H MACROS/MENU
 	@mkdir -p $(B)/macros
 	@install -m 644 MACROS/MENU MACROS/MEKEYS.H $(B)/macros

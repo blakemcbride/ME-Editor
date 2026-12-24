@@ -15,7 +15,7 @@ search_and_mark()
   ch = get_tty_char();
   if (ch == '\E')            /* <ESC> - abort operation */
     clear_mark();
-  else if (ch == '\n')       /* mark till the end of the paragraph */
+  else if (ch == '\r')       /* mark till the end of the paragraph */
   {
     if (nextpara())  up();
     setprompt(1);

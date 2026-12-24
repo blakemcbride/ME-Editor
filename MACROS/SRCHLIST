@@ -78,7 +78,7 @@ interact(new_id, old_id)
       up();
     else if (c == 208)          /* <DOWN> */
       down();
-    else if (c == '\n')         /* We picked a line to view */
+    else if (c == '\r')         /* We picked a line to view */
       show_line(new_id, old_id);
     show_help_message();
   }

@@ -66,7 +66,7 @@ dired()
   assign_key("del_entry",  'D');
   assign_key("del_entry",  DEL);
 
-  while ((c = get_tty_char()) != ESC && c != '\n')
+  while ((c = get_tty_char()) != ESC && c != '\r')
     command(c);
 
   keyboard_pop(1);
@@ -74,7 +74,7 @@ dired()
   /* Get rid of all highlighting and delete the directory listing */
   clear_mark();
   unexplode_window();
-  if (c == '\n')
+  if (c == '\r')
     fname = get_filename();
   delete_buffer(dirbuf);
 

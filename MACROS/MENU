@@ -152,7 +152,7 @@ MenuProcess()
   markline();
 
 do_it:
-  while ((c = get_tty_char()) != '\n' && c != ESC)
+  while ((c = get_tty_char()) != '\r' && c != ESC)
   {
     switch (c)
     {
@@ -168,7 +168,7 @@ do_it:
     }
   }
   
-  if (c == '\n')
+  if (c == '\r')
   {
     cln = currlinenum();
 

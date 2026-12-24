@@ -2186,6 +2186,35 @@ def _(d):
     equal(m.keys('y', 'n', 'y').end(), 0)        # not the buffer of the macro
     equal(open(d + '/f', 'rb').read(), b'bcabcd\nfgefgh\njkijkl\n')
 
+S = b'one\ntwo\ntea\n\ntwist two\n'
+sample('Enter ends the search', 'ISRCH', S, ['\x13', 't', 'w', ENTER, 'X'],
+       S.replace(b'two', b'Xwo', 1))
+sample('Enter marks to the end of the paragraph', 'SRCHMARK', S, [alt('m'), ENTER, 'd'],
+       b'twist two\n')
+sample('Enter ends the drawing', 'DRAW', S, [alt('d'), 'd', UP, UP, ENTER, 'X'],
+       b'\xc4\xc4X' + S[3:])
+
+
+def shows(name, macros, keys, text, files={}):
+    """After the keys, the text must appear on the screen"""
+    @test('macro sample %s, %s' % (macros, name))
+    def _(d):
+        for n, s in dict(files, f=S).items():
+            open(d + '/' + n, 'wb').write(s)
+        m = Me(['-l' + ROOT + '/build/macros/' + macros, 'f'], d).keys(*keys[:-1])
+        m.out = b''
+        m.keys(keys[-1])
+        equal(text in m.text(), True)
+        m.p.kill()
+        m.p.wait()
+
+
+# The list is on line 1 or 2 of 2, and the line which was picked is marked
+shows('Enter shows the line', 'SRCHLIST', ['\x13', 'tw\r', DOWN, ENTER], 'twist two')
+shows('Enter chooses a file', 'HELPME', [alt('h'), DOWN, ENTER], 'the third', {
+    'help.mnu': b'MENU m 3, 10, 9, 40\n{\n  First ->show_file f2\n  Second ->show_file f3\n}\n',
+    'f2': b'the second\n', 'f3': b'the third\n'})
+
 
 def main():
     words = sys.argv[1:]
