@@ -1006,6 +1006,15 @@ macro('long given to a string function',
       A, [], b'a510000000000b10000000000 10000000000 10000000000 1000000000011ccc10000000000' + A)
 macro('long given to a command', 'long l;\nt() { l = 3; goline(l); insert("Q"); }',
       A, [], b'one\ntwo\nQthree\nfour\nfive\n')
+macro('clear_positions frees the positions',
+      't() { int i; for (i = 0; i < 100; i++) { save_position(); save_position(); clear_positions(); } '
+      'goline(3); save_position(); goline(5); restore_position(); insert("Q"); }',
+      A, [], b'one\ntwo\nQthree\nfour\nfive\n')
+macro('positions of two buffers',
+      't() { int a, b, n; a = currbuf(); b = create_buffer("h"); goline(2); save_position(); '
+      'setcurrbuf(b); insert("x\\n"); bookmark("a"); clear_positions(); insert("y\\n"); '
+      'gobof(); goline("a"); n = currlinenum(); set_buffer_modified(b, 0); setcurrbuf(a); insert(itoa(n)); }',
+      A, [], b'one\n2two\nthree\nfour\nfive\n')
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

@@ -864,7 +864,8 @@ GotoLine(n)
 /*  the next available space in PositionList.                                */
 /*****************************************************************************/
 
-char PositionList[MAXBOOKMKS];
+int  PositionList[MAXBOOKMKS];  /* the bookmark, or -1 if none was free */
+int  PositionBuf[MAXBOOKMKS];   /* the id of the buffer which it is in  */
 int  NumPositions = 0;
 
 pascal save_position()
@@ -877,21 +878,27 @@ pascal save_position()
     if (CurrBuffer->bookmarks[i].mked_line == NULL)  break;
 
   if (i < MAXBOOKMKS)
-    _set_bookmark( PositionList[NumPositions++] = i );
+    _set_bookmark(i);
+  else
+    i = -1;               /* the next restore_position() belongs to this */
+  PositionBuf[NumPositions] = CurrBuffer->buf_id;
+  PositionList[NumPositions++] = i;
 }
 
 pascal restore_position(go_there)
   int go_there;     /* YES if we should perform the jump */
 {
   int c;
+  BUFINFO *b;
 
   if (NumPositions > 0)
   {
     c = PositionList[--NumPositions];         /* pop a position    */
-    if (go_there && _go_bookmark(c))          /* move to position  */
-    {
-      setmem(&CurrBuffer->bookmarks[c], sizeof(struct markpoint), 0);
-    }
+    if (c < 0 || (b = find_buffer(PositionBuf[NumPositions])) == NULL)
+      return;
+    if (go_there && b == CurrBuffer)
+      _go_bookmark(c);                        /* move to position  */
+    setmem(&b->bookmarks[c], sizeof(struct markpoint), 0);
   }
 }
 
