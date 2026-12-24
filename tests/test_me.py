@@ -2089,6 +2089,13 @@ macro('backspace with a count joins lines',
       't() { goline(3); setcol(2); setcount(3); backspace(); }', A, [],
       b'one\ntwhree\nfour\nfive\n')
 
+macro('recording which one macro starts and ends',
+      't() { capture(); insert("k"); capture(); capture(); capture(); insert("l"); }',
+      A, [], b'kl' + A)
+macro('recording which is played before it has begun',
+      't() { capture(); play_macro(); play_macro(); capture(); insert("k"); }',
+      A, [HOME, CAPTURE, 'z', CAPTURE, ' ', PLAY], b'zzne' + A[3:])
+
 
 def main():
     words = sys.argv[1:]

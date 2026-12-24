@@ -70,11 +70,12 @@ pascal RecordCommand(kind, name, code, nkeys)
   r->ignore  = case_ignored;
 }
 
-/* Unrecord - forgets the commands from number n on */
+/* Unrecord - forgets the commands from number n on. A macro may end a recording */
+/*   in which there is nothing yet, and n is -1 then.                           */
 static Unrecord(n)
   int  n;
 {
-  while (NumRecorded > n)
+  while (NumRecorded > max(n, 0))
     free(Recorded[--NumRecorded].name);
 }
 
@@ -87,7 +88,8 @@ pascal play_macro()
 
   if (CAPTURING)
   {
-    csp--;
+    if (csp >= 0)
+      csp--;
     Unrecord(NumRecorded - 1);
     err("Can't replay keystrokes while recording");
     return 0;
