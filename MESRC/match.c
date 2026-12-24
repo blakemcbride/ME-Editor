@@ -104,11 +104,15 @@ PREDEF_PATTERN PreDefinedPatterns[] =
   "[ \t]+",       'b',            /* :b => whitespace */
   "[a-zA-Z]",     'c',            /* :c => alpha      */
   "[0-9]",        'd',            /* :d => any digit  */
-  "[^\\[\\]\\:<>|=+;,]+", 'f',    /* :f => filename   */
+  "[^\\[\\]\\:<>|=+;, \t]+", 'f', /* :f => filename   */
   "[0-9a-fA-F]+", 'h',            /* :h => hex number */
   "[0-9]+",       'i',            /* :i => integer    */
   "[a-zA-Z_][a-zA-Z_0-9]+", 'l',  /* :l => valid C identifier */
-  "{[a-zA-Z]\\:|}{\\|}{:f{:f|}\\}*:f{.:f|}", 'p',  /* :p => pathname */
+#ifdef UNIX
+  "{/|}{[^/\\[\\]\\:<>|=+;, \t]+/+}*[^/\\[\\]\\:<>|=+;, \t]+", 'p',  /* :p => pathname */
+#else
+  "{[a-zA-Z]\\:|}{\\\\|}{:f\\\\}*:f",  'p',  /* :p => pathname */
+#endif
   "[a-zA-Z]+",    'w',            /* :w => word */
   NULL,           '\0'
 };

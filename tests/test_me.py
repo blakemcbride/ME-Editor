@@ -2835,6 +2835,15 @@ for name, keys, n, text, want in (
          [CAPTURE, *keys, CAPTURE, ' ', '\x1b[1;2S', '\x14', '\x1b', '\x1b', n + '\x14'], want)
 
 
+# File names and path names
+for pat, text, want in (
+        (':p', b'see /usr/bin/foo, a.c and ../x/y.h:3\n', b'<see> </usr/bin/foo>, <a.c> <and> <../x/y.h>:<3>\n'),
+        (':p', b'a//b/ /\n', b'<a//b>/ /\n'),
+        ('x{:p|:i} ', b'x/a/b y\n', b'<x/a/b >y\n'),
+        (':f', b'see file a.c\tnow\n', b'<see> <file> <a.c>\t<now>\n')):
+    macro('pattern, file names, %s in %r' % (pat, text), 't() { fsubst("%s", "<&>", 0); }' % pat, text, [], want)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
