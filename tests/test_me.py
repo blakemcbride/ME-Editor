@@ -973,6 +973,10 @@ compiler('struct in a struct', 'struct s\n{\n  struct t { int a; };\n};\nt()\n{\
          'T(3) : a struct cannot contain another one', 1)
 compiler('struct with a name in use', 't()\n{\n  int s;\n  struct s { int a; };\n}\n',
          'T(4) : the name s is already used', 1)
+macro('global after a function',
+      'g() { int v; string w; v = 1; w = "a"; }\nint v; string w;\n'
+      't() { v = 5; w = "b"; g(); insert(itoa(v)); insert(w); h(); }\n'
+      'int g2, z;\nh() { z = 4; insert(sprintf("%d%d", v, z)); }', A, [], b'5b54' + A)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

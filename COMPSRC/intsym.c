@@ -222,6 +222,7 @@ inst_macdef(symindex, nparams)
   p = &Programs[LastProg];    /* complete the header */
   strncpy(p->name, Symtab[symindex].name, sizeof(p->name) - 1);
   p->numparams  = nparams;
+  Sym_start = Sym_sp;         /* its locals are not seen from here on */
 
   return(LastProg++);
 }
