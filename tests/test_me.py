@@ -1264,6 +1264,21 @@ def _(d):
     equal(m.save(), 0)
 
 
+macro('assignment operators in expressions', '''int x, y;
+sub(a, b) int a, b; { return a - b; }
+g() { return x += 1; }
+s() { insert(itoa(x)); insert(","); }
+t() {
+  x = 1; insert(itoa(10 + (x += 1))); s();
+  insert(itoa(10 + g())); s();
+  insert(itoa(sub(50, x -= 1))); s();
+  insert(sprintf("%d %d,", 10 + (x *= 7), x %= 5)); s();
+  y = x += 3; insert(itoa(y)); s();
+  y = 0; x = 100; while (x -= 1) y++; insert(itoa(y)); s();
+}''', A, [], b'122,133,482,24 4,4,77,990,' + A)
+macro('return out of an expression', 'int i, n;\ng(s) string s; {'
+      ' for (i = 0; i < 9; i++) switch (i) { case 5: return i; } }\n'
+      't() { insert(itoa(10 + g("a") * g("b"))); }', A, [], b'35' + A)
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

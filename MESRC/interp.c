@@ -635,7 +635,16 @@ DATUM *pascal express(p)
         /* 
            We *must* return NULL here if we have something like "return expr;".
            The caller will do a pop() to access the returned expression.
+           Anything else which the function has left there must go.
         */
+        if (stacksp > Oldstacksp + 1)
+        {
+          DATUM tmp;
+          tmp = stack[Oldstacksp];
+          stack[Oldstacksp] = stack[stacksp-1];
+          stack[stacksp-1] = tmp;
+          stacksp = Oldstacksp + 1;
+        }
         return NULL;
 
     } /* switch */

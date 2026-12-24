@@ -452,8 +452,7 @@ expr    : nexpr           { $$ = $1; }
             if ($2 != '+' && $2 != '*')
               code(SWAP);
             code($2);
-            code3(DEREF, $1, ASSIGN_NUM);
-            code2(NVAR, $1);
+            $$ = code3(DEREF, $1, ASSIGN_NUM);  /* leaves the value */
           }
         ;
 

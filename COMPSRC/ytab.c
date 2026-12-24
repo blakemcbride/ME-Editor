@@ -1414,8 +1414,7 @@ case 109:{
             if (yypvt[-1] != '+' && yypvt[-1] != '*')
               code(SWAP);
             code(yypvt[-1]);
-            code3(DEREF, yypvt[-2], ASSIGN_NUM);
-            code2(NVAR, yypvt[-2]);
+            yyval = code3(DEREF, yypvt[-2], ASSIGN_NUM);  /* leaves the value */
           } break;
 case 110:{ yyval = code2(NUMBER, yypvt[-0]); } break;
 case 111:{ no_array(yypvt[-0]);  yyval = code2(NVAR, yypvt[-0]);   } break;
