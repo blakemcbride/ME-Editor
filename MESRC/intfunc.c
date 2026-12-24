@@ -667,16 +667,26 @@ pascal p_setpicknum(arglist)
     push(NUMBER, NO, NULL);
 }
 
+#define MAXFREECOL  1000000L    /* how far setcol() goes behind a line */
+
 pascal p_setcol(arglist)
   DATUM *arglist[];
 {
   int col = arglist[0]->u_num.nval;
 
-  /* we should check for invalid column */
+  if (col < 1)                  /* columns are unsigned elsewhere */
+    col = 1;
 #ifdef PALMER
   /* Make sure that we don't end up in the middle of a tab stop. */
   if (!GoFreeSpace || !infreespace(currentline, col))
     col = linecol(currentline, lineidx(currentline, col));
+  else if (col > MAXFREECOL)    /* text there must still fit in memory */
+  {
+    MEM_DEREF_LINE(LINE *pCL, currentline);
+    col = linecol(currentline, pCL->numchars);
+    if (col < MAXFREECOL)
+      col = MAXFREECOL;
+  }
 #endif
   push(NUMBER, scr_col = col, NULL);
 }

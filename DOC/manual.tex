@@ -2091,8 +2091,8 @@ The current line.
 Line and column of the cursor; number of lines. A tab counts with its full width
 in columns, but as one character in \texttt{currline()}.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{setcol}{int column}\end{tabular}}]\index{setcol@\texttt{setcol}}
-Moves the cursor within the line. If the option \opt{fs} is on it may go beyond the end of the line. Result:
-the column reached.
+Moves the cursor within the line. If the option \opt{fs} is on it may go beyond the end of the line,
+up to column 1000000. A column below 1 is taken as 1. Result: the column reached.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{is\_bol}{}\\\fnsig{int }{is\_eol}{}\end{tabular}}]\index{isbol@\texttt{is\_bol}}\index{iseol@\texttt{is\_eol}}
 Is the cursor at the start, end of the line?
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{is\_bof}{}\\\fnsig{int }{is\_eof}{}\end{tabular}}]\index{isbof@\texttt{is\_bof}}\index{iseof@\texttt{is\_eof}}

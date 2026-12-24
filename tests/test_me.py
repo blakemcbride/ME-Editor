@@ -2307,6 +2307,23 @@ macro('string for a number of a C function',
       'insert(chr(toupper("b"))); add_hook("0", "h"); delete_hook("0"); insert("."); }\n'
       'h() { nosuch(); }', A, [], b'10B.' + A)
 
+for name, body, want in (
+        ('-1', 'goline(3); insert(itoa(setcol(-1))); insert("|");', b'one\ntwo\n1|three\n'),
+        ('0', 'goline(3); insert(itoa(setcol(0)));', b'one\ntwo\n1three\n'),
+        ('left of the line', 'goline(3); goeol(); setcol(currcol() - 10); insert("|");',
+         b'one\ntwo\n|three\n'),
+        ('-1 without free space', 'change_option("fs", 0); goline(3); goeol(); '
+         'setcol(-1); insert("|");', b'one\ntwo\n|three\n'),
+        ('-1 in a line with a tab', 'insert("\\t"); setcol(-1); insert("|");',
+         b'|\tone\ntwo\nthree\n'),
+        ('-1 and a block', 'setcol(-1); mark(); right(); right(); block_command(\'d\');',
+         b'\ntwo\nthree\n'),
+        ('-1 and a column block', 'right(); colmark(); down(); setcol(-1); '
+         'ungetc(\'d\'); column_command(\'d\');', b'e\no\nthree\n'),
+        ('far right', 'insert(itoa(setcol(1100000000)));',
+         b'one' + b' ' * 999996 + b'1000000\ntwo\nthree\n')):
+    macro('setcol, ' + name, 't() { %s }' % body, b'one\ntwo\nthree\n', [], want)
+
 
 def main():
     words = sys.argv[1:]
