@@ -191,7 +191,7 @@ int  contsp = 0;
 struct
 {
   int contstmt;       /* ptr to the continue stmt to resolve   */
-  int level;          /* loop level where the continue occured */
+  int level;          /* loop depth where the continue occured */
 } ContinueList[MAXBREAKS];
 
 addContinue(stmt)
@@ -205,15 +205,15 @@ addContinue(stmt)
   }
 
   ContinueList[contsp].contstmt = stmt;
-  ContinueList[contsp].level    = LoopLevel;
+  ContinueList[contsp].level    = LoopDepth;
   contsp++;
 }
 
 resolveContinues(loopstart)
   int  loopstart;
 {
-  /* Those with a higher level are in a switch within the loop */
-  for (contsp--; contsp>=0 && ContinueList[contsp].level>=LoopLevel; contsp--)
+  /* A switch does not count here, as continue is for the loop around it */
+  for (contsp--; contsp>=0 && ContinueList[contsp].level>=LoopDepth; contsp--)
     Prog[ContinueList[contsp].contstmt+1] = loopstart;
   contsp++;
   LoopDepth--;
