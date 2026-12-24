@@ -1491,6 +1491,12 @@ def bad_key_hook(d):
 
 
 TESTS.append(('hook for an unassigned key', bad_key_hook))
+macro('codes 6 and 7 in the new text', '''t() {
+  fsubst("two", strcat(chr(6), strcat("a", chr(7))), 0); goline(1);
+  fsubst("t\\\\(hr\\\\)ee", strcat(chr(7), strcat("&\\\\1", chr(6))), 0);
+}''', A, [], A.replace(b'two', b'\x06a\x07').replace(b'three', b'\x07threehr\x06'))
+macro('longest new text of codes 6', 't() { fsubst("two", repstr(chr(6), 1023), 0); }',
+      A, [], A.replace(b'two', b'\x06' * 1023))
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

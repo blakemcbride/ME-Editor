@@ -59,6 +59,8 @@ static char PatternCase = NO;  /* case_ignored when Pattern was compiled */
 #define STARTBRACE '('
 #define ENDBRACE   ')'
 #define BRACEREF   '\006'
+#define LITERAL    0x80         /* BRACEREF, LITERAL+c is c itself, in the */
+                                /*   new text of a substitution            */
 #define MAXBRACES  9
 char   brace_stack[MAXBRACES];
 int    braslist[MAXBRACES];
@@ -1317,7 +1319,7 @@ static int groups_exist(sub)
   char msg[50];
 
   for (  ;  *sub;  sub++)
-    if (*sub == BRACEREF && *++sub >= PatternGroups)
+    if (*sub == BRACEREF && !(*++sub & LITERAL) && *sub >= PatternGroups)
     {
       sprintf(msg, "the pattern has no group \\%d", *sub + 1);
       err(msg);
@@ -1331,7 +1333,7 @@ static int groups_exist(sub)
 pascal substitute(dir)
   int  dir;        /* 1 for forwards, 0 for backwards search       */
 {
-  char sub[MAXCHARS + 40];
+  char sub[2*MAXCHARS + 40];    /* maksub() may double the length */
   int  approval = YES;   /* YES if the user wants to approve each change */
   WINDOW *w;
   int  save_showprompts = ShowPrompts;
@@ -1627,8 +1629,14 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
           else if (*subchr == BRACEREF)
           {
             c = *++subchr;
-            iSubstLen = AddSubst(iSubstLen, lin + braslist[c],
-                                            braelist[c] - braslist[c]);
+            if (c & LITERAL)
+            {
+              char lit = c & ~LITERAL;
+              iSubstLen = AddSubst(iSubstLen, &lit, 1);
+            }
+            else
+              iSubstLen = AddSubst(iSubstLen, lin + braslist[c],
+                                              braelist[c] - braslist[c]);
           }
           else
             iSubstLen = AddSubst(iSubstLen, subchr, 1);
@@ -1649,6 +1657,8 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
                               n = min(endcol - col, MAXSUBSTLEN - iSubstLen));
             iSubstLen += n;
           }
+          else if (c == BRACEREF && (subchr[1] & LITERAL))
+            pSubstText[iSubstLen++] = *++subchr & ~LITERAL;
           else if (c == BRACEREF)         /* take care of \1, \2, etc */
           {
             char *beg, *end;
@@ -1751,22 +1761,30 @@ int pascal maksub(arg, sub)
   {
     if (c == '&')                        /* DITTO ('&') character */
     {
-      c = DITTO;
+      *sub++ = DITTO;
       bHasMetas = TRUE;
+      continue;
     }
     else if (c == '\\' && *(arg+1))      /* escaped character     */
     {
       if ((c = *++arg))
         if (c >= '1' && c <= '9')
         {
-          c -= '1';
           *sub++ = BRACEREF;
+          *sub++ = c - '1';
           bHasMetas = TRUE;
+          continue;
         }
         else           /* regular escape character */
           c = esc(c);
       else             /* '\\' was the last char in the sub string */
         arg--;
+    }
+    if (c == DITTO || c == BRACEREF)     /* these codes are ordinary text */
+    {
+      *sub++ = BRACEREF;
+      c |= LITERAL;
+      bHasMetas = TRUE;
     }
     *sub++ = c;
   }
