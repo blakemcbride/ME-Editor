@@ -24,7 +24,9 @@ int  keycnt = 0;
 int  savelength = 1000; /* after how many keystrokes should we save */
 
 #define GETBUFSIZE 100
-char *getbuf;    /* for putting back chars on the input stack */
+short *getbuf;   /* for putting back chars on the input stack */
+#define ARGKEY   0x100     /* belongs to an argument of a command in a macro */
+#define ARGEND   0x200     /* the '\r' behind such an argument               */
 int  MAXBP;      /* max memory allocated to getbuf */
 int  bp = -1;    /* current position in getbuf     */
 
@@ -39,16 +41,22 @@ char IdleKbdLoop = YES;
 /* init_getbuf - alloc's an area to receive push-backed characters */
 pascal init_getbuf()
 {
-  getbuf = emalloc(MAXBP = GETBUFSIZE);
+  getbuf = (short *) emalloc((MAXBP = GETBUFSIZE) * sizeof(short));
+}
+
+static put_back(c)
+  int  c;
+{
+  if (++bp >= MAXBP)                    /* out of stack space  */
+    getbuf = (short *) RE_ALLOC((char *) getbuf, &MAXBP, sizeof(short));
+  getbuf[bp] = c;                       /* and push the char   */
 }
 
 /* nungetc - pushes on char onto the input stack */
 pascal nungetc(c)
   int  c;
 {
-  if (++bp >= MAXBP)                    /* out of stack space  */
-    getbuf = RE_ALLOC(getbuf, &MAXBP, sizeof(char)); /* get some more space */
-  getbuf[bp] = c;                       /* and push the char   */
+  put_back(c & 0xFF);
 }
 
 /* nungets - pushes a string back onto the input stack */
@@ -60,6 +68,38 @@ pascal nungets(s)
   for (t = s + strlen(s) - 1;  t >= s;  nungetc(*t--))  ;
 }
 
+/* PushArg - puts back an argument of a command, as if the user typed it */
+pascal PushArg(s)
+  UCHAR *s;
+{
+  int i;
+
+  put_back(ARGEND | '\r');
+  for (i = strlen(s) - 1;  i >= 0;  i--)
+    put_back(ARGKEY | (s[i] & 0xFF));
+}
+
+/* EndArg - the one character we needed has been read, so drop the '\r' */
+pascal EndArg()
+{
+  if (bp >= 0 && (getbuf[bp] & ARGEND))
+    bp--;
+}
+
+/* DropArgs - drops the arguments above 'base' which the command did not read. */
+/*   What it, or a macro called by it, has put back lies above them and stays. */
+pascal DropArgs(base)
+  int  base;
+{
+  int i, j;
+
+  for (i = j = base + 1;  i <= bp;  i++)
+    if (!(getbuf[i] & (ARGKEY | ARGEND)))
+      getbuf[j++] = getbuf[i];
+  if (j <= bp)
+    bp = j - 1;
+}
+
 /* ngetc - this is the main routine which reads in characters */
 pascal ngetc()
 {
@@ -69,7 +109,7 @@ pascal ngetc()
 
   /* See if there are characters in the internal character buffer   */
   if (bp >= 0)
-    c = getbuf[bp--];
+    c = getbuf[bp--] & 0xFF;
 
   /* Nothing in the push-back buffer - wait till a key is pressed!  */
   else

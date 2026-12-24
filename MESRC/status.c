@@ -199,6 +199,7 @@ int pascal choice(msg)
   GetRawInput++;
   message(msg, NO);     /* print the prompting message */
   c = ngetc();          /* get a keystroke */
+  EndArg();
 #ifdef PALMER
   if (c == '\r') c = lastchoice;
 #endif
@@ -424,6 +425,9 @@ delete_it:
       *s++ = c;
     }
   } /* for */
+
+  if (num == 1 && c != '\r')
+    EndArg();
 
 bye:
   if (c == '\r' && retcode != GETARG_USEOLD && num > 1)

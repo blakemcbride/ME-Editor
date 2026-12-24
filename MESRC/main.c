@@ -104,6 +104,7 @@ editit:
    setjmp(savej);         /* in case of interrupt, return to command loop */
    do {                   /* Invoke the main command processor            */
      CLEAR_STATE(EXITING);
+     DropArgs(-1);        /* what is left of the arguments of exit()        */
      main_loop();
    } while (currentline != NULL &&
             (write_file(1, firstline) == NO ||

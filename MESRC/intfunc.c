@@ -212,6 +212,9 @@ pascal do_edfunc(funccode, nargs)
   DATUM *d;
   char nbuf[30];
   char *insstr = "";
+  extern int bp;
+  int  base = bp;
+  int  exiting = IS_STATE(EXITING);
 
 #ifdef UNIX
   CheckCommand(funccode);
@@ -230,8 +233,7 @@ pascal do_edfunc(funccode, nargs)
 	insstr = nbuf;
       else
       {
-	nungetc('\r');
-	nungets(nbuf);
+	PushArg(nbuf);
       }
     }
     else if (d->type == LONG || d->type == UNSIGNED+LONG)
@@ -241,8 +243,7 @@ pascal do_edfunc(funccode, nargs)
 	insstr = nbuf;
       else
       {
-	nungetc('\r');
-	nungets(nbuf);
+	PushArg(nbuf);
       }
     }
     else if (d->type == STRING)
@@ -251,8 +252,7 @@ pascal do_edfunc(funccode, nargs)
 	insstr = d->sval;
       else
       {
-	nungetc('\r');
-	nungets(d->sval);
+	PushArg(d->sval);
       }
     }
   }
@@ -266,7 +266,12 @@ pascal do_edfunc(funccode, nargs)
     free(insstr);
   }
   else
+  {
     FunccodeDispatch(funccode);
+    /* What exit() was given is asked for when the macro has ended */
+    if (exiting || !IS_STATE(EXITING))
+      DropArgs(base);
+  }
 
   if (RetValueSet)	/* the editor set a return value? */
   {

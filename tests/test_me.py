@@ -1364,6 +1364,29 @@ macro('command() does not run the hooks for commands', 'h() { insert("h"); }\n'
       b'oXe' + A[3:])
 macro('typed codes above 127, assigned or not', 't() { toggle_7_bit(); '
       'ungetc(134); ungetc(205); }', A, ['X'], b'\xcd\x86X' + A[3:])
+macro('chg_picknum leaves nothing behind',
+      't() { chg_picknum(3); insert(itoa(getbufnum())); }', A, ['X'], b'3Xne' + A[3:])
+macro('arguments which are not needed', 't() { chg_picknum(3, 4); gobof("abc"); '
+      'fsearch("t", "zz"); insert("|"); }', A, ['X'], b'one\n|Xwo' + A[7:])
+macro('keys put back by a called macro stay', 'u() { ungetc(\'P\'); }\n'
+      't() { domacro("u", "x"); }', A, ['X'], b'PXe' + A[3:])
+for name, code, want in (
+        ('exit("y")', 'exit("y")', b'Qne' + A[3:]),
+        ('exit("n", "y")', 'exit("n", "y")', A),
+        ('close_window("y")', 'open_window("g"); insert("G"); close_window("y"); '
+         'exit("y")', b'Qne' + A[3:]),
+        ('close_window("n", "y")', 'open_window("g"); insert("G"); '
+         'close_window("n", "y"); exit("y")', b'Qne' + A[3:])):
+    def f(d, code=code, want=want):
+        open(d + '/f', 'wb').write(A)
+        open(d + '/T', 'w').write('t() { delchar(); insert("Q"); %s; }\n'
+                                  'init() { assign_key("t", "F11"); }\n' % code)
+        subprocess.run([MACCOMP, 'T'], cwd=d, capture_output=True, timeout=10)
+        equal(Me(['-lT', 'f'], d).keys('\x1b[23~').end(), 0)
+        equal(open(d + '/f', 'rb').read(), want)
+        if 'window("' in code:
+            equal(os.path.exists(d + '/g'), 'close_window("y")' in code)
+    TESTS.append(('macro ' + name, f))
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

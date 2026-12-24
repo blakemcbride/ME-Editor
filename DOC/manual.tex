@@ -1880,6 +1880,7 @@ describe it in full. What is said here is what matters when a macro calls it.
 \item A command that would ask something takes the answers as arguments, in the order of its
   questions, and then asks nothing. Numbers and strings may both be given:
   \texttt{goline(25)} and \texttt{goline("25")} are the same.
+\item Arguments which the command does not ask for are dropped.
 \item If an answer is missing, the command waits for the user to type it, without showing the question.
 \item A single key that a command waits for can be supplied beforehand with \texttt{ungetc}.
 \item \emph{Result: moved} means 1 if the cursor moved and 0 if it could not.
@@ -1997,7 +1998,8 @@ Changes the name of the buffer.
 Splits the window and goes to the new part. \texttt{""} shows the same file.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{close\_window}{}\\\fnsig{}{exit}{}\\\fnsig{}{reedit}{}\end{tabular}}]\index{closewindow@\texttt{close\_window}}\index{exit@\texttt{exit}}\index{reedit@\texttt{reedit}}
 Close the window; close it or, if it is the only one, exit; exit and edit another file. If there are
-changes, they ask as usual. The answer can be an argument: \texttt{exit("y")}. ME exits when the macro has ended.
+changes, they ask as usual. The answers can be arguments: \texttt{exit("y")} saves, and \texttt{exit("n", "y")}
+does not, the second being for \scr{Are you sure?}. ME exits when the macro has ended.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{nextwindow}{}\\\fnsig{}{prevwindow}{}\end{tabular}}]\index{nextwindow@\texttt{nextwindow}}\index{prevwindow@\texttt{prevwindow}}
 Go to another window.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{explode\_window}{}\\\fnsig{}{unexplode\_window}{}\end{tabular}}]\index{explodewindow@\texttt{explode\_window}}\index{unexplodewindow@\texttt{unexplode\_window}}
