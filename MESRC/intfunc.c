@@ -466,7 +466,8 @@ pascal p_getstr(arglist)
   p_sprintf(arglist);
   s = pop()->sval;	/* get the string which p_sprintf() pushed */
   ShowPrompts = YES;
-  getarg(buf, s, MAXCHARS);
+  if (!getarg(buf, s, MAXCHARS))        /* cancelled: forget what was typed */
+    *buf = '\0';
   ShowPrompts = savepr;
   push(STRING, 0, buf);
 }

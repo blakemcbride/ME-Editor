@@ -1728,6 +1728,13 @@ for name in 'T', 'G':                   # one which exists, and a new one
           name, A, [], b'one\ntw|o\nthree\nfour\nfive\n')
 
 
+for keys, want in ((['abcd', '\x1b'], b'[]'), (['abcd', EXIT], b'[]'),
+                   (['\x1b'], b'[]'), (['\r'], b'[]'), (['abcd\r'], b'[abcd]')):
+    macro('get_tty_str and keys %r' % keys, 't() { string s; '
+          's = get_tty_str("q:"); insert(sprintf("[%s]", s)); }',
+          A, keys, want + A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
