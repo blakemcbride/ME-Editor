@@ -2863,6 +2863,26 @@ t() { x = 0; p = &x; if (p) insert("b"); else insert("BAD"); insert(itoa(!p)); i
   while (p) { insert("d"); p = 0; } if (p) insert("BAD"); f(&x); }""", A, [], b'b011da' + A)
 
 
+# Backwards a match at the cursor counts, whether it is plain text or a pattern
+for pat in 'three', 'thre[e]':
+    for line, col, want in ((3, 1, '1 3 1'), (3, 3, '1 3 1'), (3, 6, '1 3 1'), (3, 60, '1 3 1'), (4, 1, '1 3 1'), (2, 4, '0 2 4')):
+        macro('rsearch at the cursor, %s from %d %d' % (pat, line, col),
+              't() { int n; goline(%d); setcol(%d); n = rsearch("%s"); n = sprintf("%%d %%d %%d ", n, currlinenum(), currcol()); '
+              'gobof(); insert(n); }' % (line, col, pat), A, [], want.encode() + b' ' + A)
+for pat, col, text, want in (
+        ('three', 2, A, A.replace(b'three', b'Y')), ('thre[e]', 2, A, A.replace(b'three', b'Y')),
+        ('ab', 1, b'x\ny\nab ab\n', b'x\ny\nY ab\n'), ('ab', 4, b'x\ny\nab ab\n', b'x\ny\nY Y\n'),
+        ('aa', 9, b'x\ny\naaaaa\n', b'x\ny\naYY\n')):
+    macro('rsubst at the cursor, %s from %d in %r' % (pat, col, text),
+          't() { goline(3); setcol(%d); rsubst("%s", "Y", 0); }' % (col, pat), text, [], want)
+macro('rsubst, new text with the old in it', 't() { goeof(); goeol(); rsubst("ab", "abab", 0); }',
+      b'abab\n', [], b'abababab\n')
+macro('rsearch of a line end at the cursor',
+      't() { goline(3); goeol(); rsearch("$"); insert("1"); goline(2); goeol(); left(); rsearch("$"); insert("2"); '
+      'goline(5); setcol(60); rsearch("$"); insert("3"); }', A, [], b'one2\ntwo\nthree1\nfour\nfive3\n')
+macro('rsubst, plain text refused', 't() { goeof(); goeol(); rsubst("aa", "b", 1); }', b'aaaa\n', ['n', 'y'], b'baa\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

@@ -180,13 +180,13 @@ int pascal matchaline(line, pos, pat, dir)
   MEM_DEREF_LINE(pLine, hEndingLine = line);
   nchars = pLine->numchars;
 
-  /* If the cursor is in free space, or we're searching backwards and the  */
-  /*   cursor is just past the last char, then move the cursor to eol - 1. */
-  /*   Forwards there is nothing behind it, so go on in the next line.     */
+  /* If the cursor is in free space, then backwards the end of the line is */
+  /*   the first place to look at, where a '$' matches. Forwards there is  */
+  /*   nothing behind it, so go on in the next line.                       */
   if (dir && pos > nchars)
     pos = ERR;
-  else if (pos && !dir && pos >= nchars)
-    pos = nchars - 1;
+  else if (!dir && pos > nchars)
+    pos = nchars;
 
 #ifdef VM
   MEM_DEREF(pText, pLine->text);
@@ -318,7 +318,14 @@ int pascal match_one_line(lin, col, endcol, pat, dir)
     if (dir)
       match = strndx(start, slen, pat, plen);
     else
-      match = strrndx(start, col+1, pat+plen-1, plen);
+    {
+      /* As with a pattern, the match may begin at the cursor or before it, but */
+      /*   must not go into text which was already put in                       */
+      int  end = col + min(plen, slen);
+      if (MatchLimit != ERR && end > MatchLimit)
+        end = MatchLimit;
+      match = strrndx(lin + end - 1, end, pat+plen-1, plen);
+    }
     if (!match)
       return ERR;
     matchcol = match - lin;
@@ -2156,7 +2163,11 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
             bApproveGlobal = TRUE;
           }
           else if (c != 'y') /* we don't want to substitute this occurence */
+          {
+            if (!dir && !PatHasMetachars)
+              MatchLimit = col;         /* nor any text which is in it */
             goto a;
+          }
         }
       } /* if (approval) */
 
