@@ -408,7 +408,9 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
       char *s, name[2*MAXCHARS + 40];
       s = buf + strlen(buf);
       *s++ = '.';                       /* append the "." */
-      c = get_alpha_token(s);           /* get the member name */
+      if (s >= buf + MAXCHARS)
+        execerror("the name is too long", NULL);
+      c = get_name(s, (int) (buf + MAXCHARS - s));    /* get the member name */
       nungetc(c);
       
       sprintf(name, "%s is not in a struct", buf);
@@ -544,13 +546,23 @@ get_token(buf)
 get_alpha_token(buf)
   char *buf;
 {
+  return get_name(buf, MAXCHARS);
+}
+
+/* get_name - reads a name into buf, which has room for 'size' characters */
+get_name(buf, size)
+  char *buf;
+  int  size;
+{
   register char *s, *limit;
   register int  c;
 
   nungetc(eat_whitespace());
 
-  limit = buf + MAXCHARS - 1;
-  for (s = buf;  s < limit && (c=ngetc()) != EOF && iscsym(c);  *s++ = c) ;
+  limit = buf + size - 1;
+  for (s = buf;  (c=ngetc()) != EOF && iscsym(c);  *s++ = c)
+    if (s >= limit)
+      execerror("the name is too long", NULL);
   *s = '\0';
 
   if (c == EOF)

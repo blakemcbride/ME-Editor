@@ -2628,6 +2628,16 @@ for name, src, keys, want in (
 init_macro('option in', 'change_option("in", 1);', ['X'], b'X' + A)
 
 
+# The names of a struct and its member share a buffer of 1024 characters
+for a, b, ok in (600, 600, 0), (1023, 1, 0), (1022, 1, 0), (1021, 2, 0), (1021, 1, 1), (511, 511, 1), (1, 1021, 1):
+    source = 'struct %s {\n  int %s;\n};\nt()\n{\n  %s.%s = 1;\n}\n' % (('s' * a, 'm' * b) * 2)
+    if ok:
+        compiler('struct and member name, %d and %d' % (a, b), source, 'The compiled macro is in file T.exm', 0)
+    else:
+        compiler('struct and member name, %d and %d' % (a, b), source, 'T(6) : the name is too long', 1)
+compiler('name of 1024 characters', 't()\n{\n  int %s;\n}\n' % ('k' * 1024), 'T(3) : the name is too long', 1)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
