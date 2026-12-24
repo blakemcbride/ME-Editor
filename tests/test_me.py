@@ -2112,6 +2112,13 @@ macro('hook for a typed character deletes the buffer',
       't() { int b; b = currbuf(); setcurrbuf(create_buffer("g")); add_hook(0, "hk");'
       ' insert("ab"); delete_hook(0); show_buffer(b); }', A, [], b'b' + A)          # the b is typed in f
 
+macro('address of an array is assigned',
+      'int a[4];\nt() { int i; for (i = 1; i <= 4; i++) a[i] = 0x41414141; p = &a; '
+      'q = p = &a; insert(itoa(q == p)); insert(itoa(q == &a)); }', A, [], b'11' + A)
+macro('address of an array is no text',
+      'int a[4];\nt() { a[1] = 0x41414141; q = p = &a; insert("x"); insert(q); }',
+      A, [' '], b'x' + A, 'Only a C function can be given an address')
+
 
 def main():
     words = sys.argv[1:]

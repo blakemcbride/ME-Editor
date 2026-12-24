@@ -815,8 +815,10 @@ DATUM *pascal express(p)
                     push(UNSIGNED+LONG, 0, (char *) sym->u.ulval);
                   else if (sym->type == LVAR)
                     push(LONG, 0, (char *) sym->u.lval);
-                  else if (sym->type == SVAR || sym->type == ADDR)
+                  else if (sym->type == SVAR)
                     push(STRING, 0, sym->u.sval);
+                  else if (sym->type == ADDR)   /* maybe not of a string */
+                    push(ADDR, 0, sym->u.sval);
                   break;
       case ASSIGN_NARRAY :
       case ASSIGN_SARRAY :
