@@ -81,6 +81,9 @@ BETTER_THAN_DOS = {
     # In DOS '^' does not match an empty line, though '$' does
     'fsubst("^", "> ", 0);': '[1,1,7]' + ''.join(
         '> %s\n' % s for s in ('one\ntwo\n' + R).split('\n')[:-1]),
+    'fsubst(" *", "_", 0);':        # the same for what can match nothing
+        '[1,1,7]_one\n_two\n_three_words_here\n_four_fourteen_(x_(y)_z)\n_\n'
+        '_five\tand\ttabs\n_last_line\n',
     # In DOS the cursor goes to a column of the last line which was searched
     'goline(7); rsubst("t", "T", 0);':
         ('one\ntwo\n' + R).replace('t', 'T').replace('last', '[7,1,7]last')
@@ -2272,6 +2275,16 @@ sample('no pattern leaves the cursor alone', 'SRCHLIST', S, [DOWN, '\x13', ENTER
        S.replace(b'two', b'Xwo', 1))
 sample('Esc goes back', 'SRCHLIST', S, [DOWN, '\x13', 'tw\r', ENTER, '\x1b', 'X'],
        S.replace(b'two', b'Xwo', 1))
+
+search_strings('nothing in an empty line', (
+    ('', 'x*', 0), ('', '{ab|c*}', 0), ('', 'x+', -1), ('', '?', -1), ('ab', 'x*', 0)))
+for name, call, want in (
+        ('forward', 'fsubst("x*", "-", 0)', b'-one\n-\n-\n-two\n'),
+        ('backward', 'goline(4); rsubst("x+|^$", "-", 0)', b'one\n-\n-\ntwo\n'),
+        ('by nothing', 'fsubst("x*", "", 0)', b'one\n\n\ntwo\n'),
+        ('by two lines', 'fsubst("x*", "a\\nb", 0)', b'a\nbone\na\nb\na\nb\na\nbtwo\n')):
+    macro('replaces nothing in an empty line, ' + name, 't() { %s; }' % call,
+          b'one\n\n\ntwo\n', [], want)
 
 
 def main():
