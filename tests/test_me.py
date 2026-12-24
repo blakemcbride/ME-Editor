@@ -922,6 +922,15 @@ edit('ignoring case no longer', H,
 edit('ignoring case after Esc', H,
      [CASE, ' ', SEARCH, 'HELLO\r', UP, SEARCH, '\x1b', SEARCH, '\r', 'X'],
      b'xx\nXello\nhello hEllO\nend\n')
+for pat, sub, text, want in (
+        ('b*', '-', b'abc\n', b'-a-c\n'), ('^', '> ', b'ab\n\nc\n', b'> ab\n\n> c\n'),
+        ('^', '', b'ab\nc\n', b'ab\nc\n'), ('b*', '', b'abbc\n', b'ac\n'),
+        ('b', 'bb', b'abbc\n', b'abbbbc\n'), ('$', ';', b'ab\nc\n', b'ab;\nc;\n')):
+    # Each one approved, and all at once, must give the same
+    edit('replacing an empty match, %s by "%s"' % (pat, sub), text,
+         [SUBST, pat + '\r', sub + '\r', 'y', 'y', 'y'], want)
+    edit('replacing all empty matches, %s by "%s"' % (pat, sub), text,
+         [SUBST, pat + '\r', sub + '\r', 'n'], want)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

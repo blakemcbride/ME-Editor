@@ -1148,6 +1148,7 @@ int pascal filset(lin, set)
 /**********************************************************************/
 
 int nNumReplaced = 0;
+static int LastSubstEnd = ERR;  /* where the last approved change ended */
 
 
 pascal SubstForward()
@@ -1241,6 +1242,8 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
 
   UndoGoto(CurrBuffer, currlinenum, linecol(currentline, pos));
 
+  LastSubstEnd = ERR;
+
   for (;;)
   {
     /* Try and search-and-substitute on line P starting at index POS.*/
@@ -1271,6 +1274,7 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
         message(SearchingMsg, YES);
       }
       CurrBuffer->buf_modified = YES;
+      LastSubstEnd = (dir) ? pos : ERR;
       if (!dir)  pos--; /* if subbing backwards, move back a column */
       else if (PatHasMetachars && pat[0] == '$' && !pat[1])
         pos = ERR;      /* there is only one end on each line       */
@@ -1295,6 +1299,7 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
       MEM_DEREF_LINE(p, hLine);
 #endif /* VM */
       pos = (dir) ? 0 : p->numchars - 1;
+      LastSubstEnd = ERR;
     }
 
     oldpos = pos;
@@ -1369,7 +1374,8 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
   if (col < 0)          /* guard against a negative starting position */
     return ERR;
 
-  lastendcol = -1;
+  /* An empty match right after the last change must not be changed again */
+  lastendcol = LastSubstEnd;
   bDidSub = FALSE;
 
   if (!bSubstHasMetas)
