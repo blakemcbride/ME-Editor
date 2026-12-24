@@ -2252,6 +2252,22 @@ for n in 1, 3:
     shows('last of %d functions' % n, 'CTAGS', ['\x14', ENTER] + [DOWN] * (n - 1) + [ENTER],
           'found it', {'TAGS': tags, 'g': b'x\nfun%d()\nfound it\n' % (n - 1)})
 
+for name, bakdir, file, want in (
+        ('to BAKDIR', '/b', 'f.c', '/b/f.BAK'), ('to BAKDIR with a slash', '/b/', 'f.c', '/b/f.BAK'),
+        ('from another directory', '/b', 's.d/f.c', '/b/f.BAK'),
+        ('of a file without an extension', '/b', 's.d/f', '/b/f.BAK'),
+        ('without BAKDIR', None, 'f.c', '/f.BAK')):
+    @test('macro sample EXIT, copy ' + name)
+    def _(d, bakdir=bakdir, file=file, want=want):
+        os.mkdir(d + '/b')
+        os.mkdir(d + '/s.d')
+        open(d + '/' + file, 'wb').write(A)
+        m = Me(['-l' + ROOT + '/build/macros/EXIT', file], d,
+               env={'BAKDIR': d + bakdir} if bakdir else {})
+        equal(m.keys('X').save(), 0)
+        equal(open(d + want, 'rb').read(), b'X' + A[1:])
+        equal([n for n in os.listdir(d) if '\\' in n], [])
+
 
 def main():
     words = sys.argv[1:]

@@ -17,25 +17,37 @@ backup()
 {
   string dir;
   string file;
+  string name, sep;
   int posn;
 
   dir = getenv("BAKDIR");	/* Get the directory for .BAK files */
 
   /*
-   * If the directory does not end with a \ , add it on to the directory 
+   * If the directory does not end with a \ (or a / on Unix), add it on to
+   * the directory. Without a BAKDIR, the current directory is used.
    */
-  if ((posn = search_string(dir, "\\$")) <= 0)
-    dir = strcat(dir, "\\");
+  sep = "\\";
+  if (get_os() == "UNIX")
+    sep = "/";
+  if (dir != "" && substr(dir, strlen(dir), 1) != sep)
+    dir = strcat(dir, sep);
+
+  /*
+   * The file may be in another directory
+   */
+  name = filename();
+  while ((posn = index(name, sep)) > 0)
+    name = substr(name, posn + 1, strlen(name));
 
   /*
    * If the filename has an extension, alter it to .BAK 
    */
-  posn = index(filename(), ".");
+  posn = index(name, ".");
 
-  if (posn > 0)
-    file = strcat(substr(filename(), 1, posn - 1), ".BAK");
+  if (posn > 1)
+    file = strcat(substr(name, 1, posn - 1), ".BAK");
   else
-    file = strcat(filename(), ".BAK");
+    file = strcat(name, ".BAK");
 
   /*
    * Create the full filename including path 
