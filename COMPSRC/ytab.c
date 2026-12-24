@@ -213,6 +213,14 @@ no_array(sym)
 }
 
 
+/* need_first - a list may be empty, but not in front of a comma */
+need_first(n)
+  int n;                /* how many there are before the comma */
+{
+  if (n == 0)
+    execerror("there is nothing in front of the first comma", NULL);
+}
+
 setup_call()
 {
   if (++funclevel >= MAXFUNCLEVEL)
@@ -1302,7 +1310,7 @@ case 5:{
           } break;
 case 6:{ nparams = 0; } break;
 case 7:{ nparams = 1; add_param(yypvt[-0]); } break;
-case 8:{ nparams++;   add_param(yypvt[-0]); } break;
+case 8:{ need_first(nparams);  nparams++;  add_param(yypvt[-0]); } break;
 case 9:{ GlobalsOn = 1; } break;
 case 10:{ GlobalsOn = 0; } break;
 case 13:{ yyval = yypvt[-1];  declare(yypvt[-0], yypvt[-1], 0, NO); } break;
@@ -1457,7 +1465,7 @@ case 67:{ yyval = Prog_sp;      } break;
 case 68:{ code(STOP);  yyval = Prog_sp; } break;
 case 69:{ yyval = code(CLRSTACK); } break;
 case 71:{ numargs[funclevel] = 1; } break;
-case 72:{ numargs[funclevel]++;   } break;
+case 72:{ need_first(numargs[funclevel]);  numargs[funclevel]++; } break;
 case 73:{ yyval = Prog_sp; } break;
 case 74:{ yyval = yypvt[-0];      } break;
 case 75:{ yyval = yypvt[-0]; } break;

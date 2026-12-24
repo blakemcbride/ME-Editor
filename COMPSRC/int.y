@@ -96,7 +96,7 @@ initdef : {
 
 paramlist:                    { nparams = 0; }
         | NVAR                { nparams = 1; add_param($1); }
-        | paramlist ',' NVAR  { nparams++;   add_param($3); }
+        | paramlist ',' NVAR  { need_first(nparams);  nparams++;  add_param($3); }
         ;
 
 /*---------------------------------------------------------------------------*/
@@ -405,7 +405,7 @@ $clr    :   { $$ = code(CLRSTACK); }
 
 exprlist:
         | expr               { numargs[funclevel] = 1; }
-        | exprlist ',' expr  { numargs[funclevel]++;   }
+        | exprlist ',' expr  { need_first(numargs[funclevel]);  numargs[funclevel]++; }
         ;
 
 expro   : /* empty */     { $$ = Prog_sp; }
@@ -610,6 +610,14 @@ no_array(sym)
   }
 }
 
+
+/* need_first - a list may be empty, but not in front of a comma */
+need_first(n)
+  int n;                /* how many there are before the comma */
+{
+  if (n == 0)
+    execerror("there is nothing in front of the first comma", NULL);
+}
 
 setup_call()
 {

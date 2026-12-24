@@ -2783,6 +2783,15 @@ macro('define with a comment before the name', '#define /* a */ FOO 5\n#define/*
       A, [], b'11' + A)
 
 
+for name, source in (
+        ('call', 't()\n{\n  g(,1); }\n'), ('built-in function', 't()\n{\n  setcol(,1); }\n'),
+        ('command', 't()\n{\n  fsubst(, "a", 0); }\n'), ('call in a call', 't()\n{\n  g(1, g(,1)); }\n'),
+        ('parameter', '\n\ng(,a) { }\n')):
+    compiler('nothing before a comma, ' + name, source, 'T(3) : there is nothing in front of the first comma', 1)
+macro('calls with and without arguments',
+      'int n;\nz() { return 4; }\ng(a, b) { return a * 10 + b; }\nt() { insert(itoa(g(z(), g(z(), z())))); }', A, [], b'84' + A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
