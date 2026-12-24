@@ -78,6 +78,10 @@ BETTER_THAN_DOS = {
         'one\ntwo\n' + R.replace('four ', 'four |[4,7,7]'),
     'goline(2); command(187); down(); command(187); command(136); '
     'command(136); insert("|");': 'one\n|[2,2,7]two\n' + R,
+    # In DOS the cursor goes to a column of the last line which was searched
+    'goline(7); rsubst("t", "T", 0);':
+        ('one\ntwo\n' + R).replace('t', 'T').replace('last', '[7,1,7]last')
+                          .replace('lasT', '[7,1,7]last'),
     # In DOS the tab stops stay where they were
     'change_option("ta", 4); goline(6); goeol(); insert(itoa(currcol()));':
         'one\ntwo\n' + R.replace('tabs', 'tabs17[6,19,7]')}
@@ -1582,7 +1586,7 @@ for pat, new, before, after in (
 edit('key substitute backward, asking', b'aaaa\n',
      [END, SH_F6, 'a+\r', '&&\r', 'y', 'y', 'n', 'y', 'y'], b'aaaaaaaa\n')
 edit('key substitute backward, search afterward', b'aab\nabab\n',
-     [DOWN, END, SH_F6, 'b\r', 'c\r', 'n', SEARCH, 'c\r', INS, 'X'],
+     [DOWN, END, SH_F6, 'b\r', 'c\r', 'n', HOME, SEARCH, 'c\r', INS, 'X'],
      b'aac\naXcac\n')
 
 
@@ -1814,6 +1818,21 @@ for pat, new, text, want in (
 for pat in '\\(a{b\\)}', '{\\(a}\\)', '{a|\\1}\\(b\\)', '{\\(a\\)|\\1}', '\\(a\\1\\)':
     edit('group inside braces, illegal %s' % pat, b'ab\n',
          [SUBST, pat + '\r', ' ', 'X'], b'Xb\n')
+
+
+for name, body, want in (
+        ('fsubst', 'goline(2); setcol(3); fsubst("a", "bb", 0);', b'xa\nya|bb\n\nzbb\n'),
+        ('rsubst', 'goline(2); setcol(3); rsubst("a", "b", 0);', b'xb\nyb|b\n\nza\n'),
+        ('fsubst with \\c', 'goline(2); setcol(3); fsubst("z\\\\ca", "q", 0);',
+         b'xa\nya|a\n\nq\n'),
+        ('fsubst of nothing', 'goline(2); setcol(3); fsubst("k", "q", 0);',
+         b'xa\nya|a\n\nza\n'),
+        ('fsubst, line now short', 'goline(2); setcol(4); fsubst("$", "", 0); '
+         'rsubst("a", "", 0);', b'x\ny|\n\nza\n')):
+    macro('cursor stays, ' + name, 't() { %s insert("|"); }' % body,
+          b'xa\nyaa\n\nza\n', [], want)
+edit('cursor stays where g was pressed', b'xa\nyaa\n\nza\n',
+     [SUBST, 'a\r', 'b\r', 'y', 'y', 'g', INS, '|'], b'xb\ny|bb\n\nzb\n')
 
 
 def main():

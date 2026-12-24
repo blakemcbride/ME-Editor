@@ -1426,7 +1426,6 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
 {
   LINE *p;
   LINENUMBER  savecln = currlinenum;
-  int oldpos = 0;
   int  delta = (dir) ? 1 : -1;
   char *pText;
 
@@ -1503,17 +1502,16 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
       pos = (dir) ? 0 : p->numchars - 1;
       LastSubstEnd = MatchLimit = ERR;
     }
-
-    oldpos = pos;
   } /* for (;;) */
 
   MatchLimit = ERR;                 /* searches have no limit */
 
-  if (!approval && oldpos != ERR)   /* Global sub should leave column alone */
-    scr_col = linecol(currentline, oldpos);
   RESTORE_CURSOR;
-  if (!approval)
+  if (!approval)                    /* Global sub leaves the cursor alone,  */
+  {                                 /*   and so does a \c in the pattern    */
+    MatchedCursorPos = ERR;
     matchprint(lineidx(currentline, scr_col), NO);
+  }
 }
 
 
