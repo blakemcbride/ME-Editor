@@ -172,7 +172,13 @@ pascal Backspace()
   {
     if (scr_col > 1) {
       left();
-      DeleteChar();                                    /* and delete it    */
+#ifdef PALMER
+      if (!infreespace(currentline, scr_col))  /* else nothing was there */
+#else
+      MEM_DEREF_LINE(LINE *pCL, currentline);
+      if (scr_col <= pCL->numchars)
+#endif
+        DeleteChar();                                  /* and delete it    */
     }
     else           /* if cursor at left margin, join line to previous line */
     {

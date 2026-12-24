@@ -2069,6 +2069,16 @@ for command in 'delline', 'cut', 'cut_append':
 macro('count beyond the end, the pick buffer',
       't() { setcount(99); delline(); undo(); }', A, [], A + b'\n')
 
+for name, line, keys, want in (
+        ('', b'if (x)', [END, RIGHT, RIGHT, RIGHT, BS, 'X'], b'if (x)  X'),
+        ('up to the text', b'if (x)', [END, RIGHT, RIGHT, BS, BS, BS, 'X'], b'if (xX'),
+        ('behind a tab', b'a\t', [END, RIGHT, RIGHT, BS, BS, 'X'], b'a\tX'),
+        ('empty line', b'', [RIGHT, RIGHT, BS, 'X'], b' X'),
+        ('and undo', b'if (x)', [END, RIGHT, BS, BS, UNDO], b'if (x)')):
+    edit('backspace in free space ' + name, line + b'\nfoo();\n', keys, want + b'\nfoo();\n')
+macro('backspace in free space', 't() { setcol(10); backspace(); insert(itoa(currcol())); }',
+      A, [], b'one     9' + A[3:])
+
 
 def main():
     words = sys.argv[1:]
