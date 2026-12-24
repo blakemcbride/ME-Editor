@@ -2161,10 +2161,12 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
       {                                /* return after the first substitue.*/
         return (dir) ? col + iSubstLen : col;
       }
-    } /* endif (lastendcol != endcol) */
 
-    /* Record the 0-based index of the new position to start at */
-    lastendcol = endcol = col + iSubstLen;
+      /* Record the 0-based index of the new position to start at */
+      lastendcol = endcol = col + iSubstLen;
+    } /* endif (lastendcol != endcol) */
+    else        /* pass over this empty match, and one at the next character */
+      lastendcol = endcol + 1;
 a:
     if (!dir)           /* the text before this match comes next */
     {

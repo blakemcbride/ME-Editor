@@ -2534,6 +2534,21 @@ for name, body, text, keys, want in (
     macro('home and bottom, ' + name, 'int n;\nt() { %s}' % body, text, keys, want)
 
 
+# What can match nothing must not hide the matches behind it
+for pat, text, new, want in (
+        ('x*', 'abxxcxx', 'L', 'LabLcL'), ('x*', 'abxxcxx', 'LONG', 'LONGabLONGcLONG'),
+        ('b*', 'aaabaaab', '12345', '12345aaa12345aaa12345'),
+        ('{ab}*', 'cabcabab', '<&>', '<>c<ab>c<abab>'), ('x*', 'xxabxx', 'LONG', 'LONGabLONG'),
+        ('x*', 'xxabxx', 'a\\\\nb', 'a\nbaba\nb')):
+    macro('fsubst of what can match nothing, %s in %s by %d' % (pat, text, len(new)),
+          't() { fsubst("%s", "%s", 0); }' % (pat, new), text.encode() + b'\n', [],
+          want.encode() + b'\n')
+for answers, want in (('yyy', b'LONGabLONGcLONG\n'), ('nnyy', b'abLONGcLONG\n'), ('yg', b'LONGabLONGcLONG\n'),
+                      ('ynny', b'LONGabxxcLONG\n')):
+    edit('replaces what can match nothing if asked, ' + answers, b'abxxcxx\n',
+         [SUBST, 'x*\r', 'LONG\r', 'y'] + list(answers), want)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
