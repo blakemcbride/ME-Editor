@@ -62,7 +62,15 @@ expand_abbrev()
 
   /* back up and extract the abbrev from the text */
   origcol = currcol();
+  origrow = currlinenum();
   prevword();
+  if (origrow != currlinenum())         /* there is no word before it */
+  {
+    goline(origrow);
+    setcol(origcol);
+    bell();
+    return;
+  }
   startcol = currcol();
   
   abbrev = substr(currline(), startcol, origcol - startcol);
@@ -70,7 +78,9 @@ expand_abbrev()
   
   if (i)                /* it was found */
   {
-    delword();          /* get rid of the abbrev */
+    setcount(strlen(abbrev));
+    delchar();          /* get rid of the abbrev, but not of a blank */
+    setcount(1);
     insert(substr(Abbrevs[i], index(Abbrevs[i], " ")+1, 100));
   }
   else                  /* abbrev not found */
@@ -134,7 +144,7 @@ delete_abbrev()
   }
   else                          /* The abbrev was found */
   {
-    while (i < NumAbbrevs)
+    for (  ;  i < NumAbbrevs;  i++)
       Abbrevs[i] = Abbrevs[i+1];
     NumAbbrevs--;
     get_tty_str("The abbrev was deleted");
@@ -197,17 +207,26 @@ write_abbrev()
     fname = strcat(fname, ".ABV");
 
   setcurrbuf(abuf = create_buffer(fname));      /* create/load the buffer */
-  if (currline() != "")                         /* a new buffer? */
+  if (currline() != "" || lastlinenum() > 1)    /* not a new buffer? */
   {
     message("Overwrite the existing abbrev file? (y/N)");
     if ((c = get_tty_char()) != 'y' && c != 'Y')
+    {
+      delete_buffer(abuf);
+      setcurrbuf(oldbuf);
       return;
+    }
+    gobof();                    /* the new list replaces the old one */
+    setcount(lastlinenum());
+    delline();
+    setcount(1);
   }
 
   for (i = 1;  i <= NumAbbrevs;  i++)
   {
+    if (i > 1)
+      insert("\n");
     insert(Abbrevs[i]);
-    insert("\n");
   }
 
   writefile(fname);

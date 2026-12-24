@@ -27,10 +27,22 @@
     
     Please note that items enclosed by square brackets are optional. In this
     case, the subpopup definition after a menubar item is optional. Also,
-    the function to invoke after an item is chosed is optional. Look at the
-    accompanying file MENUBAR.MNU for an actual menubar definition. The
+    the function to invoke after an item is chosed is optional. The
     menubar definition starts with first line with the word MENUBAR starting 
     at column 1. 
+
+    CTRL-B reads the file menubar.mnu, which could look like this :
+
+    MENUBAR main COLOR 7
+    {
+      Go
+      MENU
+      {
+        Top     ->gobof
+        Bottom  ->goeof
+      }
+      Undo ->undo
+    }
     
     (C) Copyright 1988   Marc Adler/Magma Systems    All Rights Reserved
 */
@@ -61,6 +73,7 @@ int debug;
 int MenubarWindow;
 int    MenuBuf[MAXMENUBARITEMS];
 string MenuNames[MAXMENUBARITEMS];
+string MenuFuncs[MAXMENUBARITEMS];      /* used for items without a submenu */
 int    PopupWindow[MAXMENUBARITEMS];
 int NumMenus;
 string MenubarText;
@@ -177,8 +190,11 @@ MenuParse()
   /*
     The cursor is either at the COLOR or the name of the first item
   */
-  if ((s = get_token()) == "COLOR")
+  if (index(currline(), "MENUBAR") == 1 && index(currline(), " COLOR ") > 0)
+  {
+    get_token();
     MenuColor = get_int_token();
+  }
   else
     MenuColor = 07;
 
@@ -189,11 +205,16 @@ MenuParse()
   {
     /* The token should be the name of the popup */
     go_past_func = index(currline(), "->");
+    if (go_past_func)
+      func = ltrim(substr(currline(), go_past_func+2, 100));
+    else
+      func = "";
 
     if ((mname = get_token()) == "" || mname == "}")
       break;
     /* After this, the token ptr should be at the first item of the popup */
     MenuNames[NumMenus] = mname;
+    MenuFuncs[NumMenus] = func;
 
     if (go_past_func)
     {
@@ -262,6 +283,12 @@ MenuParse()
   gobof();
   insert(MenubarText);  insert("\n");
   gobol();
+
+  /* These buffers are not to be saved when the user leaves the editor */
+  set_buffer_modified(old_buf, 0);
+  for (i = 1;  i < NumMenus;  i++)
+    if (MenuBuf[i])
+      set_buffer_modified(MenuBuf[i], 0);
     
   /* Success!!! */
   return 1;
@@ -322,7 +349,13 @@ do_it:
     DrawBox(0, 0, 2, 79, MenuColor);
   }
   else
+  {
     c = get_tty_char();
+    if (c == '\r' && MenuFuncs[CurrMenuItem] != "")
+      RunFunction(MenuFuncs[CurrMenuItem]);
+    if (c == '\r' || c == ESC)
+      return;
+  }
 
   if (c != '\r' && c != ESC)
   {
@@ -373,19 +406,7 @@ do_it:
     cln = currlinenum();
 
     if ((i = index(currline(), "->")) > 0)
-    {
-      macname = substr(currline(), i+2, 100);
-      /*
-        If we want to perform the macro on the original file we
-        were editing, then we must switch back to the old buffer.
-      */
-      menubuf = currbuf();
-      show_buffer(OriginalFileBufID);
-      setprompt(2);
-      domacro(macname);
-      setprompt(0);
-      setcurrbuf(menubuf);
-    }
+      RunFunction(substr(currline(), i+2, 100));
 
     if (debug)
       get_tty_str("After indirect call - before DrawBox");
@@ -398,6 +419,24 @@ do_it:
   return c;
 }
 
+
+/*
+  RunFunction() - performs the function of the chosen item
+*/
+RunFunction(macname)
+  string macname;
+{
+  /*
+    If we want to perform the macro on the original file we
+    were editing, then we must switch back to the old buffer.
+  */
+  menubuf = currbuf();
+  show_buffer(OriginalFileBufID);
+  setprompt(2);
+  domacro(macname);
+  setprompt(0);
+  setcurrbuf(menubuf);
+}
 
 
 /*

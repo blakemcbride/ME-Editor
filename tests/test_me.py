@@ -2379,6 +2379,56 @@ macro('save_position is not a bookmark',
       't() { goline(4); save_position(); goline(1); goline("a"); insert("1"); }',
       A, [], b'1' + A)
 
+def sample_files(name, macros, text, keys, files, want):
+    """As sample(), with other files, of which some are compared at the end"""
+    @test('macro sample %s, %s' % (macros, name))
+    def _(d):
+        for n, s in dict(files, f=text).items():
+            open(d + '/' + n, 'wb').write(s)
+        m = Me(['-l' + ROOT + '/build/macros/' + macros, 'f'], d)
+        equal(m.keys(*keys).save(), 0)
+        equal({n: open(d + '/' + n, 'rb').read() for n in want}, want)
+
+
+ABV = {'l.ABV': b'fo the foo\nba a bar\nzz last\n'}
+for name, macros, text, keys, want in (
+        ('keeps the blank', 'ABBREV', b'\n', ['l\r', '\r', INS, 'fo', ' ', 'ba', ' ', 'q', ' '],
+         {'f': b'the foo a bar q \n'}),
+        ('no file', 'ABBREV', b'two words here\n', ['\r', INS, 'two', ' '],
+         {'f': b'two two words here\n'}),
+        ('Alt-I without a file', 'ABBREV', b'q\n', ['\r', alt('i'), '\r', INS, 'x'],
+         {'f': b'xq\n'}),
+        ('Alt-I asks for the file', 'ABBREV', b'q\n',
+         ['\r', alt('i'), 'n\r', '\r', 'ab\r', 'xyz\r', INS, 'ab', ' ', alt('p'), 'write_abbrev\r'],
+         {'f': b'xyz q\n', 'n.ABV': b'ab xyz\n'}),
+        ('writes nothing without a file', 'ABBREV', b'q\n',
+         ['\r', INS, 'x', alt('p'), 'write_abbrev\r', '\r'], {'f': b'xq\n'}),
+        ('keeps the blank', 'ABBREV2', b'fo word\n',
+         [alt('a'), 'l\r', '\r', RIGHT, RIGHT, alt('e'), INS, '!'], {'f': b'the foo! word\n'}),
+        ('nothing before the cursor', 'ABBREV2', b'zz\nfo\n',
+         [alt('a'), 'l\r', '\r', DOWN, alt('e'), INS, '!'], {'f': b'zz\n!fo\n'}),
+        ('deletes the first', 'ABBREV2', b'q\n',
+         [alt('a'), 'l\r', '\r', alt('p'), 'delete_abbrev\r', 'fo\r', '\r',
+          alt('p'), 'write_abbrev\r', 'y', INS, 'X'],
+         {'f': b'Xq\n', 'l.ABV': b'ba a bar\nzz last\n'}),
+        ('does not write', 'ABBREV2', b'q\n',
+         [alt('a'), 'l\r', '\r', alt('p'), 'write_abbrev\r', 'n', INS, 'X'],
+         dict(ABV, f=b'Xq\n'))):
+    sample_files(name, macros, text, keys, ABV, want)
+
+for color in '', ' COLOR 7':
+    MNU = {'menubar.mnu': ('a comment\nMENUBAR main%s\n{\n  File\n  MENU\n  {\n    Top ->gobof\n'
+                           '    Last ->goeof\n  }\n  Bottom ->goeof\n  Help\n  MENU\n  {\n'
+                           '    Line ->insline\n  }\n  Plain\n}\n' % color).encode()}
+    for name, keys, want in (
+            ('Enter on an item without a submenu', [RIGHT, ENTER], b'one\ntwoX\n'),
+            ('Esc on an item without a submenu', [RIGHT, '\x1b'], b'Xone\ntwo\n'),
+            ('an item without a function', [RIGHT, RIGHT, RIGHT, ENTER], b'Xone\ntwo\n'),
+            ('an item of a submenu', [DOWN, ENTER], b'one\ntwoX\n'),
+            ('used twice', [RIGHT, ENTER, '\x02', ENTER], b'Xone\ntwo\n')):
+        sample_files(name + color, 'MENUBAR', b'one\ntwo\n', ['\x02'] + keys + [INS, 'X'],
+                     MNU, dict(MNU, f=want))
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

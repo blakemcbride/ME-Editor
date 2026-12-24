@@ -71,8 +71,11 @@ expand_abbrev()
   
   if (defn != "")       /* it was found */
   {
-    delword();          /* get rid of the abbrev */
+    setcount(strlen(abbrev));
+    delchar();          /* get rid of the abbrev, but not of the blank */
+    setcount(1);
     insert(defn);       /* and replace it with the expansion */
+    right();            /* go behind the blank */
   }
   else                  /* abbrev not found */
   {
@@ -87,6 +90,10 @@ expand_abbrev()
 search_abbrev(candidate)
   string candidate;
 {
+  CurrAbbrevLine = 0;
+  if (CurrAbbrevBuf == 0)       /* no abbrev file has been loaded */
+    return "";
+
   /* Go to the start of the abbrev buffer */
   oldbuf = currbuf();
   setcurrbuf(CurrAbbrevBuf);
@@ -114,6 +121,11 @@ insert_abbrev()
 {
   string abbrev, defn;
   
+  if (CurrAbbrevBuf == 0)       /* there must be a buffer to put it into */
+    load_abbrev();
+  if (CurrAbbrevBuf == 0)
+    return;
+
   if ((abbrev = get_tty_str("Abbrev to insert : ")) == "")
     return;
 
@@ -188,7 +200,9 @@ load_abbrev()
 
   oldbuf = currbuf();                /* save the current buffer id      */
 
-  setcurrbuf(abuf = create_buffer(fname));      /* create/load the buffer */
+  if ((abuf = create_buffer(fname)) == 0)       /* create/load the buffer */
+    return;                                     /* it can't be read */
+  setcurrbuf(abuf);
   if (currline() == "")                         /* a new buffer? */
     get_tty_str("New abbrev buffer");
   else
@@ -203,6 +217,12 @@ load_abbrev()
 write_abbrev()
 {
   string fname;
+
+  if (CurrAbbrevBuf == 0)
+  {
+    get_tty_str("There are no abbrevs defined");
+    return;
+  }
 
   oldbuf = currbuf();
 
