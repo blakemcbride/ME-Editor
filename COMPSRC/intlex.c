@@ -253,13 +253,38 @@ start:
     if (!strcmp(buf, "define"))
     {
       char expansion[MAXCHARS];
+      int  c2, quote = 0;       /* the quote of the string we are in */
 
       nungetc(get_alpha_token(buf));     /* get the macro token */
       /* and the expansion, which may be empty but is on the same line */
       while ((c = ngetc()) != '\n' && c != EOF && isspace(c))  ;
       for (p = expansion;  c != '\n' && c != EOF;  c = ngetc())
+      {
+        /* A comment counts as a blank. It may end on a later line. */
+        if (c == '/' && !quote)
+        {
+          if ((c2 = ngetc()) == '*')
+          {
+            eat_comment();
+            c = ' ';
+          }
+          else
+            nungetc(c2);
+        }
+        else if (quote && c == '\\')      /* the next one is no quote */
+        {
+          if (p < expansion + MAXCHARS - 1)
+            *p++ = c;
+          if ((c = ngetc()) == '\n' || c == EOF)
+            break;
+        }
+        else if (c == quote)
+          quote = 0;
+        else if (!quote && (c == '"' || c == '\''))
+          quote = c;
         if (p < expansion + MAXCHARS - 1)
           *p++ = c;
+      }
       *p = '\0';
       define_install(buf, expansion);    /* install it */
     }

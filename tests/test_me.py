@@ -2435,6 +2435,16 @@ macro('change_option with a very large uc',
       't() { int b; change_option("uc", 110000000); b = create_buffer("g"); insert("1"); '
       'delete_buffer(b); insert("2"); }', A, [], b'12' + A)
 
+macro('comments behind a define',
+      '#define X 5 /* abc\nmore */\n#define Y /* a */ 6 /* b\n c */ + 1\n'
+      '#define S "/* no */" /* yes */\n#define T "\\"/*" /* it\'s */\n#define Q \'"\' /* q\n */\n'
+      '#define D 8/2\n#define N /* nothing\n */\n'
+      't() { N insert(itoa(X)); insert(itoa(Y)); insert(S); insert(T); insert(chr(Q)); '
+      'insert(itoa(D)); }', A, [], b'57/* no */"/*"4' + A)
+compiler('line numbers behind a comment in a define', '#define X 5 /* a\nb */\nt()\n{\n  X = ;\n}\n',
+         'T(5) : syntax error ', 1)
+compiler('unfinished comment in a define', '#define X 5 /* a\nt() { }\n',
+         'the comment which starts in T(1) has no end', 1)
 
 def main():
     words = sys.argv[1:]
