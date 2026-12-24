@@ -343,6 +343,7 @@ pascal sort_marker()
     bcol ^= ecol;  ecol ^= bcol;  bcol ^= ecol;       /* YES! switch them */
   }
   
+  m->startmark.linenum   = m_begin_ln;
   m->startmark.mked_line = m_begin;
   m->startmark.mked_col  = bcol;
   m->endmark.mked_line   = m_end;

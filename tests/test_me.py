@@ -944,6 +944,9 @@ macro('replacing with an illegal pattern',
       't() { fsubst("{b", "abc", 0); insert("Q"); }', A, ['X'], b'QX' + A[1:])
 edit('group from the line before', b'abc\nabd\nxx\nabc\nabc\n',
      [SEARCH, '^\\(???\\)\\n\\1\r', 'X'], b'abc\nabd\nxx\nXbc\nabc\n')
+for key, want in (('d', TEN[:12] + b'X' + TEN[32:]), ('c', TEN[:12] + b'X' + TEN[13:])):
+    edit('block marked upwards, ' + key, TEN,
+         [DOWN] * 5 + [MARK] + [UP] * 3 + [MARK, key, 'X'], want)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '
