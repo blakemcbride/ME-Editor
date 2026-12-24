@@ -1080,6 +1080,13 @@ for flag in '-lNOPE', '-LNOPE':
         m.keys(' ', 'X')
         equal(m.save(), 0)
         equal(open(d + '/f', 'rb').read(), b'X' + A[1:])
+for pat, text, want in (
+        ('{a|ab}c', b'xabc ac\n', b'x- -\n'), ('{a|ab}{c|bcd}{d*}$', b'abcd\n', b'-\n'),
+        ('{{a|ab}|b}{c|bc}d', b'abcd bcd\n', b'- -\n'), ('{ab}*b', b'ababb abb\n', b'- -\n'),
+        ('{?*,|?}b', b'a,b cb\n', b'- -\n'), ('{a|b|c}+d', b'abcd xd\n', b'- xd\n'),
+        ('x{\\\\n|y}a', b'xya x\nab\n', b'- x\nab\n')):
+    macro('choices in a pattern, ' + pat, 't() { gobof(); fsubst("%s", "-", 0); }' % pat,
+          text, [], want)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

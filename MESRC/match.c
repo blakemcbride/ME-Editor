@@ -224,6 +224,7 @@ int pascal matchaline(line, pos, pat, dir)
 } /* match_a_line */
 
 
+static int rmatch(), closure();
 static int EolMatched = NO;     /* did the last match look at the line's end? */
 
 /* clear_groups - forgets what the \(...\) matched, maybe in another line */
@@ -316,6 +317,128 @@ int pascal match_one_line(lin, col, endcol, pat, dir)
 }
 
 
+#ifdef NEWGREP
+/* What is left of the pattern behind the group which is being matched */
+typedef struct rest
+{
+  char *pat;
+  struct rest *next;
+} REST;
+
+/* rmatch - matches lin from position i with pat, and then with the rest.   */
+/*   Because the rest is known, another choice of an earlier '|' or '*' is  */
+/*   tried if it does not match. Returns the column AFTER the match or ERR. */
+static int rmatch(lin, i, pat, rest)
+  char *lin, *pat;
+  int  i;
+  REST *rest;
+{
+  REST   here;
+  HANDLE hStart;
+  int    m;
+
+  for (;;)
+  {
+    if (*pat == '\0')           /* the end of a group, or of the pattern */
+    {
+      if (!rest)
+        return(i);
+      pat  = rest->pat;
+      rest = rest->next;
+      continue;
+    }
+
+    hStart = hEndingLine;
+
+    if (*pat == '{')
+    {
+      here.pat  = pat + patsize(pat);
+      here.next = rest;
+      return(rmatch(lin, i, pat+2, &here));
+    }
+
+    if (*pat == '|')
+    {
+      here.pat  = pat + patsize(pat);
+      here.next = rest;
+      if ((m = rmatch(lin, i, pat+3, &here)) >= 0)
+        return(m);
+      hEndingLine = hStart;
+      return(rmatch(lin, i, pat+pat[2], &here));
+    }
+
+    if (*pat == CLOSURE)
+      return(closure(lin, i, pat+1, rest));
+
+    if ((i = omatch(lin, i, pat, 0)) < 0)
+      return(ERR);
+    pat += patsize(pat);
+    if (hEndingLine != hStart)  /* we have gone to the next line */
+    {
+      MEM_DEREF_LINE(LINE *pLine, hEndingLine);
+      MEM_DEREF(lin, pLine->text);
+    }
+  }
+}
+
+/* closure - matches as many as possible of the element at pat, and fewer */
+/*   until the rest of the pattern matches too                            */
+static int closure(lin, i, pat, rest)
+  char *lin, *pat;
+  int  i;
+  REST *rest;
+{
+  HANDLE hStart = hEndingLine;
+  int    is_group = (*pat == '{');
+  int    m, k = i, n = 0, size = 0;
+  int    *ends = NULL;          /* where each repetition of a group ends */
+  char   *next = pat + patsize(pat);
+
+  for (;;)
+  {
+    /* It has to get longer, or else we would never stop */
+    m = (is_group) ? rmatch(lin, k, pat+2, (REST *) NULL) : omatch(lin, k, pat, 0);
+    if (m <= k || hEndingLine != hStart)
+      break;
+    if (is_group)
+    {
+      if (n >= size)
+      {
+        int *old = ends;
+        ends = (int *) emalloc((size = size * 2 + 64) * sizeof(int));
+        if (old)
+        {
+          memcpy(ends, old, n * sizeof(int));
+          free(old);
+        }
+      }
+      ends[n++] = k;
+    }
+    k = m;
+  }
+
+  for (;;)
+  {
+    hEndingLine = hStart;
+    if ((m = rmatch(lin, k, next, rest)) >= 0 || k <= i)
+      break;
+    k = (is_group) ? ends[--n] : k - 1;
+  }
+
+  if (ends)
+    free(ends);
+  return(m);
+}
+
+int pascal amatch(lin, i, pat, j)
+  register char *lin, *pat;
+  register int i, j;
+{
+  return(rmatch(lin, i, pat+j, (REST *) NULL));
+}
+
+#else /* !NEWGREP */
+
 int pascal amatch(lin, i, pat, j)
   register char *lin, *pat;
   register int i, j;
@@ -353,6 +476,9 @@ int pascal amatch(lin, i, pat, j)
 
   return(i);        /* returns the column AFTER the match (0-based) */
 }
+
+
+#endif /* NEWGREP */
 
 
 int pascal omatch(lin, i, pat, j)
@@ -448,34 +574,6 @@ int pascal omatch(lin, i, pat, j)
                 bump = 0;
                 break;
 
-#ifdef NEWGREP
-    case '|' :
-    {
-      int pos;     /* use 'pos' so we don't destroy 'i' for the 2nd call */
-
-      if ((pos = amatch(lin, i, pat, j+3)) < 0)
-      { /* try the false branch */
-        if ((pos = amatch(lin, i, pat, j+pat[j+2])) < 0)
-        {
-          bump = ERR;
-          break;
-        }
-      }
-      bump = pos - i;
-    }	
-      break;
-
-    case '{' :
-    {
-      int pos;     /* use 'pos' so we don't destroy 'i' for the 2nd call */
-
-      if ((pos = amatch(lin, i, pat, j+2)) < 0)
-        bump = ERR;
-      else
-        bump = pos - i;
-    }
-      break;
-#endif
 
 
     default   : if (patc == c)  bump = 1;
