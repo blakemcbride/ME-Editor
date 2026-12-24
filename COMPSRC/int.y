@@ -442,19 +442,20 @@ expr    : nexpr           { $$ = $1; }
         | expr AND expr   { $$ = code(AND); }
         | expr OR  expr   { $$ = code(OR);  }
         | NOT  expr       { $$ = $2;  code(NOT); }
-        | SVAR '=' expr   { $$ = code3(DEREF, $1, ASSIGN_STR);   }
-        | nvar '=' expr   { $$ = code3(DEREF, $1, ASSIGN_NUM);   }
+        | SVAR '=' expr   { no_array($1);  $$ = code3(DEREF, $1, ASSIGN_STR);   }
+        | nvar '=' expr   { no_array($1);  $$ = code3(DEREF, $1, ASSIGN_NUM);   }
         | INC nvar 
           /* Increment the var, then put the result back on the stack */
-          { $$ = code2(INC, $2);  code2(NVAR, $2); }
+          { no_array($2);  $$ = code2(INC, $2);  code2(NVAR, $2); }
         | nvar INC
-          { $$ = code2(NVAR, $1);  code2(INC, $1); }
+          { no_array($1);  $$ = code2(NVAR, $1);  code2(INC, $1); }
         | DEC nvar
-          { $$ = code2(DEC, $2);  code2(NVAR, $2); }
+          { no_array($2);  $$ = code2(DEC, $2);  code2(NVAR, $2); }
         | nvar DEC
-          { $$ = code2(NVAR, $1);  code2(DEC, $1); }
+          { no_array($1);  $$ = code2(NVAR, $1);  code2(DEC, $1); }
         | nvar assn_op expr
           { 
+            no_array($1);
             code2(NVAR, $1);
             if ($2 != '+' && $2 != '*')
               code(SWAP);
@@ -465,7 +466,7 @@ expr    : nexpr           { $$ = $1; }
         ;
 
 nexpr   : NUMBER            { $$ = code2(NUMBER, $1); }
-        | nvar              { $$ = code2(NVAR, $1);   }
+        | nvar              { no_array($1);  $$ = code2(NVAR, $1);   }
         | nvar '[' expr ']' { $$ = code2(NVAR, $1);    }
         | SVAR '[' expr ']' { $$ = code2(SVAR, $1);    }
         ;
@@ -477,7 +478,7 @@ nvar    : NVAR              { $$ = $1; }
         ;
 
 sexpr   : STRING          { $$ = code2(STRING, $1); }
-        | SVAR            { $$ = code2(SVAR,   $1); }
+        | SVAR            { no_array($1);  $$ = code2(SVAR,   $1); }
         ;
 
 addr    : addr_op nvar              { $$ = code2(ADDR,  $2); }
@@ -497,6 +498,20 @@ assn_op : ADD_ASSN        { $$ = '+'; }
         ;
 
 %%
+
+
+/* no_array - an array can only be used with a subscript */
+no_array(sym)
+  int sym;
+{
+  char msg[MAXCHARS + 40];
+
+  if (Symtab[sym].array_width)
+  {
+    sprintf(msg, "the array %s needs a subscript", Symtab[sym].name);
+    execerror(msg, NULL);
+  }
+}
 
 
 setup_call()

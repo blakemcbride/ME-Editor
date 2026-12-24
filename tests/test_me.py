@@ -860,6 +860,21 @@ macro('smallest int divided by -1',
       'insert(" "); insert(itoa(a % b)); insert(" "); insert(itoa(7 / b)); '
       'insert(itoa(7 % b)); a /= b; insert(itoa(a)); }', A, [],
       b'-2147483648 0 -70-2147483648' + A)
+for n, use in enumerate(('a = 5', 'a++', '++a', 'a--', '--a', 'a += 2', 'n = a',
+                         'insert(itoa(a))', 's = "x"', 'insert(s)', 'l = 1',
+                         'if (a) n = 1', 'a[a] = 1')):
+    compiler('array without a subscript, ' + use,
+             'int a[3], n; string s[3]; long l[3];\nt()\n{\n  %s;\n}\n' % use,
+             'T(4) : the array %s needs a subscript' %
+             ('s' if 's = ' in use or '(s)' in use else use[0] if use[0] == 'l' else 'a'), 1)
+macro('array as a parameter', 'g(a) int a[3]; { a[1] = 2; }\nt() { g(5); }',
+      A, [' ', 'X'], b'X' + A[1:], 'An array needs a subscript')
+macro('arrays with a subscript',
+      'int a[3]; string s[2]; long l[2];\n'
+      't() { int i; for (i = 1; i <= 3; i++) a[i] = i * 2; s[1] = "x"; s[2] = s[1]; '
+      'l[2] = a[3]; a[a[1]] = 7; '
+      'insert(sprintf("%d%d%d%s%ld", a[1], a[2], a[3], s[2], l[2])); }',
+      A, [], b'276x6' + A)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

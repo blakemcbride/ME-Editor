@@ -96,6 +96,20 @@ typedef int yytabelem;
 
 
 
+/* no_array - an array can only be used with a subscript */
+no_array(sym)
+  int sym;
+{
+  char msg[MAXCHARS + 40];
+
+  if (Symtab[sym].array_width)
+  {
+    sprintf(msg, "the array %s needs a subscript", Symtab[sym].name);
+    execerror(msg, NULL);
+  }
+}
+
+
 setup_call()
 {
   if (++funclevel >= MAXFUNCLEVEL)
@@ -1341,13 +1355,14 @@ case 99:{ yyval = code(NE);  } break;
 case 100:{ yyval = code(AND); } break;
 case 101:{ yyval = code(OR);  } break;
 case 102:{ yyval = yypvt[-0];  code(NOT); } break;
-case 103:{ yyval = code3(DEREF, yypvt[-2], ASSIGN_STR);   } break;
-case 104:{ yyval = code3(DEREF, yypvt[-2], ASSIGN_NUM);   } break;
-case 105:{ yyval = code2(INC, yypvt[-0]);  code2(NVAR, yypvt[-0]); } break;
-case 106:{ yyval = code2(NVAR, yypvt[-1]);  code2(INC, yypvt[-1]); } break;
-case 107:{ yyval = code2(DEC, yypvt[-0]);  code2(NVAR, yypvt[-0]); } break;
-case 108:{ yyval = code2(NVAR, yypvt[-1]);  code2(DEC, yypvt[-1]); } break;
+case 103:{ no_array(yypvt[-2]);  yyval = code3(DEREF, yypvt[-2], ASSIGN_STR);   } break;
+case 104:{ no_array(yypvt[-2]);  yyval = code3(DEREF, yypvt[-2], ASSIGN_NUM);   } break;
+case 105:{ no_array(yypvt[-0]);  yyval = code2(INC, yypvt[-0]);  code2(NVAR, yypvt[-0]); } break;
+case 106:{ no_array(yypvt[-1]);  yyval = code2(NVAR, yypvt[-1]);  code2(INC, yypvt[-1]); } break;
+case 107:{ no_array(yypvt[-0]);  yyval = code2(DEC, yypvt[-0]);  code2(NVAR, yypvt[-0]); } break;
+case 108:{ no_array(yypvt[-1]);  yyval = code2(NVAR, yypvt[-1]);  code2(DEC, yypvt[-1]); } break;
 case 109:{ 
+            no_array(yypvt[-2]);
             code2(NVAR, yypvt[-2]);
             if (yypvt[-1] != '+' && yypvt[-1] != '*')
               code(SWAP);
@@ -1356,7 +1371,7 @@ case 109:{
             code2(NVAR, yypvt[-2]);
           } break;
 case 110:{ yyval = code2(NUMBER, yypvt[-0]); } break;
-case 111:{ yyval = code2(NVAR, yypvt[-0]);   } break;
+case 111:{ no_array(yypvt[-0]);  yyval = code2(NVAR, yypvt[-0]);   } break;
 case 112:{ yyval = code2(NVAR, yypvt[-3]);    } break;
 case 113:{ yyval = code2(SVAR, yypvt[-3]);    } break;
 case 114:{ yyval = yypvt[-0]; } break;
@@ -1364,7 +1379,7 @@ case 115:{ yyval = yypvt[-0]; } break;
 case 116:{ yyval = yypvt[-0]; } break;
 case 117:{ yyval = yypvt[-0]; } break;
 case 118:{ yyval = code2(STRING, yypvt[-0]); } break;
-case 119:{ yyval = code2(SVAR,   yypvt[-0]); } break;
+case 119:{ no_array(yypvt[-0]);  yyval = code2(SVAR,   yypvt[-0]); } break;
 case 120:{ yyval = code2(ADDR,  yypvt[-0]); } break;
 case 121:{ yyval = code2(ADDR,  yypvt[-0]); } break;
 case 122:{ yyval = code2(ADDR2, yypvt[-3]); } break;

@@ -532,6 +532,8 @@ DATUM *pascal express(p)
       case INC      :
       case DEC      :
                     sym = &Symtab2[Prog2[++p]];
+                    if (sym->array_width)
+                      execerror("An array needs a subscript");
                     if (sym->type == LVAR || sym->type == ULVAR)
                       sym->u.lval += ((op == INC) ? 1 : -1);
                     else
@@ -737,6 +739,9 @@ SYMBOL *pascal setvar(sym, d)
   DATUM  *d;           /* the new value of the variable */
 {
   char *s;
+
+  if (sym->array_width)         /* the value is a pointer to the elements */
+    execerror("An array needs a subscript");
 
   switch (d->type)
   {
