@@ -179,10 +179,11 @@ cd ~/metut
 If something goes wrong, \key{Ctrl-/} (also \key{Ctrl-\_}) undoes the last
 command, and pressing it again undoes the one before. If a prompt appears on the
 bottom line that you do not want, \key{Esc} cancels it. If you see
-\scr{-- type anything to continue}, press any key.
+\scr{-- type anything to continue}, press any key. If you forget a key,
+\key{Alt-H} shows help; Lesson~\ref{les:create} shows how to use it.
 
 %----------------------------------------------------------------------
-\section{Lesson 1: Create a file}
+\section{Lesson 1: Create a file and get help}\label{les:create}\index{help}
 
 Start ME with the name of a new file:
 
@@ -215,10 +216,35 @@ file to write to : fruit
 \end{code}
 
 The name shown is the default; press \key{Enter} to accept it. The \scr{*}
-disappears. Press \key{Ctrl-D} to leave ME.
+disappears.
+
+\hd{Getting help.} Before you go on, learn where to look when you forget a key.
+Press \key{Alt-H}. A menu of numbered help pages takes the place of your text,
+and ME asks
+
+\begin{code}
+Type # of help screen wanted (CTRL D to exit) :
+\end{code}
+
+Type \scr{4} and press \key{Enter} for the page about moving the cursor. When a
+page is longer than the screen, ME stops at \scr{More Help}; press \key{Enter} to
+see more. At \scr{end of help} any key brings back the menu. Page \scr{1} is a
+map of all the keys. At the menu, press \key{Ctrl-D} once to return to your text.
+The menu says that this exits ME, but it leaves only the help.
+
+To ask about one key, press \key{Alt-F1} and then the key. ME shows the
+name of its command without carrying it out: \key{F5} shows \scr{fsearch}, for
+example, and \key{Alt-U} shows \scr{undo}. A key that does nothing shows no name.
+Try a few keys, then press \key{Esc} to stop.
+
+The help pages were written for the DOS version. Where they disagree with this
+manual, the manual is right.
+
+Now press \key{Ctrl-D} to leave ME.
 
 \begin{note}
-\hd{What you learned.} \key{F10} \key{Enter} saves, \key{Ctrl-D} exits. The
+\hd{What you learned.} \key{F10} \key{Enter} saves, \key{Ctrl-D} exits.
+\key{Alt-H} shows the help pages, and \key{Alt-F1} names the command of a key. The
 status line shows the column, the line, and whether there are unsaved changes.
 \end{note}
 
@@ -487,10 +513,8 @@ export MEMACROS=MYKEYS
 \section{Where to go next}
 
 \begin{itemize}
-\item \key{Alt-H} shows help pages inside ME; \key{Ctrl-D} leaves them. The pages
-  were written for the DOS version, and where they disagree with this manual,
-  the manual is right.
-\item \key{Alt-F1} tells you what any key does.
+\item \key{Alt-H} and \key{Alt-F1} give help inside ME, as in
+  Lesson~\ref{les:create}. Appendix~\ref{app:keys} is the key chart on paper.
 \item Chapter~\ref{ch:samples} lists the sample macros, among them automatic C
   indentation, abbreviations and paragraph formatting.
 \end{itemize}
