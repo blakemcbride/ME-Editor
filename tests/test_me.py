@@ -1668,6 +1668,38 @@ edit('key undo after another tab option', b'\tab\tcd\n',
       UNDO, 'X'], b'\tXab\tcd\n')
 
 
+# The option bt writes blanks as tabs, and must not move the text. The tabs
+# within the line count too.
+for text, want in (
+        (b'a\tb       x', b'a\tb\tx'),
+        (b'a\tb        x', b'a\tb\t x'),
+        (b'a\tb      x', b'a\tb      x'),
+        (b'abc     x', b'abc\tx'),
+        (b'abcd         x', b'abcd\t     x'),
+        (b'\t        x', b'\t\tx'),
+        (b'  \t  \t    x', b'  \t  \t    x'),
+        (b'a "b    c"  \td       x', b'a "b    c"  \td\tx'),
+        (b'a' * 300 + b'     x', b'a' * 300 + b'     x')):
+    macro('blanks to tabs %r' % text[-30:],
+          't() { change_option("ta", 8); change_option("bt", 1); }',
+          text + b'\nq\n', [DOWN, 'X'], want + b'\nX\n')
+
+
+@test('blanks to tabs do not move the text')
+def _(d):
+    import random
+    r = random.Random(5)
+    rows = [''.join(r.choice(['\t', ' ', '   ', '       ', 'a', 'bc', "'", '"'])
+                    for _ in range(r.randint(1, 60))) for _ in range(400)]
+    for ta in 2, 4, 8:
+        open(d + '/f', 'w').write('q\n' + '\n'.join(rows) + '\n')
+        open(d + '/CONFIG.ME', 'w').write('ta %d\nbt 1\nrt 1\n' % ta)
+        equal(Me(['f'], d, env={'ME': d}).keys('X').save(), 0)
+        got = open(d + '/f').read()
+        equal([s.expandtabs(ta) for s in got.split('\n')],
+              [s.expandtabs(ta) for s in ['X'] + rows + ['']])
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

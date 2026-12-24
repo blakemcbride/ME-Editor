@@ -16,10 +16,12 @@ pascal entab(str)
 {
   register char *t;
   register int i, c, start;
+  int col;                      /* screen column of str[i], from 1 */
   extern char TABS[];
   int inesc = 0, inquote = 0, qchar;
 
   i = 0;
+  col = 1;
   t = str;    /* t will be used as the destination for the copy  */
 
   while ((c = str[i]))
@@ -50,10 +52,11 @@ pascal entab(str)
       break;
     }
 
-    if (!inquote && c==' ' && str[i+1]==' ' && str[i+2]==' ' && i < MAXTABS)
+    if (!inquote && c==' ' && str[i+1]==' ' && str[i+2]==' ' && col <= MAXTABS)
     {
-      for (start = i++; i < MAXTABS && str[i] == ' ' && !TABS[i + 1]; i++);
-      if (TABS[i + 1])          /* we're at a tab stop    */
+      for (start = i++, col++;  col <= MAXTABS && str[i] == ' ' && !TABS[col];
+           i++, col++)  ;
+      if (col <= MAXTABS && TABS[col])          /* we're at a tab stop    */
         *t++ = '\t';            /* replace blanks with tab */
       else                      /* not at a tab stop        */
       {                         /* just fill with blanks  */
@@ -67,6 +70,7 @@ pascal entab(str)
     {
       *t++ = c;
       i++;
+      col = (c == '\t') ? jap_ntabstop(col) : col + 1;
     }
   }                             /* end while */
 
