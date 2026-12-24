@@ -342,7 +342,13 @@ pascal do_maccall(cmdline, funccode, nargs)
     pname = env_parse(cmdline, progname);
     for (nargs = 0;  (pname = env_parse(pname, arg));  nargs++)
       if (is_number(arg))
-        push(NUMBER, atoi(arg), NULL);
+      {
+        long n = atol(arg);
+        if (n == (int) n)
+          push(NUMBER, (int) n, NULL);
+        else
+          push(LONG, 0, (char *) n);
+      }
       else
         push(STRING, 0, arg);
   }

@@ -2739,6 +2739,12 @@ macro('restore_position after its buffer was deleted',
       A, [], b'one\ntwo\n|three\nfour\nfive\n')
 
 
+for n, want in ('3000000000', b'3000000000'), ('-3000000000', b'-3000000000'), ('2147483647', b'2147483647'), \
+               ('-2147483648', b'-2147483648'), ('2147483648', b'2147483648'):
+    macro('domacro with the number ' + n,
+          'g(x) long x; { insert(sprintf("%%ld", x)); }\nt() { domacro("g %s"); }' % n, A, [], want + A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
