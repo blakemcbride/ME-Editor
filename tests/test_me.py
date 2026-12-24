@@ -2137,6 +2137,27 @@ macro('help at a prompt in a nested expression',
       't() { add_hook(30, "k"); insert(itoa(1000 + (100 + ask()))); }', A,
       ['4', alt('h')], b'1142' + A)
 
+def search_strings(name, cases, text=A):
+    macro('pattern, ' + name, 't() {\n%s}' % ''.join(
+        'insert(itoa(search_string("%s", "%s"))); insert(" ");\n'
+        % (s, p.replace('\\', '\\\\')) for s, p, _ in cases), text, [],
+        b''.join(b'%d ' % n for _, _, n in cases) + text)
+
+
+search_strings('repetition in a repeated group', (
+    ('abb', '{ab*}*b', 0), ('a1b22c', '{[a-z][0-9]*}*2c', 0), ('bbbacb', '{?*}*?$', 0),
+    ('babccabb', 'b*{{a}a*{{?*}{?*a}*}|c*}*c+', 0), ('aaaacbaa', '{?*c*}*b', 0),
+    ('foo bar baz', '{[a-z ]+}+baz', 0), ('xabababb', '{\\(ab*\\)}*\\1b', 1),
+    ('aaaa', '{{a*}*{a*}*}*b', -1), ('aab', '{\\(x\\)}*\\1b', 2)))
+for name, pattern, text, want in (
+        ('long line', '{a*}*b', b'a' * 3000 + b'\n', b'0'),
+        ('very long match', '{{a}*b*}*c', b'ab' * 40000 + b'c\n', b'1'),
+        ('many positions', '{{a}*|{a}*b}*c', b'a' * 400 + b'\n', b'0'),
+        ('group which did not match', '{\\\\(x\\\\)}*\\\\1b', b'aab\n', b'1')):
+    macro('pattern, repeated group, ' + name,
+          't() { int n; n = fsearch("%s"); gobol(); insert(itoa(n > 0)); }' % pattern,
+          text, [], want + text)
+
 
 def main():
     words = sys.argv[1:]

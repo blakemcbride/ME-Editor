@@ -235,7 +235,9 @@ int pascal matchaline(line, pos, pat, dir)
 } /* match_a_line */
 
 
-static int rmatch(), closure();
+static int rmatch(), closure(), has_backref();
+static forget_tried();
+static char HasBackref = NO;    /* is there a \1 in the pattern? */
 static int EolMatched = NO;     /* did the last match look at the line's end? */
 static int BolMatched = NO;     /* or at its beginning?                       */
 static int MatchLimit = ERR;    /* if not ERR, a match must end here or before */
@@ -316,6 +318,11 @@ int pascal match_one_line(lin, col, endcol, pat, dir)
     return matchcol;
   }
 
+#ifdef NEWGREP
+  HasBackref = has_backref(pat);
+  forget_tried();               /* that was another line */
+#endif
+
   if (!dir && col >= 0 && !lin[col])     /* start with the end of the line */
   {
     clear_groups();
@@ -384,7 +391,62 @@ typedef struct rest
 {
   char *pat;
   struct rest *next;
+  struct repeat *repeat;        /* if not NULL, a '*' of a group goes on here */
 } REST;
+
+/* The positions where one more repetition of a group was tried. What follows  */
+/*   is always the same, so that a position which has failed is not tried      */
+/*   again; else some patterns would take for ever. If the pattern has a \1,   */
+/*   it depends on the groups too.                                             */
+typedef struct failed
+{
+  struct failed *next;
+  GROUPS groups;
+} FAILED;
+
+typedef struct tried
+{
+  struct tried *next;
+  char   *pat;                  /* the group */
+  HANDLE hLine;
+  int    size;                  /* of yes[] and failed[] */
+  char   *yes;
+  FAILED **failed;
+} TRIED;
+
+/* A '*' of a group */
+typedef struct repeat
+{
+  char   *pat;                  /* the group */
+  REST   *rest;                 /* what follows the '*' */
+  HANDLE hLine;                 /* a repetition can't go to another line */
+  int    start;                 /* where the present repetition began */
+  TRIED  *tried;
+} REPEAT;
+
+#ifdef UNIX
+#define MAXREPEAT  1000         /* more repetitions would need too much stack */
+#else
+#define MAXREPEAT  4
+#endif
+
+static int  repeat_group(), many_groups();
+static      free_tried();
+static TRIED *AllTried = NULL;  /* of groups which are not in another '*'    */
+static int  InManyGroups = 0;
+static int  RepeatDepth = 0;    /* how many there are now, of all the groups */
+
+/* has_backref - is there a \1 in the pattern? */
+static int has_backref(pat)
+  char *pat;
+{
+  for (  ;  *pat;  pat += patsize(pat))
+    if (*pat == BRACEREF ||
+        *pat == '{' && has_backref(pat+2) ||
+        *pat == '|' && (has_backref(pat+3) || has_backref(pat+pat[2])))
+      return(YES);
+  return(NO);
+}
 
 /* rmatch - matches lin from position i with pat, and then with the rest.   */
 /*   Because the rest is known, another choice of an earlier '|' or '*' is  */
@@ -404,6 +466,8 @@ static int rmatch(lin, i, pat, rest)
     {
       if (!rest)
         return(i);
+      if (rest->repeat)
+        return(repeat_group(lin, i, rest->repeat));
       pat  = rest->pat;
       rest = rest->next;
       continue;
@@ -415,6 +479,7 @@ static int rmatch(lin, i, pat, rest)
     {
       here.pat  = pat + patsize(pat);
       here.next = rest;
+      here.repeat = NULL;
       return(rmatch(lin, i, pat+2, &here));
     }
 
@@ -424,6 +489,7 @@ static int rmatch(lin, i, pat, rest)
 
       here.pat  = pat + patsize(pat);
       here.next = rest;
+      here.repeat = NULL;
       save_groups(&groups);
       if ((m = rmatch(lin, i, pat+3, &here)) >= 0)
         return(m);
@@ -454,59 +520,248 @@ static int closure(lin, i, pat, rest)
   REST *rest;
 {
   HANDLE hStart = hEndingLine;
-  int    is_group = (*pat == '{');
-  int    m, k = i, n = 0, size = 0;
-  struct repeat                 /* before each repetition of a group: where */
-  {                             /*   it began, and what had matched         */
-    int    k;
-    GROUPS groups;
-  } *ends = NULL;
+  int    m, k = i;
   GROUPS groups;
   char   *next = pat + patsize(pat);
 
-  if (is_group)
-    save_groups(&groups);
-  for (;;)
+  if (*pat == '{')
   {
-    /* It has to get longer, or else we would never stop */
-    m = (is_group) ? rmatch(lin, k, pat+2, (REST *) NULL) : omatch(lin, k, pat, 0);
-    if (m <= k || hEndingLine != hStart)
-      break;
-    if (is_group)
+    REPEAT r;
+    REST   after, *q;
+    TRIED  *t = NULL;
+    int    shared = !HasBackref && !InManyGroups;
+
+    /* If nothing around it is repeated, what was tried holds for the whole */
+    /*   line, wherever the match begins                                    */
+    for (q = rest;  q && shared;  q = q->next)
+      if (q->repeat)
+        shared = NO;
+    if (shared)
+      for (t = AllTried;  t && (t->pat != pat || t->hLine != hStart);  t = t->next)
+        ;
+    if (!t)
     {
-      if (n >= size)
+      t = (TRIED *) emalloc(sizeof(TRIED));
+      memset(t, '\0', sizeof(TRIED));
+      t->pat   = pat;
+      t->hLine = hStart;
+      if (shared)
       {
-        struct repeat *old = ends;
-        ends = (struct repeat *) emalloc((size = size * 2 + 8) * sizeof(*ends));
-        if (old)
-        {
-          memcpy(ends, old, n * sizeof(*ends));
-          free(old);
-        }
+        t->next  = AllTried;
+        AllTried = t;
       }
-      ends[n].k = k;
-      ends[n++].groups = groups;
-      save_groups(&groups);
     }
-    k = m;
+
+    after.pat    = next;
+    after.next   = rest;
+    after.repeat = NULL;
+    r.pat   = pat;
+    r.rest  = &after;
+    r.hLine = hStart;
+    r.start = ERR;
+    r.tried = t;
+    m = repeat_group(lin, i, &r);
+    if (!shared)
+      free_tried(t);
+    return(m);
   }
 
-  if (!is_group || m == k && hEndingLine == hStart)
-    save_groups(&groups);       /* it matched, but empty text */
+  /* It has to get longer, or else we would never stop */
+  while ((m = omatch(lin, k, pat, 0)) > k && hEndingLine == hStart)
+    k = m;
 
+  save_groups(&groups);
   for (;;)
   {
     hEndingLine = hStart;
     restore_groups(&groups);
     if ((m = rmatch(lin, k, next, rest)) >= 0 || k <= i)
-      break;
-    if (is_group)
+      return(m);
+    k--;
+  }
+}
+
+/* free_tried - frees one or more tables */
+static free_tried(t)
+  TRIED *t;
+{
+  TRIED  *next;
+  FAILED *f;
+  int    n;
+
+  for (  ;  t;  t = next)
+  {
+    next = t->next;
+    if (t->failed)
     {
-      k = ends[--n].k;
-      groups = ends[n].groups;
+      for (n = 0;  n < t->size;  n++)
+        while ((f = t->failed[n]) != NULL)
+        {
+          t->failed[n] = f->next;
+          free(f);
+        }
+      free(t->failed);
     }
-    else
-      k--;
+    if (t->yes)
+      free(t->yes);
+    free(t);
+  }
+}
+
+static forget_tried()
+{
+  free_tried(AllTried);
+  AllTried = NULL;
+}
+
+/* already_tried - was the group tried from position n before, with the same */
+/*   groups if that matters? If not, it is noted.                            */
+static int already_tried(t, n, groups)
+  TRIED  *t;
+  int    n;
+  GROUPS *groups;
+{
+  FAILED *f;
+
+  if (n >= t->size)
+  {
+    int  size = max(n + 1, t->size * 2 + 64);
+    char *yes = emalloc(size);
+
+    memset(yes, NO, size);
+    if (t->yes)
+    {
+      memcpy(yes, t->yes, t->size);
+      free(t->yes);
+    }
+    t->yes = yes;
+    if (HasBackref)
+    {
+      FAILED **failed = (FAILED **) emalloc(size * sizeof(FAILED *));
+
+      memset(failed, '\0', size * sizeof(FAILED *));
+      if (t->failed)
+      {
+        memcpy(failed, t->failed, t->size * sizeof(FAILED *));
+        free(t->failed);
+      }
+      t->failed = failed;
+    }
+    t->size = size;
+  }
+
+  if (!HasBackref)
+  {
+    if (t->yes[n])
+      return(YES);
+    t->yes[n] = YES;
+    return(NO);
+  }
+
+  for (f = t->failed[n];  f;  f = f->next)
+    if (!memcmp(f->groups.beg, groups->beg, sizeof(groups->beg)) &&
+        !memcmp(f->groups.end, groups->end, sizeof(groups->end)) &&
+        !memcmp(f->groups.begline, groups->begline, sizeof(groups->begline)) &&
+        !memcmp(f->groups.endline, groups->endline, sizeof(groups->endline)))
+      return(YES);
+  f = (FAILED *) emalloc(sizeof(FAILED));
+  f->groups = *groups;
+  f->next = t->failed[n];
+  t->failed[n] = f;
+  return(NO);
+}
+
+/* repeat_group - matches one more repetition of a group and what follows, or */
+/*   if that fails, only what follows. The end of the repetition leads here   */
+/*   again, so all the ways in which it can match are tried.                  */
+static int repeat_group(lin, i, r)
+  char   *lin;
+  int    i;
+  REPEAT *r;
+{
+  REST   again;
+  GROUPS groups;
+  int    m, start = r->start;
+
+  if (hEndingLine != r->hLine)
+    return(ERR);
+  if (i == start)               /* it matched, but empty text: that's enough */
+    return(rmatch(lin, i, r->rest->pat, r->rest->next));
+
+  save_groups(&groups);
+  if (already_tried(r->tried, i, &groups))
+    return(ERR);
+
+  if (RepeatDepth >= MAXREPEAT)
+    return(many_groups(lin, i, r));
+
+  again.pat    = NULL;
+  again.next   = NULL;
+  again.repeat = r;
+  r->start = i;
+  RepeatDepth++;
+  m = rmatch(lin, i, r->pat + 2, &again);
+  RepeatDepth--;
+  r->start = start;
+  if (m >= 0)
+    return(m);
+
+  hEndingLine = r->hLine;
+  restore_groups(&groups);
+  return(rmatch(lin, i, r->rest->pat, r->rest->next));
+}
+
+/* many_groups - as repeat_group(), for the repetitions beyond MAXREPEAT. It */
+/*   needs no stack for them, but takes each only as it matches first.       */
+static int many_groups(lin, i, r)
+  char   *lin;
+  int    i;
+  REPEAT *r;
+{
+  int    m, k = i, n = 0, size = 0;
+  struct ends                   /* before each repetition: where it began, */
+  {                             /*   and what had matched                  */
+    int    k;
+    GROUPS groups;
+  } *ends = NULL;
+  GROUPS groups;
+
+  save_groups(&groups);
+  for (;;)
+  {
+    /* It has to get longer, or else we would never stop */
+    InManyGroups++;
+    m = rmatch(lin, k, r->pat + 2, (REST *) NULL);
+    InManyGroups--;
+    if (m <= k || hEndingLine != r->hLine)
+      break;
+    if (n >= size)
+    {
+      struct ends *old = ends;
+      ends = (struct ends *) emalloc((size = size * 2 + 8) * sizeof(*ends));
+      if (old)
+      {
+        memcpy(ends, old, n * sizeof(*ends));
+        free(old);
+      }
+    }
+    ends[n].k = k;
+    ends[n++].groups = groups;
+    save_groups(&groups);
+    k = m;
+  }
+
+  if (m == k && hEndingLine == r->hLine)
+    save_groups(&groups);       /* it matched, but empty text */
+
+  for (;;)
+  {
+    hEndingLine = r->hLine;
+    restore_groups(&groups);
+    if ((m = rmatch(lin, k, r->rest->pat, r->rest->next)) >= 0 || k <= i)
+      break;
+    k = ends[--n].k;
+    groups = ends[n].groups;
   }
 
   if (ends)
@@ -646,7 +901,7 @@ int pascal omatch(lin, i, pat, j)
                   break;
                 {
                   char *group = lin;    /* it may be in an earlier line */
-                  if (brasline[next_patc] != hEndingLine)
+                  if (cnt > 0 && brasline[next_patc] != hEndingLine)
                   {
                     MEM_DEREF_LINE(LINE *pLine, brasline[next_patc]);
                     MEM_DEREF(group, pLine->text);
