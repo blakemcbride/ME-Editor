@@ -385,6 +385,21 @@ DATUM *pascal exec_prog(p)
 #define IS_NUMERIC(d) ((d)->type == NUMBER || IS_LONG(d))
 #define LONGVAL(d)   (IS_LONG(d) ? (d)->u_num.lval : (long) (d)->u_num.nval)
 
+/* datum_text - returns the string, or writes the number into nbuf */
+static char *datum_text(d, nbuf)
+  DATUM *d;
+  char  *nbuf;
+{
+  if (d->type == STRING)
+    return (d->sval) ? d->sval : "";
+  nbuf[0] = '\0';
+  if (d->type == NUMBER)
+    sprintf(nbuf, "%d", d->u_num.nval);
+  else if (IS_LONG(d))
+    sprintf(nbuf, (d->type == LONG) ? "%ld" : "%lu", d->u_num.ulval);
+  return nbuf;
+}
+
 #ifdef UNIX
 /* long_op - does an operation with at least one long. Returns NO if 'op' */
 /*   isn't one. For the operators with one operand, d1 is the same as d2. */
@@ -677,8 +692,8 @@ DATUM *pascal express(p)
       }
       else
       {
-        n1 = strcmp((d1->type == STRING && d1->sval) ? d1->sval : "",
-                    (d2->type == STRING && d2->sval) ? d2->sval : "");
+        char nbuf1[32], nbuf2[32];
+        n1 = strcmp(datum_text(d1, nbuf1), datum_text(d2, nbuf2));
         n2 = 0;
       }
 
@@ -850,7 +865,6 @@ SYMBOL *pascal set_array_var(sym, index, d)
   int    width = sym->array_width;
   char   *s, nbuf[32];
 
-  nbuf[0] = '\0';
   if (!width)
     execerror("Array assignment to a non-array");
 
@@ -876,14 +890,10 @@ SYMBOL *pascal set_array_var(sym, index, d)
       sym->u.ularrayval[index-1] = d->u_num.ulval;
       break;
     case SVAR  :
-      if (d->type == NUMBER)
-        sprintf(nbuf, "%d", d->u_num.nval);
-      else if (IS_LONG(d))
-        sprintf(nbuf, "%ld", d->u_num.lval);
       s = sym->u.sarrayval[index-1];
       if (s)  free(s);                   /* get rid of old value */
       sym->u.sarrayval[index-1] =        /* save new value of string */
-                  strsave((d->type == STRING && d->sval) ? d->sval : nbuf);
+                  strsave(datum_text(d, nbuf));
       break;
   }
 }

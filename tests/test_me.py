@@ -1299,6 +1299,14 @@ t() {
 macro('return out of an expression', 'int i, n;\ng(s) string s; {'
       ' for (i = 0; i < 9; i++) switch (i) { case 5: return i; } }\n'
       't() { insert(itoa(10 + g("a") * g("b"))); }', A, [], b'35' + A)
+macro('number compared with a string', '''int n; long l; string s;
+t() {
+  n = 5; s = "5"; l = 1; l = l << 40;
+  insert(itoa(n == s)); insert(itoa(s == n)); insert(itoa(n != s));
+  insert(itoa(n == "")); insert(itoa(0 == "")); insert(itoa(n < "4"));
+  insert(itoa(10 < s)); insert(itoa(l == "1099511627776"));
+  switch (7) { case "": insert("a"); break; case "7": insert("b"); }
+}''', A, [], b'11000011b' + A)
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,
