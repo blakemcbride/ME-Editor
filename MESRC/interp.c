@@ -228,7 +228,7 @@ DATUM *pascal HookRun(event)
       When we return from the interpreter, stack[stacksp-1] has szArg.
     */
     if (event == EVENT_STATUSHELP)
-      d = (stacksp > 0) ? &stack[stacksp-1] : NULL;
+      d = (stacksp >= save_stacksp) ? &stack[stacksp-1] : NULL;
     stacksp = save_stacksp;     /* drop what the hook may have returned */
     bHookStatusHelp = FALSE;
     HookBusy[event] = NO;
@@ -271,6 +271,7 @@ pascal InterpReset()
   putting = SplittingVertically = NO;
   IsUndoing = bHookStatusHelp = FALSE;
   Is_Interpreting = NO;         /* Enable message printing */
+  stacksp = Oldstacksp = 0;
   ShowPrompts = YES;
   GlobalCount = 1;              /* the next key must not be repeated */
   memset(HookBusy, NO, sizeof(HookBusy));
@@ -368,13 +369,15 @@ DATUM *pascal exec_prog(p)
     TopInsmode = (PromptInsmode >= 0) ? PromptInsmode : insmode;
     ShowPrompts = NO;
     if (bHookStatusHelp != TRUE)  /* accept() has pushed an argument */
-      stacksp = Oldstacksp = 0;  /* initialize the stack pointer   */
+      stacksp = 0;               /* initialize the stack pointer   */
+    ostacksp = 0;
   }
   else
-  {
     ostacksp = Oldstacksp;
-    Oldstacksp = stacksp;
-  }
+
+  /* The function may only take what it has put on the stack itself, and the */
+  /* argument of accept()                                                   */
+  Oldstacksp = (bHookStatusHelp == TRUE) ? stacksp - 1 : stacksp;
 
   Prog2   = p->first_stmt;   /* set the global Prog & Symtab variables */
   Symtab2 = p->symtab;
@@ -419,8 +422,7 @@ DATUM *pascal exec_prog(p)
     ShowPrompts = YES;
     sync_window();           /* the user must see the buffer he types into */
   }
-  else
-    Oldstacksp = ostacksp;
+  Oldstacksp = ostacksp;
   insmode = save_insmode;
   Symtab2 = savesymtab;
   Prog2   = saveprog;
@@ -900,7 +902,7 @@ DATUM *pascal express(p)
   } /* for */
 
 bye:
-  return (stacksp > 0) ? pop() : NULL;
+  return (stacksp > Oldstacksp) ? pop() : NULL;
 }
 
 
@@ -1042,7 +1044,7 @@ pascal push(type, n, s)
 /* pop - pop a data entry off the interpreter's stack */
 DATUM *pascal pop()
 {
-  if (stacksp == 0)
+  if (stacksp <= Oldstacksp)    /* what is below belongs to the caller */
     execerror("Interpreter stack underflow");
   return &stack[--stacksp];
 }

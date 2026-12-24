@@ -2119,6 +2119,24 @@ macro('address of an array is no text',
       'int a[4];\nt() { a[1] = 0x41414141; q = p = &a; insert("x"); insert(q); }',
       A, [' '], b'x' + A, 'Only a C function can be given an address')
 
+F_H = 'f() { }\ng() { return; }\nh() { int n; %s return 5; }\nk(n) int n; { if (n) k(n - 1); }\n'
+macro('function without a result in a nested call',
+      F_H % 'n = 1 + f();' + 't() { insert("a"); insert(itoa(10 + (20 + h()))); }',
+      A, [' ', 'X'], b'aXne' + A[3:], 'Interpreter stack underflow')
+macro('functions without a result which are only called',
+      F_H % 'f(); g(); n = 3; f(); k(9); if (n) f();' +
+      't() { insert(itoa(10 + (20 + h()))); f(); insert(itoa(1 + h() * h())); }',
+      A, [], b'3526' + A)
+macro('macro after an error in a nested expression',
+      F_H % 'n = 1 + f();' + 'int c;\nt() { if (!c++) insert(itoa(10 + (20 + h()))); '
+      'insert(itoa(h2() + 1)); }\nh2() { return 7; }',
+      A, [' ', '\x1b[23~'], b'8' + A)
+
+macro('help at a prompt in a nested expression',
+      'k(s) string s; { return strcat(s, "2"); }\nask() { return atoi(get_tty_str("n? ")); }\n'
+      't() { add_hook(30, "k"); insert(itoa(1000 + (100 + ask()))); }', A,
+      ['4', alt('h')], b'1142' + A)
+
 
 def main():
     words = sys.argv[1:]
