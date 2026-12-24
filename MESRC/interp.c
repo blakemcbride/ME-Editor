@@ -968,7 +968,9 @@ SYMBOL *pascal setvar(sym, d)
   switch (d->type)
   {
     case NUMBER :
-      if (sym->type == ULVAR || sym->type == LVAR)
+      /* A long may hold a string now, but it still was declared as a long */
+      if (sym->type == ULVAR || sym->type == LVAR ||
+          sym->is_long || sym->is_unsigned)
       {
         sym->u.ulval = (unsigned long) d->u_num.nval;
         sym->type = (sym->is_unsigned) ? ULVAR : LVAR;

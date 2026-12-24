@@ -2704,6 +2704,19 @@ macro('interrupted rsubst, then a search',
       b'abcdefghijklmnopqrstuvwxy26zz\nabn cdN\n')
 
 
+# A long which held a string or an address is a long again with the next number
+for name, src, want in (
+        ('a string', 't() { long l; l = "5"; l = 3; l = l * 2000000000; insert(sprintf("%ld", l)); }', b'6000000000'),
+        ('an address', 'int i;\nt() { long l; l = &i; l = 3; l = l * 2000000000; insert(sprintf("%ld", l)); }', b'6000000000'),
+        ('a string, unsigned', 't() { unsigned long l; l = "5"; l = 3; l = l * 2000000000; insert(sprintf("%ld", l)); }',
+         b'6000000000'),
+        ('a string, parameter', 't() { g(1000000000); g("a"); g(1000000000); }\n'
+         'g(x) long x; { if (x == "a") return; insert(sprintf("%ld ", x * 3)); }', b'3000000000 3000000000 '),
+        ('a string, but it is an int', 't() { int i; i = "5"; i = 3; i = i * 2000000000; insert(sprintf("%d", i)); }',
+         b'1705032704')):
+    macro('long which held ' + name, src, A, [], want + A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
