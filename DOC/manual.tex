@@ -1992,7 +1992,7 @@ and starts behind the cursor.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{fsubst}{pattern, text, ask}\\\fnsig{int }{rsubst}{pattern, text, ask}\end{tabular}}]\index{fsubst@\texttt{fsubst}}\index{rsubst@\texttt{rsubst}}
 Replaces from the cursor to the end, or back to the start, of the text. \texttt{ask} is 0 to replace all, and 1 to
 ask the user at every match. In \texttt{text}, \texttt{\&} stands for what was
-matched. Result: the number of replacements. The cursor stays.
+matched, and \verb|\n| begins a new line. Result: the number of replacements. The cursor stays.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{}{ignore\_case}{n}\end{tabular}}]\index{ignorecase@\texttt{ignore\_case}}
 1: capitals and small letters are the same in searches; 0: they differ.
 \end{description}

@@ -1731,6 +1731,92 @@ pascal substitute(dir)
 }
 
 
+#ifdef VM
+/* SplitLines - the new text may have line ends in it. When all is replaced */
+/*   in line number *plnum, it is split there. Returns the last of its parts */
+/*   and sets *plnum to the number of that. The undo needs no record, as it  */
+/*   counts a line end like any other character of the new text.             */
+static HANDLE SplitLines(hLine, plnum)
+  HANDLE hLine;
+  LINENUMBER *plnum;
+{
+  HANDLE hNew;
+  LINE   *pLine;
+  char   *text, *nl;
+  int    len, idx = 0;          /* idx is where the cursor is in the text */
+
+  if (currentline == hLine)
+    idx = lineidx(currentline, scr_col);
+
+  for (;;)
+  {
+    MEM_DEREF_LINE(pLine, hLine);
+    MEM_DEREF(text, pLine->text);
+    if ((nl = strchr(text, '\n')) == NULL)
+      return hLine;
+
+    len = strlen(nl + 1);
+    hNew = inject(init_line(len + 1), hLine, CurrBuffer);
+    if (len)
+      BufPuts(hNew, 1, nl + 1, NO);
+    memset(nl, '\0', len + 1);
+    pLine->numchars = nl - text;
+    MakePageDirty(hLine);
+    MakePageDirty(pLine->text);
+
+    lastlnum++;
+    if (hLine == lastline)
+    {
+      lastline = hNew;
+      if (WIN_SHOWS_BUFFER())
+        CurrWindow->bottom = lastline;
+    }
+
+    if (currentline == hLine)           /* the cursor stays at its text */
+    {
+      if (idx > (int) pLine->numchars)
+      {
+        idx -= pLine->numchars + 1;
+        currentline = hNew;
+        currlinenum++;
+        scr_col = linecol(hNew, idx);
+      }
+    }
+    else if (currlinenum > *plnum)
+      currlinenum++;
+
+    hLine = hNew;
+    ++*plnum;
+  }
+}
+
+/* SubstPlace - gives the line number and the column which character 'idx'  */
+/*   will have when SplitLines() has split the text                         */
+static COLNUMBER SubstPlace(hLine, idx, plnum)
+  HANDLE hLine;
+  int    idx;
+  LINENUMBER *plnum;
+{
+  LINE *pLine;
+  char *text, *s, *start;
+  COLNUMBER col = 1;
+
+  MEM_DEREF_LINE(pLine, hLine);
+  MEM_DEREF(text, pLine->text);
+  for (s = start = text;  s < text + idx;  s++)
+    if (*s == '\n')
+    {
+      start = s + 1;
+      ++*plnum;
+    }
+  if (start == text)
+    return linecol(hLine, idx);
+  for (s = start;  s < text + idx;  s++)
+    col = (*s == '\t' && UseRealTabs) ? jap_ntabstop(col) : col + 1;
+  return col;
+}
+#endif
+
 /* do_sub - the driver for the substitution procedure */
 pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
   char *pat, *sub;
@@ -1741,6 +1827,8 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
   LINENUMBER  savecln = currlinenum;
   int  delta = (dir) ? 1 : -1;
   char *pText;
+  WINDOW *w;
+  LINENUMBER  oldlastlnum = lastlnum;
 
 #ifdef VM
   HANDLE hLine;
@@ -1764,6 +1852,17 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
     /*  index (if the direction was BACKWARDS).                      */
 #ifdef VM
     pos = sublin(hLine, p, pos, pat, sub, bHasMetas, approval, savecln, dir);
+    if (pos < 0)                /* this line is done */
+    {
+      LINENUMBER ln = savecln;
+      HANDLE     h  = SplitLines(hLine, &ln);
+      if (dir)
+      {
+        hLine   = h;            /* go on behind the new lines */
+        savecln = ln;
+      }
+      MEM_DEREF_LINE(p, hLine);
+    }
 #else
     pos = sublin(p, pos, pat, sub, new, 512, approval, savecln, dir);
 #endif /* VM */
@@ -1818,6 +1917,13 @@ pascal do_sub(dir, pos, pat, sub, approval, bHasMetas)
   } /* for (;;) */
 
   MatchLimit = ERR;                 /* searches have no limit */
+
+  w = CurrBuffer->window;
+  if (lastlnum != oldlastlnum && w && w->win_visible)
+  {
+    set_image_bad(w, w->top_corner.row, w->bot_corner.row);
+    refresh();
+  }
 
   RESTORE_CURSOR;
   if (!approval)                    /* Global sub leaves the cursor alone,  */
@@ -1878,6 +1984,7 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
   BOOLEAN bDidSub;
   int  c, iSubstLen, oldlen, matchwidth;
   COLNUMBER scrcol;     /* undo wants screen columns, not positions */
+  LINENUMBER sublnum;
   char *subchr;
 #ifndef UNIX
   char szSubstText[MAXSUBSTLEN+1];
@@ -2027,8 +2134,9 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
         MEM_DEREF(lin, p->text);  /* p->text may have been realloc()ed */
       }
 
-      scrcol = linecol(hLine, col);
-      UndoDelete(CurrBuffer, lnum, scrcol, lin+col, matchwidth);
+      sublnum = lnum;
+      scrcol = SubstPlace(hLine, col, &sublnum);
+      UndoDelete(CurrBuffer, sublnum, scrcol, lin+col, matchwidth);
       nNumReplaced++;
 
       /* Delete the matched text */
@@ -2036,7 +2144,7 @@ int pascal sublin(p, col, pat, sub, newtext, maxnew, approval, lnum, dir)
       /* Insert the new text */
       if (iSubstLen)
       {
-        UndoInsert(CurrBuffer, lnum, scrcol, NULL, iSubstLen, YES);
+        UndoInsert(CurrBuffer, sublnum, scrcol, NULL, iSubstLen, YES);
         byteins(lin + col, iSubstLen);
         memcpy(lin + col, pSubstText, iSubstLen);
         if (memchr(pSubstText, '\t', iSubstLen))

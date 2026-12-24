@@ -84,6 +84,10 @@ BETTER_THAN_DOS = {
     'fsubst(" *", "_", 0);':        # the same for what can match nothing
         '[1,1,7]_one\n_two\n_three_words_here\n_four_fourteen_(x_(y)_z)\n_\n'
         '_five\tand\ttabs\n_last_line\n',
+    # DOS leaves the line ends within the lines, so that it has only 7 of them
+    'fsubst("o", "a\\nb", 0);':
+        '[1,1,12]a\nbne\ntwa\nb\n  three wa\nbrds here\nfa\nbur fa\nburteen (x (y) z)\n\n'
+        'five\tand\ttabs\nlast line\n',
     # In DOS the cursor goes to a column of the last line which was searched
     'goline(7); rsubst("t", "T", 0);':
         ('one\ntwo\n' + R).replace('t', 'T').replace('last', '[7,1,7]last')
@@ -2445,6 +2449,45 @@ compiler('line numbers behind a comment in a define', '#define X 5 /* a\nb */\nt
          'T(5) : syntax error ', 1)
 compiler('unfinished comment in a define', '#define X 5 /* a\nt() { }\n',
          'the comment which starts in T(1) has no end', 1)
+
+# A line end in the new text splits the line. The numbers of lines and the
+# undo must agree with that.
+NL = b'one\ntoo\n\tx o\nfour'
+for name, pre, call, want, line, last in (
+        ('all', 'gobof();', 'fsubst("o", "a\\nb", 0)',
+         b'|a\nbne\nta\nba\nb\n\tx a\nb\nfa\nbur\n', 1, 9),
+        ('backwards', 'goeof();', 'rsubst("o", "a\\nb", 0)',
+         b'a\nbne\nta\nba\nb\n\tx a\nb\nfa\nb|ur\n', 9, 9),
+        ('backwards from the middle', 'goline(2);  goeol();', 'rsubst("o", "a\\nb", 0)',
+         b'a\nbne\nta\n|ba\nb\n\tx o\nfour\n', 4, 7),
+        ('from the second line', 'goline(2);', 'fsubst("o", "\\n", 0)',
+         b'one\n|t\n\n\n\tx \n\nf\nur\n', 2, 8),
+        ('the starts', 'gobof();', 'fsubst("^", "-\\n", 0)',
+         b'|-\none\n-\ntoo\n-\n\tx o\n-\nfour\n', 1, 8),
+        ('the ends', 'gobof();', 'fsubst("$", "\\n-", 0)',
+         b'|one\n-\ntoo\n-\n\tx o\n-\nfour\n-\n', 1, 8),
+        ('with a tab', 'gobof();', 'fsubst("x o", "a\\n\\tb\\n\\tc", 0)',
+         b'|one\ntoo\n\ta\n\tb\n\tc\nfour\n', 1, 6)):
+    src = ('t() { string s; %s %s; s = sprintf("%%d %%d", currlinenum(), lastlinenum()); '
+           'insert("|"); goeof(); goeol(); insert(s); }' % (pre, call))
+    macro('replaces by line ends, ' + name, src, NL + b'\n', [],
+          want[:-1] + b'%d %d\n' % (line, last))
+    macro('replaces by line ends, %s, undo' % name, 't() { %s %s; }' % (pre, call),
+          NL + b'\n', [UNDO] * 20 + [INS, CTRL_PGUP, HOME, 'Q'], b'Q' + NL + b'\n')
+macro('replaces by line ends in a buffer without a window',
+      'string s; int n;\n' + OTHER % 'gobof(); fsubst("2", "a\\\\nb", 0); goeof(); '
+      's = currline(); n = lastlinenum(); setcurrbuf(c); insert(s); insert(itoa(n)); '
+      'delete_buffer(h);', A, [], b'34' + A)
+for name, answers, want in (
+        ('yes', 'yyyyy', b'a\nbne\nta\nba\nb\n\tx a\nb\nfa\nbur\n'),
+        ('no', 'nynyn', b'one\nta\nbo\n\tx a\nb\nfour\n'),
+        ('quit', 'yyq', b'a\nbne\nta\nbo\n\tx o\nfour\n'),
+        ('global', 'yg', b'a\nbne\nta\nba\nb\n\tx a\nb\nfa\nbur\n')):
+    edit('replaces by line ends if asked, ' + name, NL + b'\n',
+         [SUBST, 'o\r', 'a\\n', 'b\r', 'y'] + list(answers), want)
+    edit('replaces by line ends if asked, %s, undo' % name, NL + b'\n',
+         [SUBST, 'o\r', 'a\\n', 'b\r', 'y'] + list(answers) + [UNDO, INS, CTRL_PGUP, HOME, 'Q'],
+         b'Q' + NL + b'\n')
 
 def main():
     words = sys.argv[1:]
