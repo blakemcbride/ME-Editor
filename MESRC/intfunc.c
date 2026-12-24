@@ -120,6 +120,14 @@ static int (pascal *text_prims[])() =
 };
 #endif
 
+/* long_to_str - writes a long, or an unsigned long, into buf */
+static long_to_str(d, buf)
+  DATUM *d;
+  char  *buf;
+{
+  sprintf(buf, (d->type == LONG) ? "%ld" : "%lu", d->u_num.ulval);
+}
+
 pascal do_args(funccode, nargs)
   int  funccode;
   int  nargs;
@@ -163,6 +171,19 @@ pascal do_args(funccode, nargs)
 	  d->sval = emalloc(MAXCHARS);
 	sprintf(d->sval, "%d", d->u_num.nval);
       }
+      else if ((type == LONG || type == UNSIGNED+LONG) && *atype == STRING)
+      {
+	/* convert from long to string */
+	if (d->sval == NULL)
+	  d->sval = emalloc(MAXCHARS);
+	long_to_str(d, d->sval);
+	d->type = STRING;
+      }
+      else if ((type == LONG || type == UNSIGNED+LONG) && *atype == NUMBER)
+      {
+	d->u_num.nval = (int) d->u_num.lval;
+	d->type = NUMBER;
+      }
       else if (type == STRING && *atype == NUMBER)
       {
 	/* convert from string to integer */
@@ -205,6 +226,17 @@ pascal do_edfunc(funccode, nargs)
     if (d->type == NUMBER)	/* we have a numerical arg */
     {
       sprintf(nbuf, "%d", d->u_num.nval);
+      if (inscmd)
+	insstr = nbuf;
+      else
+      {
+	nungetc('\r');
+	nungets(nbuf);
+      }
+    }
+    else if (d->type == LONG || d->type == UNSIGNED+LONG)
+    {
+      long_to_str(d, nbuf);
       if (inscmd)
 	insstr = nbuf;
       else
@@ -653,6 +685,8 @@ pascal p_sprintf(arglist)
   fmt = (arglist[0] == NULL) ? NULL : arglist[0]->sval;
   if (arglist[0] && arglist[0]->type == NUMBER)
     sprintf(fmt = nbuf, "%d", arglist[0]->u_num.nval);
+  else if (arglist[0] && arglist[0]->type != STRING)
+    long_to_str(arglist[0], fmt = nbuf);
 
   while (fmt && (c = *fmt++) != '\0' && b < e)
   {
@@ -678,9 +712,11 @@ pascal p_sprintf(arglist)
       else if (d->type == STRING)
         strcpy(nbuf, "0");
       else
-        sprintf(nbuf, "%ld", d->u_num.lval);
+        long_to_str(d, nbuf);
       if (c == 's' && d->type == NUMBER)
         sprintf(s = nbuf, "%d", d->u_num.nval);
+      else if (c == 's' && d->type != STRING)
+        long_to_str(d, s = nbuf);
       if (c == 'l' && *fmt == 'd')
         fmt++;
       while (*s && b < e)

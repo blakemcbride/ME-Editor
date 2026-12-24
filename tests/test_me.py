@@ -998,6 +998,14 @@ macro('keyboard_push and a recorded key',
       'keyboard_pop(1); }', A,
       [F[4], 'XY', F[4], ' ', '\x1b[1;2S', '\x14', '\x1b', '\x1b[21~', '\x14', '\x14'],
       b'XYXYXY\ntwo\nthree\nfour\nfive\n')
+macro('long given to a string function',
+      'long l;\nunsigned long u;\nx() { return strcat("zz", "yy"); }\n'
+      't() { x(); l = 5; insert(strcat("a", l)); l = 100000; l = l * 100000; insert(strcat(l, "b")); '
+      'insert(l); u = l; insert(sprintf(" %s %d ", l, l)); insert(sprintf(l)); '
+      'insert(itoa(strlen(l))); insert(repstr("c", l - l + 3)); insert(u); }',
+      A, [], b'a510000000000b10000000000 10000000000 10000000000 1000000000011ccc10000000000' + A)
+macro('long given to a command', 'long l;\nt() { l = 3; goline(l); insert("Q"); }',
+      A, [], b'one\ntwo\nQthree\nfour\nfive\n')
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '
