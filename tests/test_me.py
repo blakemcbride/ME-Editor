@@ -2231,6 +2231,21 @@ sample('a line of blanks ends a paragraph too', 'WP', W + b'   \na b\n', [alt('k
 sample('centers without the old blanks', 'WP', b'  mid  \nx\n', ['\x03', UP, '\x03'],
        b' ' * 37 + b'mid\nx\n')
 
+CB = b'if (a) {\n  x;\n  while (b) {\n    y;\n  }\n  z;\n'
+for name, text, line, want in (
+        ('the line of its brace', CB[:35] + b'w\n', 5, CB[:35] + b'  }\n  w\n'),
+        ('not that of a closed one', CB + b'w\n', 7, CB + b'}\nw\n'),
+        ('no brace', b'x\ny\n', 2, b'x\n}\ny\n')):
+    @test('macro sample MISC, } goes below ' + name)
+    def _(d, text=text, line=line, want=want):
+        open(d + '/f', 'wb').write(text)
+        open(d + '/T', 'w').write('t() { cbrace_on(); rbrace(); }\n'
+                                  'init() { assign_key("t", "F11"); }\n')
+        subprocess.run([MACCOMP, 'T'], cwd=d, capture_output=True, timeout=10)
+        m = Me(['-l' + ROOT + '/build/macros/MISC', '-lT', 'f'], d)
+        equal(m.keys(*[DOWN] * (line - 1), '\x1b[23~').save(), 0)
+        equal(open(d + '/f', 'rb').read(), want)
+
 
 def main():
     words = sys.argv[1:]

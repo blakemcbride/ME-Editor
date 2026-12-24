@@ -209,13 +209,13 @@ rbrace()
   save_position();        
   back = nb = 0;
 
-  while (nb || rsearch("{|}"))
+  while (nb || rsearch("[{}]"))
   {
     /* If we have a brace, adjust the level */
     if ((cc = currchar()) == '}')
       nb++;
     else if (cc == '{')
-      if (--nb <= 0)  break;
+      if (--nb < 0)  break;     /* not one which is closed already */
 
     /* Move back a character (6000 chars from the starting pt maximum) */
     if (!left())
@@ -228,6 +228,9 @@ rbrace()
 
   /* Move to the first non-blank on the left-brace line. Col is the
      column number of the non-blank */
+  gobol();
+  while (currchar() == ' ' || currchar() == '\t')
+    right();
   col = currcol();
   restore_position();
 
