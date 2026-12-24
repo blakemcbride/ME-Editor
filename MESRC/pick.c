@@ -582,8 +582,8 @@ pascal block_pick(which, dflag, copyflag, rect)
 {
   HANDLE  p;
   LINE    *pLine;
-
   char c = 'd';
+  int  was_empty;
 
   if (is_own_pickbuf(which))
     return;
@@ -595,6 +595,7 @@ pascal block_pick(which, dflag, copyflag, rect)
 
   mark_type[which] = (rect) ? RECT : NORMAL;
   clear_pickbuf(which, dflag);
+  was_empty = (PickBuffer[which]->firstline == (HANDLE) NULL);
 
   if (rect) {
     rect_pick(which);
@@ -607,7 +608,9 @@ pascal block_pick(which, dflag, copyflag, rect)
   {
     pickchars(which, m_begin, text_pos(m_begin, bcol), text_pos(m_begin, ecol));
     MEM_DEREF_LINE(pLine, m_begin);
-    if (lineidx(m_begin,ecol) - lineidx(m_begin,bcol) < pLine->numchars) 
+    /* A piece of a line goes into a line, but not together with others */
+    if (was_empty &&
+        lineidx(m_begin,ecol) - lineidx(m_begin,bcol) < pLine->numchars) 
       mark_type[which] = PUSH;
   }
   else

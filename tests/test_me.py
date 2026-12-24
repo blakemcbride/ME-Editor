@@ -951,6 +951,15 @@ edit('Esc when asked how to delete a rectangle', TEN,
      [CUT, SH_F7, DOWN, RIGHT, SH_F7, 'd', '\x1b', PASTE], TEN)
 edit('Esc when asked how to cut a rectangle', TEN,
      [CUT, SH_F7, DOWN, RIGHT, SH_F7, 'p', '\x1b', PASTE], TEN)
+P = b'ccc\naaa bbb\nddd\n'
+edit('append a piece of a line to a line', P,
+     [CUT, MARK, RIGHT, RIGHT, MARK, 'a', DOWN, PASTE],
+     b' bbb\nccc\naaa\nddd\n')
+edit('append a piece of a line to another', P,
+     [DOWN, MARK, RIGHT, RIGHT, MARK, 'p', RIGHT, MARK, RIGHT, RIGHT, MARK, 'a',
+      LEFT, DOWN, PASTE], b'ccc\n \naaa\nbbb\nddd\n')
+edit('append a piece of a line to an empty pick buffer', P,
+     [MARK, RIGHT, MARK, 'a', DOWN, PASTE], b'c\nccaaa bbb\nddd\n')
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '
