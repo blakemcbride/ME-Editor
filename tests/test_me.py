@@ -1722,6 +1722,12 @@ for name, body, want in (
           'insert("|"); }' % body, A, [], want)
 
 
+for name in 'T', 'G':                   # one which exists, and a new one
+    macro('create_buffer("%s"), cursor' % name,
+          't() { goline(2); setcol(3); create_buffer("%s"); insert("|"); }' %
+          name, A, [], b'one\ntw|o\nthree\nfour\nfive\n')
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

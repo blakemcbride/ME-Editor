@@ -198,7 +198,7 @@ pascal create_buffer(filename)
     read_text(f, b);
     my_close(f);
     if (b->lastlnum == 0)  goto a;
-    b->currlinenum = scr_col = 1;
+    b->currlinenum = 1;
     b->currentline = b->firstline;
   }
   else
