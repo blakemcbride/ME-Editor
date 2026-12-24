@@ -2225,6 +2225,12 @@ sample('a comment behind blanks', 'COMMENTS', b'X' * 60 + b'   \n', [alt('c'), '
 sample('a comment behind a long line', 'COMMENTS', b'X' * 70 + b'\n', [alt('c'), 'z'],
        b'X' * 70 + b'/* z*/\n')
 
+sample('a line of blanks ends a paragraph', 'WP', W + b'   \na b\n', [alt('j')], J + b'   \na b\n')
+sample('a line of blanks ends a paragraph too', 'WP', W + b'   \na b\n', [alt('k'), '80\r'],
+       W[:-1].replace(b'\n', b' ') + b'\n   \na b\n')
+sample('centers without the old blanks', 'WP', b'  mid  \nx\n', ['\x03', UP, '\x03'],
+       b' ' * 37 + b'mid\nx\n')
+
 
 def main():
     words = sys.argv[1:]

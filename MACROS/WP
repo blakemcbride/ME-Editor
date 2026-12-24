@@ -186,7 +186,7 @@ wordcount(str)
 is_line_blank(str)
   string str;
 {
-  rtrim(str);
+  str = rtrim(str);
   return (str == "");
 }
 
@@ -198,8 +198,8 @@ center()
   text = currline();
   gobol();         /* get rid of the characters in the line */
   deleol();
-  ltrim(text);     /* remove leading & trailing blanks      */
-  rtrim(text);
+  text = ltrim(text);     /* remove leading & trailing blanks      */
+  text = rtrim(text);
   setcol((80 - strlen(text)) / 2);   /* go to midway point  */
   insert(text);    /* re-insert the text                    */
   gobol();         /* move to the next line down            */
