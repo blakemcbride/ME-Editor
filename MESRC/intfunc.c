@@ -504,7 +504,7 @@ pascal p_index(arglist)
 {
   char *s1 = arglist[0]->sval;
   char *s2 = arglist[1]->sval;
-  char *t  = strndx(s1, strlen(s1), s2, strlen(s2));
+  char *t  = (*s2) ? strndx(s1, strlen(s1), s2, strlen(s2)) : s1;
 
   push(NUMBER, (t) ? (t - s1 + 1) : 0, NULL);
 }

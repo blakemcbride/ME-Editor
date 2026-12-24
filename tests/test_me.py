@@ -2899,6 +2899,10 @@ macro('key codes which no key has',
       A, [','], b'0self_insert,' + A[1:])
 
 
+macro('index of nothing', 't() { insert(itoa(index("", ""))); insert(itoa(index("ab", ""))); insert(itoa(index("", "a"))); insert(itoa(index("ab", "b"))); }',
+      A, [], b'1102' + A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
