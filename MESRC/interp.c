@@ -1020,6 +1020,8 @@ SYMBOL *pascal set_array_var(sym, index, d)
 
   if (!width)
     execerror("Array assignment to a non-array");
+  if (d->type == ADDR)
+    execerror("An array can't hold an address");
 
   if (index >= width)
     index = width;
@@ -1036,9 +1038,6 @@ SYMBOL *pascal set_array_var(sym, index, d)
     case ULVAR :
       sym->u.larrayval[index-1] = (d->type == STRING) ? atol(d->sval)
                                                       : LONGVAL(d);
-      break;
-    case ADDR  : 
-      sym->u.ularrayval[index-1] = d->u_num.ulval;
       break;
     case SVAR  :
       s = sym->u.sarrayval[index-1];

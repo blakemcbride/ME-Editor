@@ -2745,6 +2745,12 @@ for n, want in ('3000000000', b'3000000000'), ('-3000000000', b'-3000000000'), (
           'g(x) long x; { insert(sprintf("%%ld", x)); }\nt() { domacro("g %s"); }' % n, A, [], want + A)
 
 
+for typ in 'int', 'long', 'string':
+    macro('address in an array, ' + typ, 'int x;\nt() { %s p[2]; insert("a"); p[1] = &x; insert("b"); }' % typ,
+          A, [' '], b'a' + A, "An array can't hold an address")
+macro('address in a variable', 'int x;\nt() { int p; p = &x; insert(p == &x); }', A, [], b'1' + A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]
