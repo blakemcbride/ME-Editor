@@ -242,6 +242,61 @@ static int behind_unary_minus()
   return(YES);
 }
 
+/* directive_name - reads up to the name behind a directive and returns the */
+/*   first character of that. It must be on the same line.                  */
+static int directive_name(directive)
+  char *directive;
+{
+  int  c, c2;
+  char msg[80];
+
+  for (;;)
+  {
+    while ((c = ngetc()) != '\n' && c != EOF && isspace(c))  ;
+    if (c != '/')
+      break;
+    if ((c2 = ngetc()) != '*')
+    {
+      nungetc(c2);
+      break;
+    }
+    eat_comment();
+  }
+  if (c == '\n' || c == EOF)
+  {
+    sprintf(msg, "there is no name behind #%s", directive);
+    execerror(msg, NULL);
+  }
+  return(c);
+}
+
+/* get_file_name - reads the name behind an #include, without its quotes */
+static get_file_name(buf)
+  char *buf;
+{
+  int  c, close;
+  char *s;
+
+  c = directive_name("include");
+  if (c != '"' && c != '<')
+  {
+    nungetc(c);
+    get_token(buf);
+    return;
+  }
+  close = (c == '<') ? '>' : '"';
+  for (s = buf;  (c = ngetc()) != close;  *s++ = c)
+  {
+    if (c == '\n' || c == EOF)
+      execerror("the name behind #include has no closing quote", NULL);
+    if (s >= buf + MAXCHARS - 1)
+      execerror("the name is too long", NULL);
+  }
+  *s = '\0';
+  if (s == buf)
+    execerror("there is no name behind #include", NULL);
+}
+
 /* next_token - lexical analyzer used by yylex(). */
 static int next_token()
 {
@@ -268,7 +323,7 @@ start:
 
   if (c == PreprocChar)
   {
-    get_alpha_token(buf);
+    nungetc(get_alpha_token(buf));
     if (!strcmp(buf, "define"))
     {
       char expansion[MAXCHARS];
@@ -309,7 +364,7 @@ start:
     }
     else if (!strcmp(buf, "include"))
     {
-      get_token(buf);          /* get the macro token */
+      get_file_name(buf);
       include_file(buf);
     }
     else
@@ -832,13 +887,14 @@ nungets(s)
 
 /* ngetc - this is the main routine which reads in characters */
 #ifdef UNIX
+int LastFileChar = '\n';       /* last character read from the current file */
+
 /* This version reads one character at a time, so lines can have any length, */
 /* the text after an #include is not read ahead of the included file, and    */
 /* the last line does not need a linefeed. DOS line ends are accepted.       */
 ngetc()
 {
   int c;
-  static int last_c = '\n';     /* last character read from a file */
   extern int dumptext;
 
   if (bp >= 0)
@@ -846,26 +902,26 @@ ngetc()
 
   while (ifd != NULL)
   {
-    if (last_c == '\n')
+    if (LastFileChar == '\n')
       yytext = yylinebuf;       /* starting a new line */
 
     while ((c = getc(ifd)) == '\r')  ;
     if (c == EOF || c == 0x1A)  /* end of file, or a DOS end-of-file mark */
     {
-      if (last_c != '\n')
-        return last_c = '\n';
+      if (LastFileChar != '\n')
+        return LastFileChar = '\n';
       pop_file();
       continue;
     }
 
-    if (last_c == '\n')
+    if (LastFileChar == '\n')
       linectr++;
     if (yytext < yylinebuf + sizeof(yylinebuf) - 1)
       *yytext++ = c;
     *yytext = '\0';
     if (dumptext && c == '\n')
       printf("%d: %s", linectr, yylinebuf);
-    return last_c = c;
+    return LastFileChar = c;
   }
   return EOF;
 }

@@ -59,7 +59,15 @@ typedef struct fileinfo         /* nested file info for the compiler */
   char   *filename;
   FILE   *fp;
   int    linectr;
+#ifdef UNIX
+  int    prevchar;              /* the last one read from the previous file */
+#endif
 } FILEINFO;
+
+#ifdef UNIX
+extern int  LastFileChar;
+extern char *yytext, yylinebuf[];
+#endif
 
 FILEINFO *CurrFileInfo = NULL;
 char *MainFileName = NULL;              /* known when it has been read */
@@ -143,15 +151,6 @@ include_file(filename)
   char *filename;
 {
   FILE *f;
-  char *strchr();
-  
-  if (strchr("<\"", *filename))
-  {
-    char *s;
-    filename++;
-    if ((s = strchr(filename, '>')) || (s = strchr(filename, '"')))
-      *s = '\0';
-  }
 
 #ifdef UNIX
   if ((f = open_source(filename)) == NULL)
@@ -192,6 +191,11 @@ push_file(filename, fp)
     CurrFileInfo->linectr = linectr;  /* save prev file's linectr */
   fi->linectr = linectr = 0;
   CurrFileInfo = fi;
+#ifdef UNIX
+  /* The rest of the line with the #include is read after this file */
+  fi->prevchar = LastFileChar;
+  LastFileChar = '\n';
+#endif
   
   ifd = fp;
 }
@@ -203,6 +207,10 @@ pop_file()
   if (CurrFileInfo == NULL)             /* already at the end of the input */
     return(NO);
   oldfi = CurrFileInfo;
+#ifdef UNIX
+  LastFileChar = oldfi->prevchar;
+  yytext = yylinebuf;
+#endif
   CurrFileInfo = CurrFileInfo->prevfile;
   fclose(oldfi->fp);
   if (CurrFileInfo != NULL)

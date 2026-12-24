@@ -706,7 +706,7 @@ compiler('break outside a loop', 't()\n{\n  break;\n}\n',
 compiler('unfinished comment', 't()\n{\n  insert("a"); /* ab * / \n}\n\n',
          'the comment which starts in T(3) has no end', 1)
 compiler('unfinished comment in an include', '#include "I"\nt() { } /* */\n',
-         'T(2) : the comment which starts in I(2) has no end', 1,
+         'T(1) : the comment which starts in I(2) has no end', 1,
          {'I': 'int i;\n/* x\n'})
 compiler('comments', '/**/ /***/ /* a ** b **/\nt() { /*/ x */ }\n/* end */',
          'The compiled macro is in file T.exm', 0)
@@ -2753,6 +2753,28 @@ macro('address in a variable', 'int x;\nt() { int p; p = &x; insert(p == &x); }'
 
 macro('ltrim', 't() { insert(ltrim("  a b ")); insert(ltrim(" \\t")); insert(ltrim("c")); '
       'insert(ltrim(strcat(repstr(" ", 300), "0123456789"))); }', A, [], b'a b c0123456789' + A)
+
+
+OK = 'The compiled macro is in file T.exm'
+for name, line in (
+        ('comment directly behind', '#include "x.h"/* text */'), ('comment', '#include "x.h" /* text */'),
+        ('<> and a comment', '#include <x.h>/* text */'), ('nothing between', '#include"x.h"'),
+        ('comment before', '#include /* text */ "x.h"'), ('no quotes', '#include x.h'),
+        ('no quotes and a comment', '#include x.h /* text */'),
+        ('blank in the name', '#include "x y.h"'), ('blank in the name, <>', '#include <x y.h>'),
+        ('> in the name', '#include "x>y.h"')):
+    files = {n: 'int n;\n' for n in ('x.h', 'x y.h', 'x>y.h')}
+    compiler('include, ' + name, line + '\nt()\n{\n  n = 1;\n}\n', OK, 0, files)
+    compiler('include, %s, line number' % name, line + '\nt()\n{\n  goto 1;\n}\n'.replace('1', '+'),
+             'T(4) : goto needs the name of a label', 1, files)
+    compiler('include, %s, line number in the file' % name, line + '\nt() { }\n',
+             '%s(2) : unknown directive #x' % ('x>y.h' if '>y' in line else 'x y.h' if 'x y' in line else 'x.h'),
+             1, {n: 'int n;\n#x\n' for n in files})
+compiler('include, the line goes on', '#include "x.h" int m;\nt() { n = m; goto +; }\n',
+         'T(2) : goto needs the name of a label', 1, {'x.h': 'int n;'})
+compiler('include, no closing quote', '\n#include "x.h\n', 'T(2) : the name behind #include has no closing quote', 1)
+for line in '#include', '#include ""', '#include <>', '#include /* a */':
+    compiler('include without a name, ' + line, '\n%s\n"x.h"\n' % line, 'T(2) : there is no name behind #include', 1)
 
 
 def main():
