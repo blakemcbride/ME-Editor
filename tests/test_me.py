@@ -2689,6 +2689,13 @@ for name, call in ('a function', '" g 5"'), ('tabs', '"\\t \\tg 5"'), ('a comman
           {'a command': b'one\ntwo\n|three\nfour\nfive\n', 'nothing': b'|' + A}.get(name, b'5|' + A))
 
 
+# A hook may set the repeat count while a character is inserted
+for name, hook in ('setcount(1)', 'setcount(1);'), ('setcount(7)', 'setcount(7);'), ('delword', 'setcount(0); delword();'):
+    for keys, want in (['X'], b'X'), (['\x1b', '3', 'X', 'Y'], b'XXXY'):
+        macro('hook for event 0 with %s, %d keys' % (name, len(keys)),
+              'h() { %s }\nt() { add_hook(0, "h"); }' % hook, A, [INS] + keys, want + A)
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

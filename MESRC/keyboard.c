@@ -643,8 +643,17 @@ static RunCommand(i, c, force_insert)
     UndoStartCommand(CurrBuffer);
 
   if (cmd == self_insert)
-    while (GlobalCount--)
+  {
+    /* A hook may set GlobalCount, which must not change how often we do it */
+    int count = GlobalCount;
+
+    while (count-- > 0)
+    {
+      GlobalCount = count;
       get_text(insmode, c);
+    }
+    GlobalCount = 0;            /* as the manual says about event 9 */
+  }
   else
     (*cmd)();
   LastCommand = cmd;  /* set LastCmd AFTER cmd is done */
