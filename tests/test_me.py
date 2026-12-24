@@ -78,6 +78,9 @@ BETTER_THAN_DOS = {
         'one\ntwo\n' + R.replace('four ', 'four |[4,7,7]'),
     'goline(2); command(187); down(); command(187); command(136); '
     'command(136); insert("|");': 'one\n|[2,2,7]two\n' + R,
+    # In DOS '^' does not match an empty line, though '$' does
+    'fsubst("^", "> ", 0);': '[1,1,7]' + ''.join(
+        '> %s\n' % s for s in ('one\ntwo\n' + R).split('\n')[:-1]),
     # In DOS the cursor goes to a column of the last line which was searched
     'goline(7); rsubst("t", "T", 0);':
         ('one\ntwo\n' + R).replace('t', 'T').replace('last', '[7,1,7]last')
@@ -968,12 +971,12 @@ edit('ignoring case after Esc', H,
      [CASE, ' ', SEARCH, 'HELLO\r', UP, SEARCH, '\x1b', SEARCH, '\r', 'X'],
      b'xx\nXello\nhello hEllO\nend\n')
 for pat, sub, text, want in (
-        ('b*', '-', b'abc\n', b'-a-c\n'), ('^', '> ', b'ab\n\nc\n', b'> ab\n\n> c\n'),
+        ('b*', '-', b'abc\n', b'-a-c\n'), ('^', '> ', b'ab\n\nc\n', b'> ab\n> \n> c\n'),
         ('^', '', b'ab\nc\n', b'ab\nc\n'), ('b*', '', b'abbc\n', b'ac\n'),
         ('b', 'bb', b'abbc\n', b'abbbbc\n'), ('$', ';', b'ab\nc\n', b'ab;\nc;\n')):
     # Each one approved, and all at once, must give the same
     edit('replacing an empty match, %s by "%s"' % (pat, sub), text,
-         [SUBST, pat + '\r', sub + '\r', 'y', 'y', 'y'], want)
+         [SUBST, pat + '\r', sub + '\r', 'y', 'y', 'y'] + ['y'] * (sub == '> '), want)
     edit('replacing all empty matches, %s by "%s"' % (pat, sub), text,
          [SUBST, pat + '\r', sub + '\r', 'n'], want)
 K = b'x' + b'K' * 3000 + b'\nabc\n'
@@ -1968,6 +1971,73 @@ def _(d):
         subprocess.run([MACCOMP, n], cwd=d, capture_output=True, timeout=10)
     equal(Me(['-lT', 'f'], d).keys('\x1b[23~').save(), 0)
     equal(open(d + '/f', 'rb').read(), b'ab56' + A)
+
+
+for pat, new, text, want in (
+        ('{\\(a\\)b}*\\(a\\)', '<\\1\\2>', b'ababa', b'<aa>'),
+        ('{\\(a\\|b\\)}*c', '\\1', b'aa|bc', b'aa|b'),
+        ('{\\([ab]\\)x}*c', '<\\1>', b'axbxaxc', b'<a>'),
+        ('{\\([ab]\\)x}*bxc', '<\\1>', b'axbxbxc', b'<b>'),
+        ('{\\(a\\)c|\\(b\\)|xy}z', '<\\1>', b'acxyz', b'ac<>'),
+        ('{\\(a\\)?|ab}c', '<\\1>', b'abc', b'<a>'),
+        ('{\\(a\\)??|ab}c', '<\\1>', b'abc', b'<>')):
+    edit('group of a failed attempt, %s' % pat, text + b'\n',
+         [SUBST, pat + '\r', new + '\r', 'n'], want + b'\n')
+edit('\\c of a failed attempt', b'ac  xy\n', [SEARCH, '{a\\cb|xy}\r', 'X'], b'ac  Xy\n')
+edit('\\c of a failed attempt, repeated', b'aqaqab\n', [SEARCH, '{a\\cq}*ab\r', 'X'],
+     b'aqaXab\n')
+E9 = b'a\n\nb\n\n'
+edit('^ matches an empty line', E9, [SUBST, '^\r', '> \r', 'n'], b'> a\n> \n> b\n> \n')
+edit('^ matches an empty line, asking', E9, [SUBST, '^\r', '>\r', 'y', 'y', 'y', 'n', 'y'],
+     b'>a\n>\nb\n>\n')
+edit('^ matches an empty line, nothing put there', E9, [SUBST, '^\r', '\r', 'y'] +
+     ['y'] * 4 + ['X'], b'a\n\nb\nX\n')
+edit('^ matches an empty line, backward', E9,
+     [alt('g'), '$\r', END, SH_F6, '^\r', '!\r', 'n'], b'!a\n!\n!b\n!\n')
+edit('^ matches an empty line, search', E9, [DOWN, SEARCH, '^\r', 'X', SEARCH, '\r', 'Y',
+                                              SEARCH, '\r', 'Z'], b'a\nX\nY\nZ\n')
+
+
+for name, body, want in (
+        ('setbufnum(10)', 'n = setbufnum(10) + 10 * setbufnum(9) + 100 * setbufnum(-1);', b'10'),
+        ('repstr of nothing', 's = repstr("", 2000000000); n = strlen(s);', b'0'),
+        ('ctags', 'ctags(); ctags("x", 3); n = 7;', b'7'),
+        ('value of an assignment to an element', 'n = (a[1] = "77") + 1;', b'78'),
+        ('value of an assignment to a long element', 'n = (l[2] = "78") + 1;', b'79'),
+        ('value of an assignment to a string element', 'n = (b[1] = 5) + 1;', b'6'),
+        ('get_key_assignment by name', 's = get_key_assignment("F1");', b'delline0'),
+        ('get_key_assignment by code', 's = get_key_assignment(187);', b'delline0'),
+        ('get_key_assignment, no such key', 's = get_key_assignment("NOKEY");', b'0'),
+        ('sprintf converts strings', 's = sprintf("%d %d %ld|", "12", "A", "5");', b'12 65 5|0'),
+        ('change_option, too large', 'change_option("sh", 7); change_option("sh", 256); '
+         'change_option("sh", -1); n = get_option("sh");', b'7'),
+        ('change_option, color', 'change_option("fg", 6); change_option("fg", 300); '
+         'change_option("fg", 16); n = get_option("fg");', b'6'),
+        ('change_option, yes', 'change_option("bt", 256); n = get_option("bt");', b'1'),
+        ('addresses', 'n = (&n == &i) + 10 * (&n == &n) + 100 * (&a[1] != &a[2]);', b'110')):
+    macro('small, ' + name, 't() { int n, i, a[3]; long l[3]; string s, b[2]; s = ""; '
+          'n = 0; %s insert(sprintf("%%s%%d", s, n)); }' % body, A, [], want + A)
+macro('small, get_key_assignment of a recording',
+      't() { insert(get_key_assignment(20)); }', A,
+      [HOME, CAPTURE, LEFT, CAPTURE, ' ', '\x1b[1;2S', '\x14\x1b', '\x1b[23~'],
+      b'(recording)' + A)
+macro('small, stack underflow', 't() { int n; n = u(); }\nu() { }', A, [' ', 'X'],
+      b'X' + A[1:], 'Interpreter stack underflow')
+for name, source, message, rc in (
+        ('0x', 't() { insert(itoa(0x)); }', 'T(1) : there are no digits behind 0x', 1),
+        ('2147483648', 't() { insert(itoa(2147483648)); }',
+         'T(1) : the number 2147483648 is too large', 1),
+        ('-2147483648', 't() { insert(itoa(-2147483648 + 2147483647 + 0x80000000)); }',
+         'The compiled macro is in file T.exm', 0),
+        ('no parameter', 't(a)\nint a, b;\n{ int c; }',
+         'T(2) : warning: b is not a parameter, so it is a local variable\n'
+         'The compiled macro is in file T.exm', 0),
+        ('two cases', 't(a)\nint a;\n{\n  switch (a)\n  {\n    case 1: up();\n'
+         '    case \'a\': break;\n    case 97: down();\n  }\n}',
+         'T(9) : a switch has two cases with the same value', 1),
+        ('two switches', 't(a)\nint a;\n{ switch (a) { case 1: switch (a) { case 1: up(); '
+         'case 2: up(); } case 2: up(); } }', 'The compiled macro is in file T.exm', 0)):
+    compiler('small, ' + name, source, message, rc)
 
 
 def main():

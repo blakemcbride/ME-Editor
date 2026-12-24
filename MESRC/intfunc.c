@@ -222,6 +222,14 @@ pascal do_edfunc(funccode, nargs)
   CheckCommand(funccode);
 #endif
 
+  /* ctags() does nothing, but its arguments must go */
+  if (funccode == 0)
+  {
+    while (nargs--)
+      pop();
+    return;
+  }
+
   /* See if we are processing an insert() command */
   inscmd = (funccode == _INSCHAR);
 
@@ -429,7 +437,12 @@ pascal p_filename(arglist)
 pascal p_get_key_assignment(arglist)
   DATUM *arglist[];
 {
-  push(STRING, 0, (arglist[0]) ? keyname(arglist[0]->u_num.nval) : (UCHAR *) "");
+  int key = 0;
+
+  if (arglist[0])               /* a string is the name of a key */
+    key = (arglist[0]->type == STRING) ? KeynameToInt(arglist[0]->sval)
+                                       : arglist[0]->u_num.nval & 0xFF;
+  push(STRING, 0, (key > 0) ? keyname(key) : (UCHAR *) "");
 }
 
 pascal p_get_rawchar(arglist)
@@ -583,8 +596,9 @@ pascal p_repstr(arglist)
   int  len_so_far;
 
   buf[0] = '\0';
-  for (len_so_far = 0;	n-- > 0 && len_so_far + slen < MAXCHARS;  len_so_far += slen)
-    strcat(buf, str1);
+  if (slen > 0)
+    for (len_so_far = 0;  n-- > 0 && len_so_far + slen < MAXCHARS;  len_so_far += slen)
+      strcat(buf, str1);
 
   push(STRING, 0, buf);
 }
@@ -637,7 +651,7 @@ pascal p_setpicknum(arglist)
 {
   int pnum = arglist[0]->u_num.nval;
 
-  if (pnum >= 0 && pnum < MAXPICKBUF)
+  if (pnum >= 0 && pnum <= 9)    /* the last of the MAXPICKBUF is internal */
   {
     push(NUMBER, YES, NULL);	 /* success - return code 1    */
     CurrPickNum = pnum;
@@ -718,8 +732,9 @@ pascal p_sprintf(arglist)
         s = (d->type == STRING && d->sval) ? d->sval : "";
       else if (d->type == NUMBER)
         sprintf(nbuf, "%d", d->u_num.nval);
-      else if (d->type == STRING)
-        strcpy(nbuf, "0");
+      else if (d->type == STRING)       /* converted as in do_args() */
+        sprintf(nbuf, "%ld", (!d->sval) ? 0L : (isdigit(d->sval[0])) ?
+                              atol(d->sval) : (long) d->sval[0]);
       else
         long_to_str(d, nbuf);
       if (c == 's' && d->type == NUMBER)
@@ -858,6 +873,9 @@ pascal p_create_window(arglist)
   for (i = 0;  i < 4;  i++)
     if (arglist[i] == NULL)
       execerror("create_window needs 4 arguments");
+  for (i = 0;  arglist[i];  i++)
+    if (arglist[i]->type == STRING)
+      arglist[i]->u_num.nval = atoi(arglist[i]->sval);
   for (i = 0;  i < 4;  i++)             /* keep it on the screen */
     arglist[i]->u_num.nval = max((i & 1) ? 0 : 1, min(arglist[i]->u_num.nval,
                                    (i & 1) ? screen.width-1 : screen.length));

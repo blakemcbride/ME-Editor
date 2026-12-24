@@ -533,7 +533,7 @@ UCHAR *pascal GetKeyAssignment(keys)
     case KEY_EDFUNC     :
       return ((i=ky->uaction.edfunction) >= 0) ? EdFunctions[i].funcname : "";
     case KEY_TEXTMAC    :
-      return(ky->uaction.textmacro);
+      return("(recording)");
     case KEY_USERMAC    :
       return(ky->uaction.usermacro->progname);
     default             :

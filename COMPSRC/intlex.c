@@ -212,9 +212,19 @@ static int InDeclaration = NO;  /* YES between a type like 'int' and the ';' */
 int IsNewSymbol;                /* was the last name not known before? */
 int AtEndOfFile = NO;           /* YES if all of the source has been read */
 int InParamList = NO;           /* YES from the name of a function to the ')' */
+int InParamDecls = NO;          /* and from there to the '{' */
 
-/* yylex - lexical analyzer used by yyparse(). */
+static int LastToken = 0;
+static int next_token();
+
+/* yylex - gives the next token to yyparse() */
 yylex()
+{
+  return LastToken = next_token();
+}
+
+/* next_token - lexical analyzer used by yylex(). */
+static int next_token()
 {
   int  c;
   int  num;
@@ -285,7 +295,10 @@ getnum:
     nungetc(c);
     /* 2147483648 is allowed as it is needed with a minus */
     for (p = buf;  *p == '0' && p[1];  p++)  ;
-    if (ishex ? strlen(p) > 8 : strlen(p) > 10 || strtoul(p, NULL, 10) > 2147483648UL)
+    if (ishex && !*buf)
+      execerror("there are no digits behind 0x", NULL);
+    if (ishex ? strlen(p) > 8 : strlen(p) > 10 || strtoul(p, NULL, 10) >
+                                2147483647UL + (LastToken == '-'))
     {
       char msg[MAXCHARS + 40];
       sprintf(msg, "the number %s%s is too large", (ishex) ? "0x" : "", buf);
@@ -444,7 +457,10 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
     case '%' :  return(follow('=', MOD_ASSN, '%'));
     case '~' :  return (BITNOT);
     case '^' :  return (BITXOR);
-    case ')' :  InParamList = NO;    return (c);
+    case ')' :  if (InParamList)
+                  InParamDecls = YES;
+                InParamList = NO;    return (c);
+    case '{' :  InParamDecls = NO;   return (c);
     case ';' :  InDeclaration = NO;  return (c);
     default  :  return (c);
   }

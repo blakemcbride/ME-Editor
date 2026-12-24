@@ -550,7 +550,7 @@ DATUM *pascal express(p)
   int p;
 {
   DATUM  *d1, *d2;
-  int    op;
+  int    op, n;
   SYMBOL *sym;
   int    ops_are_numeric;
   char   *addr;
@@ -768,6 +768,11 @@ DATUM *pascal express(p)
       {
         n1 = d1->u_num.nval;    n2 = d2->u_num.nval;
       }
+      else if (d1->type == ADDR && d2->type == ADDR)
+      {
+        n1 = (d1->u_num.aval > d2->u_num.aval) - (d1->u_num.aval < d2->u_num.aval);
+        n2 = 0;
+      }
       else
       {
         char nbuf1[32], nbuf2[32];
@@ -817,7 +822,14 @@ DATUM *pascal express(p)
       case ASSIGN_SARRAY :
                   sym = &Symtab2[Prog2[++p]];
                   set_array_var(sym, datum_index(d1), d2);
-                  if (d2->type == NUMBER)
+                  /* The result is what the element holds now */
+                  n = min(datum_index(d1), sym->array_width) - 1;
+                  if (sym->type == NVAR || sym->type == UNVAR)
+                    push(NUMBER, sym->u.narrayval[n], NULL);
+                  else if (sym->type == LVAR || sym->type == ULVAR)
+                    push((sym->type == LVAR) ? LONG : UNSIGNED+LONG, 0,
+                         (char *) sym->u.larrayval[n]);
+                  else if (d2->type == NUMBER)
                     push(NUMBER, d2->u_num.nval, NULL);
                   else if (IS_LONG(d2))
                     push(d2->type, 0, (char *) d2->u_num.lval);
@@ -1029,7 +1041,7 @@ pascal push(type, n, s)
 DATUM *pascal pop()
 {
   if (stacksp == 0)
-    execerror("Interpeter stack underflow");
+    execerror("Interpreter stack underflow");
   return &stack[--stacksp];
 }
 

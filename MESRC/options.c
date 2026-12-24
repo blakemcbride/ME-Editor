@@ -304,7 +304,14 @@ pascal change_option(param, nval)
       nval = 1;
     else if (nval == 'n')
       nval = 0;
+    else if (nval > 255)
+      nval = 1;
   }
+  /* A number which does not fit must not turn into another one. Both colors */
+  /*   share a byte.                                                          */
+  else if (p->is_numeric == NUMERIC1 && nval >
+           ((p->optptr == (char *) &Foregrd || p->optptr == (char *) &Backgrd) ? 15 : 255))
+    return NO;
 
   if (p->is_numeric == NUMERIC2)
 #ifdef OS2

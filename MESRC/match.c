@@ -237,11 +237,43 @@ int pascal matchaline(line, pos, pat, dir)
 
 static int rmatch(), closure();
 static int EolMatched = NO;     /* did the last match look at the line's end? */
+static int BolMatched = NO;     /* or at its beginning?                       */
 static int MatchLimit = ERR;    /* if not ERR, a match must end here or before */
+
+/* What the \(...\) and the \c have matched so far. When an attempt fails, that */
+/*   must be as before it.                                                      */
+typedef struct
+{
+  int    beg[MAXBRACES], end[MAXBRACES];
+  HANDLE begline[MAXBRACES], endline[MAXBRACES];
+  int    cursor;
+} GROUPS;
+
+static save_groups(g)
+  GROUPS *g;
+{
+  memcpy(g->beg, braslist, sizeof(braslist));
+  memcpy(g->end, braelist, sizeof(braelist));
+  memcpy(g->begline, brasline, sizeof(brasline));
+  memcpy(g->endline, braeline, sizeof(braeline));
+  g->cursor = MatchedCursorPos;
+}
+
+static restore_groups(g)
+  GROUPS *g;
+{
+  memcpy(braslist, g->beg, sizeof(braslist));
+  memcpy(braelist, g->end, sizeof(braelist));
+  memcpy(brasline, g->begline, sizeof(brasline));
+  memcpy(braeline, g->endline, sizeof(braeline));
+  MatchedCursorPos = g->cursor;
+}
 
 /* clear_groups - forgets what the \(...\) matched, maybe in another line */
 static clear_groups()
 {
+  EolMatched = BolMatched = NO;
+  MatchedCursorPos = ERR;
   memset(braslist, 0, sizeof(braslist));
   memset(braelist, 0, sizeof(braelist));
   memset(brasline, 0, sizeof(brasline));
@@ -286,9 +318,9 @@ int pascal match_one_line(lin, col, endcol, pat, dir)
 
   if (!dir && col >= 0 && !lin[col])     /* start with the end of the line */
   {
-    EolMatched = NO;
     clear_groups();
-    if ((result = amatch(lin, col, pat, 0)) >= 0 && EolMatched)
+    if ((result = amatch(lin, col, pat, 0)) >= 0 &&
+        (EolMatched || BolMatched && col == 0))
     {
       *endcol = result;
       return(col);
@@ -302,7 +334,6 @@ int pascal match_one_line(lin, col, endcol, pat, dir)
   {
 #ifdef NEWGREP
     hEndingLine = hStartLine;   /* a failed match may have changed it */
-    EolMatched = NO;
     clear_groups();
     if ((result = amatch(lin, col, pat, 0)) >= 0)
 #else
@@ -319,12 +350,13 @@ int pascal match_one_line(lin, col, endcol, pat, dir)
   hEndingLine = hStartLine;
 
 #ifdef UNIX
-  /* A pattern like 'x*$' also matches the empty text at the end of a line */
+  /* A pattern like 'x*$' also matches the empty text at the end of a line, */
+  /*   and '^' that in an empty line                                        */
   if (dir && col >= 0)
   {
-    EolMatched = NO;
     clear_groups();
-    if ((result = amatch(lin, col, pat, 0)) >= 0 && EolMatched)
+    if ((result = amatch(lin, col, pat, 0)) >= 0 &&
+        (EolMatched || BolMatched && col == 0))
     {
       *endcol = result;
       return(col);
@@ -388,10 +420,14 @@ static int rmatch(lin, i, pat, rest)
 
     if (*pat == '|')
     {
+      GROUPS groups;
+
       here.pat  = pat + patsize(pat);
       here.next = rest;
+      save_groups(&groups);
       if ((m = rmatch(lin, i, pat+3, &here)) >= 0)
         return(m);
+      restore_groups(&groups);
       hEndingLine = hStart;
       return(rmatch(lin, i, pat+pat[2], &here));
     }
@@ -420,9 +456,16 @@ static int closure(lin, i, pat, rest)
   HANDLE hStart = hEndingLine;
   int    is_group = (*pat == '{');
   int    m, k = i, n = 0, size = 0;
-  int    *ends = NULL;          /* where each repetition of a group ends */
+  struct repeat                 /* before each repetition of a group: where */
+  {                             /*   it began, and what had matched         */
+    int    k;
+    GROUPS groups;
+  } *ends = NULL;
+  GROUPS groups;
   char   *next = pat + patsize(pat);
 
+  if (is_group)
+    save_groups(&groups);
   for (;;)
   {
     /* It has to get longer, or else we would never stop */
@@ -433,25 +476,37 @@ static int closure(lin, i, pat, rest)
     {
       if (n >= size)
       {
-        int *old = ends;
-        ends = (int *) emalloc((size = size * 2 + 64) * sizeof(int));
+        struct repeat *old = ends;
+        ends = (struct repeat *) emalloc((size = size * 2 + 8) * sizeof(*ends));
         if (old)
         {
-          memcpy(ends, old, n * sizeof(int));
+          memcpy(ends, old, n * sizeof(*ends));
           free(old);
         }
       }
-      ends[n++] = k;
+      ends[n].k = k;
+      ends[n++].groups = groups;
+      save_groups(&groups);
     }
     k = m;
   }
 
+  if (!is_group || m == k && hEndingLine == hStart)
+    save_groups(&groups);       /* it matched, but empty text */
+
   for (;;)
   {
     hEndingLine = hStart;
+    restore_groups(&groups);
     if ((m = rmatch(lin, k, next, rest)) >= 0 || k <= i)
       break;
-    k = (is_group) ? ends[--n] : k - 1;
+    if (is_group)
+    {
+      k = ends[--n].k;
+      groups = ends[n].groups;
+    }
+    else
+      k--;
   }
 
   if (ends)
@@ -548,7 +603,10 @@ int pascal omatch(lin, i, pat, j)
   switch (patc)
   {
     case CHAR : if (c == next_patc) bump = 1;  break;
-    case '^'  : return((i == 0) ? 0 : ERR);
+    case '^'  : if (i != 0)
+                  return(ERR);
+                BolMatched = YES;
+                return(0);
 #ifdef NEWGREP
     case '$'  : if (c != '\0')
                   return(ERR);

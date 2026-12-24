@@ -332,6 +332,7 @@ caselist: case
 case    : CASE switchval ':' $start stmtlist $start
           {
             CASESTMT *ca = (CASESTMT *) emalloc(sizeof(CASESTMT));
+            check_case($2);
             ca->value = $2;
             ca->case_begin = $4;
             ca->case_end   = $6;
@@ -557,6 +558,7 @@ declare(sym, type, width, is_array)
 {
   SYMBOL *sp = &Symtab[sym];
   char   msg[MAXCHARS + 40];
+  extern int InParamDecls;
 
   if (is_array && (width <= 0 || width > MAXWIDTH))
   {
@@ -567,6 +569,11 @@ declare(sym, type, width, is_array)
   {
     sprintf(msg, "%s is declared twice, and not as the same", sp->name);
     execerror(msg, NULL);
+  }
+  if (InParamDecls && sp->scope != PARAM && ParseState != STRUCT)
+  {
+    yyplace();
+    printf("warning: %s is not a parameter, so it is a local variable\n", sp->name);
   }
   sp->declared = YES;
   change_type(sym, type);
@@ -680,6 +687,18 @@ resolveContinues(loopstart)
     Prog[ContinueList[contsp].contstmt+1] = loopstart;
   contsp++;
   LoopDepth--;
+}
+
+/* check_case - each value can have only one case. A value is in the symbol */
+/*   table only once.                                                       */
+check_case(value)
+  int value;
+{
+  register CASESTMT *ca;
+
+  for (ca = CurrSwitch->cases;  ca;  ca = ca->next)
+    if (ca->value == value)
+      execerror("a switch has two cases with the same value", NULL);
 }
 
 generate_cases()
