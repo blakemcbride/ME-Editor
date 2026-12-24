@@ -170,7 +170,7 @@ static int WriteFailed = NO;
 
 static put_out(fd, buf, len)
   int  fd, len;
-  char *buf;
+  void *buf;
 {
   if (write(fd, buf, len) != len)
     WriteFailed = YES;

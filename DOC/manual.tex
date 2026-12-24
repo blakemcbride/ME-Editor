@@ -44,7 +44,7 @@
 {\Huge\bfseries ME 2.2\par}\vspace{12pt}
 {\LARGE User's Manual\par}\vspace{40pt}
 {\large A programmer's text editor with a compiled macro language\par}\vspace{8pt}
-{\large Linux version\par}
+{\large Linux and macOS version\par}
 \vfill
 {ME is copyright 1986--1989 Marc Adler, Magma Software Systems.\\
 Released under the MIT License; see \file{LICENSE}.\par}
@@ -63,7 +63,7 @@ searches with patterns, undoes changes, records keystrokes, and can be extended
 in a language that looks like C.
 
 ME was written for MS-DOS. This manual describes the version that runs on
-64-bit Linux; Chapter~\ref{ch:linux} lists what differs from the original.
+64-bit Linux and macOS; Chapter~\ref{ch:linux} lists what differs from the original.
 
 \section{How to use this manual}
 
@@ -2383,6 +2383,9 @@ me -lCINDENT parser.c
 \item \hd{Memory.} Text is not swapped to disk, lines can be longer, and undo
   keeps far more.
 \item \hd{Files.} Lines may end in LF, and names are case-sensitive.
+\item \hd{macOS.} The terminal must send \key{Alt}: in Terminal, choose \emph{Use Option as Meta
+  key} in the keyboard settings of the profile. macOS itself uses \key{F11} and \key{Ctrl}
+  with the arrow keys, unless those shortcuts are turned off in its settings.
 \item \hd{Macros} have 32-bit integers. Their compiled files are not
   interchangeable with those of DOS.
 \end{itemize}

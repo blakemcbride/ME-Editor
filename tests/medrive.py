@@ -1,5 +1,5 @@
 """Drives the ME editor through a pseudo-terminal, for the tests."""
-import fcntl, os, pty, re, select, signal, struct, subprocess, termios, time
+import fcntl, os, pty, re, select, signal, struct, subprocess, sys, termios, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -27,7 +27,8 @@ class Me:
         self.out = b''
         e = {k: v for k, v in os.environ.items()
              if k not in ('ME', 'MEPATH', 'MEMACROS', 'MEFLAGS')}
-        e.update(TERM='xterm-256color', LC_ALL='C.UTF-8', ME=ROOT)
+        e.update(TERM='xterm-256color', ME=ROOT,
+                 LC_ALL='en_US.UTF-8' if sys.platform == 'darwin' else 'C.UTF-8')
         e.update(env or {})
         self.master, slave = pty.openpty()
         fcntl.ioctl(slave, termios.TIOCSWINSZ,

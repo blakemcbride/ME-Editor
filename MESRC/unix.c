@@ -1,5 +1,5 @@
 /****************************************************************************/
-/* UNIX.C - machine-dependent routines for Unix-like systems (Linux)        */
+/* UNIX.C - machine-dependent routines for Unix-like systems: Linux, macOS  */
 /*                                                                          */
 /* This file takes the place of the DOS modules VIDEO, STRDISP2, DISPDRV,   */
 /* KEYINT, BREAK, MACHDEP, VM, EMM, SHELL, DOSTEST, TELLMEM, PFMT, MOUSE,   */
@@ -16,11 +16,16 @@
 #include <wchar.h>
 #include <signal.h>
 #include <termios.h>
-#include <poll.h>
+#include <sys/select.h>
 #include <glob.h>
 #include <errno.h>
 #include <sys/wait.h>
 #include <limits.h>
+#ifdef __APPLE__
+#include <mach/mach.h>
+#include <mach-o/dyld.h>
+#define st_mtim st_mtimespec
+#endif
 #define WINDOW  CURSES_WINDOW   /* these are also types of the editor */
 #define SCREEN  CURSES_SCREEN
 #include <curses.h>
@@ -160,8 +165,44 @@ pascal print_mem()
 /* how_much_mem - free memory in megabytes */
 unsigned long pascal how_much_mem()
 {
+#ifdef __APPLE__
+  vm_statistics64_data_t vm;
+  mach_msg_type_number_t n = HOST_VM_INFO64_COUNT;
+  mach_port_t host = mach_host_self();
+  kern_return_t rc = host_statistics64(host, HOST_VM_INFO64, (host_info64_t) &vm, &n);
+
+  mach_port_deallocate(mach_task_self(), host);
+  if (rc != KERN_SUCCESS)
+    return 0;
+  return ((unsigned long) vm.free_count + vm.inactive_count) *
+         (unsigned long) sysconf(_SC_PAGESIZE) / (1024 * 1024);
+#else
   return (unsigned long) sysconf(_SC_AVPHYS_PAGES) / 1024 *
          (unsigned long) sysconf(_SC_PAGESIZE) / 1024;
+#endif
+}
+
+/* program_path - finds the file of the running program, links resolved. The */
+/*   result is its length, or 0 if it is not known.                          */
+static int program_path(char *path, int size)
+{
+#ifdef __APPLE__
+  char     raw[PATH_MAX], real[PATH_MAX];
+  uint32_t n = sizeof(raw);
+
+  if (_NSGetExecutablePath(raw, &n) != 0 || !realpath(raw, real) ||
+      strlen(real) >= size)
+    return 0;
+  strcpy(path, real);
+  return strlen(path);
+#else
+  int len = readlink("/proc/self/exe", path, size - 1);
+
+  if (len <= 0)
+    return 0;
+  path[len] = '\0';
+  return len;
+#endif
 }
 
 
@@ -225,9 +266,8 @@ MY_FILE *pascal sysfile_open(fname, mode)
     while (!f && (list = me_path(list, dir, sizeof(dir))) != NULL)
       f = sysfile_try(dir, fname, mode, YES);
   }
-  else if ((len = readlink("/proc/self/exe", dir, sizeof(dir) - 1)) > 0)
+  else if (program_path(dir, sizeof(dir)) > 0)
   {
-    dir[len] = '\0';
     if ((s = strrchr(dir, '/')) != NULL)
       *s = '\0';
     len = strlen(dir);
@@ -538,9 +578,23 @@ void ScreenFlush()
   }
 }
 
+/* What xterm and most others send for these keys, which the terminal's entry */
+/*   in the terminfo of macOS and of older systems may lack                    */
+static struct { char *seq; int code; } XtermKeys[] =
+{
+  { "\033[1;5D", CTRL_LEFT },  { "\033[1;5C", CTRL_RIGHT },
+  { "\033[1;5H", CTRL_HOME },  { "\033[1;5F", CTRL_END },
+  { "\033[5;5~", CTRL_PGUP },  { "\033[6;5~", CTRL_PGDN },
+  { "\033[1;2A", SH_UP },      { "\033[1;2B", SH_DOWN },
+  { "\033[1;2D", SH_LEFT },    { "\033[1;2C", SH_RIGHT },
+  { "\033[1;2H", SH_HOME },    { "\033[1;2F", SH_END },
+};
+
 /* getDisp - starts up curses and finds out the size of the screen */
 pascal getDisp()
 {
+  int i;
+
   setlocale(LC_CTYPE, "");
   IsUTF8 = !strcmp(nl_langinfo(CODESET), "UTF-8");
 
@@ -561,6 +615,9 @@ pascal getDisp()
   scrollok(stdscr, FALSE);
   define_key("\033Om", KEY_MAX + 1);      /* the grey minus and plus keys */
   define_key("\033Ok", KEY_MAX + 2);
+  for (i = 0;  i < sizeof(XtermKeys)/sizeof(XtermKeys[0]);  i++)
+    if (key_defined(XtermKeys[i].seq) == 0)
+      define_key(XtermKeys[i].seq, KEY_MAX + 3 + i);
   if (has_colors())
     HasColors = (start_color() == OK && COLOR_PAIRS >= 64);
 
@@ -817,6 +874,8 @@ static int FunctionKey(int c)
     return (n < 24) ? SH_F1 + i : (n < 36) ? CTRL_F1 + i :
            (n >= 48 && n < 60) ? ALT_F1 + i : 0;
   }
+  if (c >= KEY_MAX + 3 && c < KEY_MAX + 3 + sizeof(XtermKeys)/sizeof(XtermKeys[0]))
+    return XtermKeys[c - KEY_MAX - 3].code;
   for (i = 0;  i < sizeof(CursesKeys)/sizeof(CursesKeys[0]);  i++)
     if (CursesKeys[i].key == c)
       return CursesKeys[i].code;
@@ -842,9 +901,12 @@ static int ReadKey()
   {
     /* If there is something to read and yet we got nothing, time and again, */
     /* then the terminal has gone away.                                      */
-    struct pollfd p;
-    p.fd = 0;  p.events = POLLIN;  p.revents = 0;
-    if (poll(&p, 1, 0) > 0 && ++nErrors > 20)
+    /* It is select(), as the poll() of macOS may not work on terminals.     */
+    fd_set fds;
+    struct timeval now;
+    FD_ZERO(&fds);  FD_SET(0, &fds);
+    now.tv_sec = now.tv_usec = 0;
+    if (select(1, &fds, NULL, NULL, &now) > 0 && ++nErrors > 20)
       GotHangup = 1;
     return 0;
   }
@@ -967,6 +1029,9 @@ InitKeyboard()
   {
     t.c_lflag |= ISIG;
     t.c_cc[VINTR] = t.c_cc[VSUSP] = _POSIX_VDISABLE;
+#ifdef VDSUSP
+    t.c_cc[VDSUSP] = _POSIX_VDISABLE;   /* CTRL-Y would suspend us on macOS */
+#endif
     t.c_cc[VQUIT] = '\\' & 0x1F;
     tcsetattr(0, TCSANOW, &t);
     def_prog_mode();

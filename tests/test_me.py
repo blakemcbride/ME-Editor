@@ -1099,6 +1099,8 @@ macro('longest function name', 'a23456789012345678901() { insert("Q"); }\nt() { 
 
 @test('maccomp disk full')
 def _(d):
+    if not os.path.exists('/dev/full'):         # macOS has none
+        return
     open(d + '/T', 'w').write('t() { }\n')
     os.symlink('/dev/full', d + '/T.exm')
     r = subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
@@ -2038,6 +2040,20 @@ for name, source, message, rc in (
         ('two switches', 't(a)\nint a;\n{ switch (a) { case 1: switch (a) { case 1: up(); '
          'case 2: up(); } case 2: up(); } }', 'The compiled macro is in file T.exm', 0)):
     compiler('small, ' + name, source, message, rc)
+
+
+for name, seq in (
+        ('Ctrl-Right, Ctrl-Left', ['\x1b[1;5C', '\x1b[1;5C', 'X', '\x1b[1;5D', 'Y']),
+        ('Ctrl-End, Ctrl-Home', ['\x1b[1;5F', 'X', '\x1b[1;5H', 'Y'])):
+    @test('keys which the terminfo entry lacks, ' + name)
+    def _(d, seq=seq):
+        got = []
+        for term in ('xterm-256color', 'xterm-r6', 'vt100'):
+            open(d + '/f', 'wb').write(A)
+            Me(['f'], d, env={'TERM': term}).keys(*seq).save()
+            got.append(open(d + '/f', 'rb').read())
+        equal(got[1:], got[:1] * 2)
+        equal(got[0] != A, True)
 
 
 def main():

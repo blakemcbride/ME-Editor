@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Source and binary distribution of ME 2.2, a 1986-89 MS-DOS programmer's text editor by Marc Adler / Magma Software Systems, with its macro compiler. It is 16-bit K&R C plus MASM assembly, ported to 64-bit Linux. The first commit holds the original distribution unchanged.
+Source and binary distribution of ME 2.2, a 1986-89 MS-DOS programmer's text editor by Marc Adler / Magma Software Systems, with its macro compiler. It is 16-bit K&R C plus MASM assembly, ported to 64-bit Linux and macOS. The first commit holds the original distribution unchanged.
 
 Marc Adler released it under the MIT License (`LICENSE`). `LICENSE.1986` and `README.SRC` hold the original terms, which prohibited redistribution, as history only.
 
@@ -22,7 +22,7 @@ Files used by the Linux build have lowercase names and LF line endings. Uppercas
 ## Building
 
 ```
-make            # build/me and build/maccomp (needs gcc and ncursesw)
+make            # build/me and build/maccomp (gcc or clang, and ncursesw)
 make check      # also compiles the sample macros, then runs the tests
 make manual     # build/manual.pdf from DOC/manual.tex (needs LaTeX)
 make install    # PREFIX=/usr/local, DESTDIR supported
@@ -34,6 +34,10 @@ ME_BINARY=/tmp/asan/me ASAN_OPTIONS=detect_leaks=0:log_path=/tmp/asan/log python
 `tests/dos_results.json` holds editing macros with the files the original DOS `ME.EXE` wrote for them; the Linux build must write the same, except for the few in `BETTER_THAN_DOS` in `test_me.py`, where the undo of DOS is wrong or takes back cursor movements, or `change_option` does not move the tab stops. `tests/medrive.py` types at the editor through a pseudo-terminal.
 
 The build uses `-w` because K&R C gives thousands of harmless warnings, but mixing ints and pointers is an error. Functions which return a pointer or a `HANDLE` must be declared before use, or the value is cut to 32 bits.
+
+### macOS
+
+The differences are under `__APPLE__` in `unix.c` and `Darwin` in the `Makefile`. It has only been cross-compiled (`zig cc -target aarch64-macos`, with Apple's `curses.h` and `libncurses.tbd`), not run on a Mac. Test the build with `CC=clang` as well as gcc: in a function defined with a prototype, a `char` parameter called without one is not cut down to a byte by clang, nor on Apple Silicon.
 
 ### DOS
 
@@ -102,4 +106,4 @@ The compiler and editor each have their own copy of `int.h` and `ytab.h`, which 
 
 ### Portability
 
-Conditional symbols: `UNIX` (the Linux port), `DOS`, `OS2`, `MSC`, `TC`, `VM`, `PALMER` (real tab support). `unix.c` replaces all machine-dependent modules and the assembly: screen, keyboard, files, shell commands and memory. `BACKUP.H` and the asynchronous backup code are OS/2 only. The header of `MACHDEP.C` lists the files containing machine-dependent code.
+Conditional symbols: `UNIX` (Linux and macOS), `__APPLE__`, `DOS`, `OS2`, `MSC`, `TC`, `VM`, `PALMER` (real tab support). `unix.c` replaces all machine-dependent modules and the assembly: screen, keyboard, files, shell commands and memory. `BACKUP.H` and the asynchronous backup code are OS/2 only. The header of `MACHDEP.C` lists the files containing machine-dependent code.

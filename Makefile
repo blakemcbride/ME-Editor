@@ -1,24 +1,36 @@
-# Makefile - builds the ME editor and its macro compiler on 64-bit Linux
+# Makefile - builds the ME editor and its macro compiler on 64-bit Linux and macOS
 #
 #   make            build/me and build/maccomp
 #   make macros     also compile the sample macros into build/macros
 #   make check      run the tests (needs python3)
 #   make install    install below PREFIX (default /usr/local)
 #
-# Needs a C compiler and the wide-character version of ncurses.
+# Needs a C compiler and the wide-character version of ncurses. On macOS both
+# come with Apple's command line tools (xcode-select --install).
 # The DOS makefiles are MESRC/MAKEFILE and COMPSRC/INT.
 
 CC      = gcc
 OPT     = -O2 -g
+ifeq ($(shell uname -s),Darwin)
+LDLIBS  = -lncurses
+else
 LDLIBS  = -lncursesw
+endif
 PREFIX  = /usr/local
 B       = build
 
 # The code is K&R C which relies on "char" being unsigned. Its many implicit
 # ints are fine, but mixing up ints and pointers is not on a 64-bit machine.
 CSTD    = -std=gnu89 -funsigned-char -fno-strict-aliasing -fwrapv
-WARN    = -w -Werror=int-conversion -Werror=incompatible-pointer-types
+# Clang refuses a "return" without a value in functions whose result is unused.
+WARN    = -w -Werror=int-conversion -Werror=incompatible-pointer-types \
+          -Wno-return-type -Wno-return-mismatch
 DEFS    = -DUNIX
+ifeq ($(shell uname -s),Darwin)
+# Apple's checking versions of the string functions are macros, which K&R
+# declarations do not survive, and they stop the program if strings overlap.
+DEFS   += -D_FORTIFY_SOURCE=0
+endif
 CFLAGS  = $(CSTD) $(OPT) $(WARN) $(DEFS)
 
 ME_MODS = appline bookmark braces buffer cfuncall cfunctbl ctype cursor ed \

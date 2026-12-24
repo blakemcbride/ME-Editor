@@ -1,59 +1,62 @@
 #include "ctype.h"
 
-f_tolower(unsigned char c)
+/* Macros call these with any number. A parameter of type char would rely on */
+/*   the caller to cut it down to a byte, which not all compilers do.        */
+
+f_tolower(int c)
 {
-	return tolower(c);
+	return tolower(c & 0xFF);
 }
-f_toupper(unsigned char c)
+f_toupper(int c)
 {
-	return toupper(c);
+	return toupper(c & 0xFF);
 }
-f_isalnum(unsigned char c)
+f_isalnum(int c)
 {
-  return isalnum(c);
+  return isalnum(c & 0xFF);
 }
-f_isalpha(unsigned char c)
+f_isalpha(int c)
 {
-  return isalpha(c);
+  return isalpha(c & 0xFF);
 }
-f_isascii(unsigned char c)
+f_isascii(int c)
 {
-  return isascii(c);
+  return isascii(c & 0xFF);
 }
-f_iscntrl(unsigned char c)
+f_iscntrl(int c)
 {
-  return iscntrl(c);
+  return iscntrl(c & 0xFF);
 }
-f_isdigit(unsigned char c)
+f_isdigit(int c)
 {
-  return isdigit(c);
+  return isdigit(c & 0xFF);
 }
-f_isgraph(unsigned char c)
+f_isgraph(int c)
 {
-  return isgraph(c);
+  return isgraph(c & 0xFF);
 }
-f_islower(unsigned char c)
+f_islower(int c)
 {
-  return islower(c);
+  return islower(c & 0xFF);
 }
-f_isprint(unsigned char c)
+f_isprint(int c)
 {
-  return isprint(c);
+  return isprint(c & 0xFF);
 }
-f_ispunct(unsigned char c)
+f_ispunct(int c)
 {
-  return ispunct(c);
+  return ispunct(c & 0xFF);
 }
-f_isspace(unsigned char c)
+f_isspace(int c)
 {
-  return isspace(c);
+  return isspace(c & 0xFF);
 }
-f_isupper(unsigned char c)
+f_isupper(int c)
 {
-  return isupper(c);
+  return isupper(c & 0xFF);
 }
-f_isxdigit(unsigned char c)
+f_isxdigit(int c)
 {
-  return isxdigit(c);
+  return isxdigit(c & 0xFF);
 }
 
