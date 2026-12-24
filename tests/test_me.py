@@ -1586,6 +1586,19 @@ edit('key substitute backward, search afterward', b'aab\nabab\n',
      b'aac\naXcac\n')
 
 
+G4 = ('t() { int n, i, j; n = create_buffer("G"); j = currbuf(); '
+      'i = create_window(5, 5, 15, 40, 7); attach_window(i, n); %s }')
+macro('window attached, back to the first buffer', G4 % 'setcurrbuf(j); ', A,
+      ['X', EXIT, ' ', '\x0e', EXIT], b'X' + A[1:])
+macro('window attached twice',
+      G4 % 'attach_window(i, j); attach_window(i, n); setcurrbuf(j); ', A,
+      ['X', '\x0e', EXIT], b'X' + A[1:])
+macro('window attached to the buffer it shows',
+      G4 % 'attach_window(i, n); ', A, [EXIT, 'X'], b'X' + A[1:])
+macro('buffer without a window is left at the end',
+      't() { setcurrbuf(create_buffer("G")); }', A, ['X'], b'X' + A[1:])
+
+
 def main():
     words = sys.argv[1:]
     todo = [t for t in TESTS if all(w in t[0] for w in words)]

@@ -373,7 +373,10 @@ DATUM *pascal exec_prog(p)
 
   /* Restore the environment */
   if (top_level_call)
+  {
     ShowPrompts = YES;
+    sync_window();           /* the user must see the buffer he types into */
+  }
   else
     Oldstacksp = ostacksp;
   insmode = save_insmode;

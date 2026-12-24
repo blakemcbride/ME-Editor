@@ -102,7 +102,23 @@ pascal AttachBufferToWindow(w, b)
   register WINDOW  *w;
   register BUFINFO *b;
 {
-  b->reference_count++;                 /* Another window for the buffer */
+  BUFINFO *oldb = w->buffer;
+  WINDOW  *w2;
+
+  if (oldb != b)
+  {
+    b->reference_count++;               /* Another window for the buffer */
+    if (oldb)                           /* and one less for the old one  */
+    {
+      oldb->reference_count--;
+      if (oldb->window == w)
+      {
+        for (w2 = WindowList;  w2 && (w2 == w || w2->buffer != oldb);
+             w2 = w2->next_window)  ;
+        oldb->window = w2;
+      }
+    }
+  }
   b->window = CurrWindow = w;           /* Set the current window */
   w->buffer = CurrBuffer = b;           /* Set the current buffer */
   w->top    = b->firstline;             /* Set the top line of the window */

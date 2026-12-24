@@ -585,6 +585,7 @@ extern  int pascal make_new_world(void);
 extern  int pascal UserSplitVertically(void);
 extern  int pascal split_world(void);
 extern  int pascal exit_split(void);
+extern  int pascal sync_window(void);
 extern  int pascal GotoNextWindow(void);
 extern  int pascal GotoPrevWindow(void);
 extern  int pascal go_window(int mode);

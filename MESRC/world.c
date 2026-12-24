@@ -104,12 +104,43 @@ pascal split_world()
   }
 }
 
+/* sync_window - a macro can choose a buffer without choosing its window. This */
+/*   makes the current window one which shows the current buffer. If there is  */
+/*   none, the buffer of the current window becomes the current one.          */
+pascal sync_window()
+{
+  WINDOW *w;
+
+  if (!CurrWindow || !CurrWindow->buffer || !CurrBuffer ||
+                                      CurrWindow->buffer == CurrBuffer)
+    return;
+
+  w = CurrBuffer->window;
+  if (!w || !find_window(w->win_id) || w->buffer != CurrBuffer)
+    for (w = WindowList;  w && w->buffer != CurrBuffer;  w = w->next_window)  ;
+  if (w)
+  {
+    unxplode_win();
+    CurrBuffer->window = CurrWindow = w;
+  }
+  else
+  {
+    CurrWindow->buffer->window = CurrWindow;
+    set_currbuf(CurrWindow->buffer->buf_id);
+  }
+}
+
 /* exit_split - performed when the user types <CLOSE WINDOW> */
 pascal exit_split()
 {
-  WINDOW  *oldwindow = CurrWindow;
-  BUFINFO *oldbuf = CurrBuffer;
-  int     is_pickbuf = (oldbuf->buf_id < 0 || IS_SYSBUF(oldbuf->buf_id));
+  WINDOW  *oldwindow;
+  BUFINFO *oldbuf;
+  int     is_pickbuf;
+
+  sync_window();
+  oldwindow  = CurrWindow;
+  oldbuf     = CurrBuffer;
+  is_pickbuf = (oldbuf->buf_id < 0 || IS_SYSBUF(oldbuf->buf_id));
 
   if (!check_split()) return;  /* make sure there's more than one window */
 
