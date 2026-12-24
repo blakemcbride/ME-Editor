@@ -300,7 +300,9 @@ pascal p_buf_modified(arglist)
 pascal p_change_option(arglist)
   DATUM *arglist[];
 {
-  change_option(arglist[0]->sval, arglist[1]->u_num.nval);
+  if (change_option(arglist[0]->sval, arglist[1]->u_num.nval) &&
+      !strcmp(arglist[0]->sval, "ta"))
+    init_tabs();                /* as after the command "options" */
 }
 
 pascal p_chr(arglist)

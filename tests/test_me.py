@@ -77,7 +77,10 @@ BETTER_THAN_DOS = {
     'goline(4); setcol(6); insert("\\n"); command(136); insert("|");':
         'one\ntwo\n' + R.replace('four ', 'four |[4,7,7]'),
     'goline(2); command(187); down(); command(187); command(136); '
-    'command(136); insert("|");': 'one\n|[2,2,7]two\n' + R}
+    'command(136); insert("|");': 'one\n|[2,2,7]two\n' + R,
+    # In DOS the tab stops stay where they were
+    'change_option("ta", 4); goline(6); goeol(); insert(itoa(currcol()));':
+        'one\ntwo\n' + R.replace('tabs', 'tabs17[6,19,7]')}
 
 
 def dos_test(t):
@@ -1351,6 +1354,8 @@ def _(d):
     equal(Me(['-lT', 'f'], d).keys('\x1b[23~', EXIT).end(), 0)
 
 
+macro('change_option of the tabs', 't() { change_option("ta", 4); setcol(2); '
+      'insert(itoa(currcol())); }', b'\tx\n', [HOME, RIGHT, RIGHT, 'X'], b'1\tX\n')
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,
