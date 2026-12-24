@@ -126,18 +126,13 @@ type    : STR                 { $$ = SVAR;  }
 struct  : $struct '{' endgbl decls startgbl '}'
           {
              Symtab[$1].u.record_end = Sym_sp;
-             ParseState = 0;
+             end_struct();
           }
         ;
         
 $struct : STRUCT NVAR
           {
-            extern int Sym_start, Sym_sp;
-
-            Symtab[$2].type  = STRUCT;
-            Symtab[$2].scope = GLOBAL;
-            Sym_start = Sym_sp;
-            ParseState = STRUCT;
+            start_struct($2);
             $$ = $2;
           }
         ;
@@ -498,6 +493,41 @@ assn_op : ADD_ASSN        { $$ = '+'; }
         ;
 
 %%
+
+
+/* start_struct - the symbols from here on are the members of a structure */
+static int StructStart, StructGlobals;
+
+start_struct(sym)
+  int sym;
+{
+  extern int Sym_start, Sym_sp, IsNewSymbol;
+  char msg[MAXCHARS + 40];
+
+  if (ParseState == STRUCT)
+    execerror("a struct cannot contain another one", NULL);
+  if (!IsNewSymbol)             /* the members must come right after it */
+  {
+    sprintf(msg, "the name %s is already used", Symtab[sym].name);
+    execerror(msg, NULL);
+  }
+
+  Symtab[sym].type  = STRUCT;
+  Symtab[sym].scope = (GlobalsOn) ? GLOBAL : LOCAL;
+  StructStart   = Sym_start;
+  StructGlobals = GlobalsOn;
+  Sym_start  = Sym_sp;
+  ParseState = STRUCT;
+}
+
+end_struct()
+{
+  extern int Sym_start;
+
+  Sym_start  = StructStart;     /* find the symbols before it again */
+  GlobalsOn  = StructGlobals;
+  ParseState = 0;
+}
 
 
 /* no_array - an array can only be used with a subscript */

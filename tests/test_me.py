@@ -960,6 +960,19 @@ edit('append a piece of a line to another', P,
       LEFT, DOWN, PASTE], b'ccc\n \naaa\nbbb\nddd\n')
 edit('append a piece of a line to an empty pick buffer', P,
      [MARK, RIGHT, MARK, 'a', DOWN, PASTE], b'c\nccaaa bbb\nddd\n')
+macro('struct in a function',
+      'int a, s;\ng(p) int p; { int q; struct s { int a, b; string c; }; int d; q = 1; d = 2; '
+      's.a = 3; s.b = 4; s.c = "c"; insert(sprintf("%d%d%d%d%d%s", p, q, d, s.a, s.b, s.c)); '
+      'a = 5; }\nh() { int d; d = 8; s = 6; insert(itoa(d)); }\n'
+      't() { a = 1; g(7); h(); insert(sprintf("%d%d", a, s)); }', A, [], b'71234c856' + A)
+macro('global struct',
+      'int x;\nstruct s { int a, b; };\nint a;\n'
+      't() { int b; x = 1; s.a = 2; s.b = 3; a = 4; b = 5; g(); }\n'
+      'g() { insert(sprintf("%d%d%d%d", x, s.a, s.b, a)); }', A, [], b'1234' + A)
+compiler('struct in a struct', 'struct s\n{\n  struct t { int a; };\n};\nt()\n{\n}\n',
+         'T(3) : a struct cannot contain another one', 1)
+compiler('struct with a name in use', 't()\n{\n  int s;\n  struct s { int a; };\n}\n',
+         'T(4) : the name s is already used', 1)
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

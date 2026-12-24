@@ -96,6 +96,41 @@ typedef int yytabelem;
 
 
 
+/* start_struct - the symbols from here on are the members of a structure */
+static int StructStart, StructGlobals;
+
+start_struct(sym)
+  int sym;
+{
+  extern int Sym_start, Sym_sp, IsNewSymbol;
+  char msg[MAXCHARS + 40];
+
+  if (ParseState == STRUCT)
+    execerror("a struct cannot contain another one", NULL);
+  if (!IsNewSymbol)             /* the members must come right after it */
+  {
+    sprintf(msg, "the name %s is already used", Symtab[sym].name);
+    execerror(msg, NULL);
+  }
+
+  Symtab[sym].type  = STRUCT;
+  Symtab[sym].scope = (GlobalsOn) ? GLOBAL : LOCAL;
+  StructStart   = Sym_start;
+  StructGlobals = GlobalsOn;
+  Sym_start  = Sym_sp;
+  ParseState = STRUCT;
+}
+
+end_struct()
+{
+  extern int Sym_start;
+
+  Sym_start  = StructStart;     /* find the symbols before it again */
+  GlobalsOn  = StructGlobals;
+  ParseState = 0;
+}
+
+
 /* no_array - an array can only be used with a subscript */
 no_array(sym)
   int sym;
@@ -1179,15 +1214,10 @@ case 22:{ yyval = LVAR;  } break;
 case 23:{ yyval = ULVAR; } break;
 case 24:{
              Symtab[yypvt[-5]].u.record_end = Sym_sp;
-             ParseState = 0;
+             end_struct();
           } break;
 case 25:{
-            extern int Sym_start, Sym_sp;
-
-            Symtab[yypvt[-0]].type  = STRUCT;
-            Symtab[yypvt[-0]].scope = GLOBAL;
-            Sym_start = Sym_sp;
-            ParseState = STRUCT;
+            start_struct(yypvt[-0]);
             yyval = yypvt[-0];
           } break;
 case 26:{

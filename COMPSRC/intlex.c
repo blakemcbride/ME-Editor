@@ -208,6 +208,7 @@ char PreprocChar = '#';
 char *BadEOFMsg  = "Fatal Error - Unexpected EOF encountered";
 
 static int InDeclaration = NO;  /* YES between a type like 'int' and the ';' */
+int IsNewSymbol;                /* was the last name not known before? */
 int InParamList = NO;           /* YES from the name of a function to the ')' */
 
 /* yylex - lexical analyzer used by yyparse(). */
@@ -368,7 +369,8 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
     if ((c = check_reserved_word(lowbuf, Reserved, RESSIZE)) >= 0)
     {
       c = Reserved[c].val;
-      if (c == STR || c == INT || c == UNSIGNED || c == LONG)
+      if (c == STR || c == INT || c == UNSIGNED || c == LONG ||
+          c == STRUCT)
         InDeclaration = YES;
       return(c);
     }
@@ -387,6 +389,7 @@ n:  if ((sym = litlookup(NUMBER, num, NULL)) == 0)
       sym = local_lookup(buf);
     else
       sym = ylookup(buf);
+    IsNewSymbol = (sym == 0);
     if (sym == 0)                         /* assume we have a variable */
       YYLVAL = install(buf, NVAR, 0, NULL);   /* declare it as an NVAR */
     else

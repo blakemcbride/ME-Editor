@@ -48,6 +48,11 @@ local_lookup(s)
   {
     nam = Symtab[sp].name;
     if (nam && !strcmp(nam, s))  return(sp);
+#ifdef STRUCT
+    /* The members of a structure are found by member_lookup() only */
+    if (Symtab[sp].type == STRUCT && Symtab[sp].u.record_end > sp)
+      sp = Symtab[sp].u.record_end - 1;
+#endif
   }
   return(0);
 }
