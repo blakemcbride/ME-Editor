@@ -321,10 +321,7 @@ pascal p_command(arglist)
   int funccode = arglist[0]->u_num.nval;
 
   if (funccode)
-  {
-    nungetc(funccode);
-    CommandDispatch();
-  }
+    BuiltinCommand(funccode);
   RetValueSet = NO;
 }
 

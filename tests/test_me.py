@@ -1356,6 +1356,14 @@ def _(d):
 
 macro('change_option of the tabs', 't() { change_option("ta", 4); setcol(2); '
       'insert(itoa(currcol())); }', b'\tx\n', [HOME, RIGHT, RIGHT, 'X'], b'1\tX\n')
+macro('command() of a key which is assigned', 'u() { command(205); insert("u"); }\n'
+      't() { assign_key("u", 205); command(205); command(\'X\'); u(); }', A, [],
+      b'oXeu' + A[3:])
+macro('command() does not run the hooks for commands', 'h() { insert("h"); }\n'
+      't() { add_hook(8, "h"); command(205); delete_hook(8); }', A, ['X'],
+      b'oXe' + A[3:])
+macro('typed codes above 127, assigned or not', 't() { toggle_7_bit(); '
+      'ungetc(134); ungetc(205); }', A, ['X'], b'\xcd\x86X' + A[3:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

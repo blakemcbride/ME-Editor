@@ -607,12 +607,60 @@ void CheckCommand(int keynum)
 }
 #endif
 
+/* RunCommand - does the command with index i, or none if i is -1, for key c */
+static RunCommand(i, c, force_insert)
+  int i, c;
+  int force_insert;             /* YES if the key is always a character */
+{
+  int (pascal *cmd)() = (i >= 0) ? EdFunctions[i].funcaddr : BadCommand;
+
+  if (force_insert)
+    cmd = self_insert;
+
+#ifdef UNIX
+  if (i >= 0)
+    CheckCommand(cmd == self_insert ? SELF_INSERT_FUNC : EdFunctions[i].keynum);
+#endif
+
+  /* Only characters which are typed or deleted in a row share an undo */
+  if (cmd != LastCommand ||
+      (cmd != self_insert && cmd != DeleteChar && cmd != Backspace))
+    UndoSeal(CurrBuffer);
+  if (cmd != DoUndo)
+    UndoStartCommand(CurrBuffer);
+
+  if (cmd == self_insert)
+    while (GlobalCount--)
+      get_text(insmode, c);
+  else
+    (*cmd)();
+  LastCommand = cmd;  /* set LastCmd AFTER cmd is done */
+
+  if (LastCommand != DoUndo)
+    UndoEndCommand(CurrBuffer);
+}
+
+/* BuiltinCommand - does what the key does if nothing else is assigned to it */
+pascal BuiltinCommand(key)
+  int key;
+{
+  int i, found = -1;
+
+  key &= 0xFF;
+  if (key >= ' ' && key < 128 || key == '\r' || key == '\t')
+    found = SELF_INSERT_FUNC;
+  for (i = 0;  i < EDFUNCTIONSIZE - 1;  i++)    /* as in KeymapSetDefaults() */
+    if (EdFunctions[i].keynum == key)
+      found = i;
+  RunCommand(found, key, NO);
+  GlobalCount = 1;
+}
+
 pascal CommandDispatch()
 {
   register int c, i;
   KEYMAP *km, *top;
   KEYSTROKE *ks, key;
-  int (pascal *cmd)(); 
   extern char EightBitAccept;
   
   /* A hook may change or free the current keymap while we wait for a key; */
@@ -640,33 +688,8 @@ pascal CommandDispatch()
     case KEY_EDFUNC  :
       HookRun(EVENT_PRECOMMAND);
       i = ks->uaction.edfunction;
-      cmd = (i >= 0) ? EdFunctions[i].funcaddr : BadCommand;
-
-      if (EightBitAccept && (c & 0x80) && (cmd != ToggleSevenBit))
-        cmd = self_insert;
-
-#ifdef UNIX
-      if (i >= 0)
-        CheckCommand(cmd == self_insert ? SELF_INSERT_FUNC : EdFunctions[i].keynum);
-#endif
-
-      /* Only characters which are typed or deleted in a row share an undo */
-      if (cmd != LastCommand ||
-          (cmd != self_insert && cmd != DeleteChar && cmd != Backspace))
-        UndoSeal(CurrBuffer);
-      if (cmd != DoUndo)
-        UndoStartCommand(CurrBuffer);
-  
-      if (cmd == self_insert)
-        while (GlobalCount--)
-          get_text(insmode, c);
-      else
-        (*cmd)();
-      LastCommand = cmd;  /* set LastCmd AFTER cmd is done */
-
-      if (LastCommand != DoUndo)
-        UndoEndCommand(CurrBuffer);
-  
+      RunCommand(i, c, EightBitAccept && (c & 0x80) &&
+                       !(i >= 0 && EdFunctions[i].funcaddr == ToggleSevenBit));
       HookRun(EVENT_POSTCOMMAND);
       break;
 
