@@ -272,7 +272,16 @@ int pascal write_file(got_filename, wbuf)
     if (is_empty && access(currfile, F_OK) != 0)
       return(YES);                    /* a new file, but nothing is in it */
 
-    getarg(&c, "File was modified - save it? ( y(yes)/ n(no) )", 1);
+    if (CurrWindow && CurrWindow->buffer != CurrBuffer)
+    {                                 /* it can't be seen, so name it */
+      char buf[100];
+      int  len = strlen(currfile);
+      sprintf(buf, "%s was modified - save it? ( y(yes)/ n(no) )",
+                   currfile + max(len - 40, 0));
+      getarg(&c, buf, 1);
+    }
+    else
+      getarg(&c, "File was modified - save it? ( y(yes)/ n(no) )", 1);
     if (tolower(c) == 'y') {
 #ifdef UNIX
       if (!may_replace(currfile))

@@ -796,6 +796,36 @@ for pat, want in (('}$', b'a {\nX\nb$X\n'), ('^}', b'a {\nX\nb$}\n'),
 macro('unmatched brace, ignoring case',
       't() { gobof(); ignore_case(1); fsubst("}", "X", 0); ignore_case(0); }',
       b'a {\n}\nb$}\n', [], b'a {\nX\nb$X\n')
+HIDDEN = ('t() { int b, c; c = currbuf(); %s '
+          'b = create_buffer("h"); setcurrbuf(b); insert("H"); '
+          'setcurrbuf(c); insert("Q"); }\n'
+          'init() { assign_key("t", "F11"); }\n')
+
+
+def hidden_test(name, keys, f, h, extra=''):
+    @test('hidden buffer, ' + name)
+    def _(d):
+        for n, s in ('f', A), ('h', b'h\n'), ('T', (HIDDEN % extra).encode()):
+            open(d + '/' + n, 'wb').write(s)
+        subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL,
+                       capture_output=True, timeout=10)
+        m = Me(['-lT', 'f'], d).keys('\x1b[23~', *keys)
+        equal(m.end(), 0)
+        equal(open(d + '/f', 'rb').read(), f)
+        equal(open(d + '/h', 'rb').read(), h)
+
+
+hidden_test('saved at exit', [EXIT, 'y', 'y'], b'Q' + A, b'Hh\n')
+hidden_test('not saved', [EXIT, 'y', 'n', 'y'], b'Q' + A, b'h\n')
+hidden_test('exit cancelled', [EXIT, 'y', '\x1b', ' ', 'X', EXIT, 'y', 'y'],
+            b'QX' + A[1:], b'Hh\n')
+hidden_test('reedit cancelled', ['\x1b', '\x04', 'y', '\x1b', 'y'],
+            b'Q' + A, b'Hh\n')
+hidden_test('its window was removed',
+            [EXIT, 'y', 'y'], b'Q' + A, b'Hh\n',
+            'open_window("h"); remove_window(get_window_id()); setcurrbuf(c);')
+
+
 macro('find_buffer by another name',
       't() { insert(itoa(find_buffer("./f") == currbuf())); }', A, [], b'1' + A)
 macro('prevword over empty lines', 't() { gobof(); down(); down(); down(); '

@@ -104,7 +104,9 @@ editit:
    do {                   /* Invoke the main command processor            */
      CLEAR_STATE(EXITING);
      main_loop();
-   } while (currentline != NULL && write_file(1, firstline) == NO);
+   } while (currentline != NULL &&
+            (write_file(1, firstline) == NO ||
+             !re_editing && save_hidden_buffers() == NO));
 
    /* If we quit cause of <ESC> <CTRL-D>, edit another file */
    if (re_editing)
@@ -117,6 +119,30 @@ editit:
      die(1);
 }
 
+
+/* save_hidden_buffers - at exit, asks about the changed buffers which are not */
+/*   in a window. Only macros make these. Returns NO if we should not exit.    */
+int save_hidden_buffers()
+{
+  BUFINFO *b;
+  WINDOW  *w;
+  int     id, rc = YES;
+
+  if (!CurrBuffer)
+    return(YES);
+
+  id = CurrBuffer->buf_id;
+  for (b = BufferList;  b && rc == YES;  b = b->next_buf)
+    if (b->buf_id != id && b->buf_modified)
+    {
+      for (w = WindowList;  w && w->buffer != b;  w = w->next_window)  ;
+      b->window = w;            /* its window may have been removed */
+      set_currbuf(b->buf_id);
+      rc = write_file(YES, firstline);
+    }
+  set_currbuf(id);
+  return(rc);
+}
 
 
 ProcessMEFLAGS()
@@ -332,7 +358,10 @@ pascal re_edit(fname)
     init();
   }
   else
+  {
+    while (save_hidden_buffers() == NO)  ;
     die(1);
+  }
 }
 
 
