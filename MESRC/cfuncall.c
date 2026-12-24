@@ -7,6 +7,7 @@ typedef struct cfuncs
   char *funcname;
   int  (cdecl *funcaddr)();
   int  is_strret;
+  char *args;
 } CFUNC_TABLE;
 extern CFUNC_TABLE C_functions[];
 
@@ -115,6 +116,17 @@ pascal Cfunc_call(progname, nargs)
   else
     for (i = 0;  i < nargs;  arglist[i++] = pop())  ;
   arglist[nargs] = NULL;
+
+  /* The function would take a number as the address of a string */
+  if (!calling_DLL)
+    for (i = 0;  cf->args[i];  i++)
+      if (cf->args[i] == 's' &&
+          (i >= nargs || arglist[nargs-1-i]->type != STRING))
+      {
+        char msg[80];
+        sprintf(msg, "Argument %d of %.40s must be a string", i+1, progname);
+        execerror(msg);
+      }
 
 #ifdef OS2
   uret = CFUNCCALL(cf->funcaddr, arglist, calling_DLL);

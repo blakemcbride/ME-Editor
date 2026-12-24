@@ -445,29 +445,17 @@ pascal p_assign_key(arglist)
   push(NUMBER, AssignKey(funcname, keys), NULL);
 }
 
-int pascal AssignKey(funcname, keys)
-  char *funcname;
+/* FreshKey - finds the entry of a key sequence, and frees the keystroke */
+/*   macro which was on it. Returns NULL if there are no keys.            */
+static KEYSTROKE *FreshKey(keys)
   UCHAR *keys;
 {
   KEYSTROKE *ky;
-  int i;
-  int defining_textmac = NO;
-  PROGDEF *p;
-
-  /* A trick!!! If the first byte in keys[] is 168,then this is a signal */
-  /* that funcname is really a pointer to a keystroke-macro buffer, and  */
-  /* that we want to assign this keystroke macro to a key.               */
-  if (*keys == 168)
-  {
-    keys++;
-    defining_textmac = YES;
-  }
 
   if (!*keys)
-    return(0);
+    return(NULL);
   ky = KeymapTraverse(keys, CREATE);
 
-  /* If the key is already bound to a kybd macro, delete the macro */
   if (ky->keytype == KEY_TEXTMAC)
   {
     free(ky->uaction.textmacro);
@@ -475,13 +463,19 @@ int pascal AssignKey(funcname, keys)
     ky->keytype = KEY_EDFUNC;           /* in case funcname is unknown */
     ky->uaction.edfunction = (-1);
   }
+  return(ky);
+}
 
-  if (defining_textmac)
-  {
-    ky->keytype = KEY_TEXTMAC;
-    ky->uaction.textmacro = funcname;
-    return(1);
-  }
+int pascal AssignKey(funcname, keys)
+  char *funcname;
+  UCHAR *keys;
+{
+  KEYSTROKE *ky;
+  int i;
+  PROGDEF *p;
+
+  if ((ky = FreshKey(keys)) == NULL)
+    return(0);
 
   /* A null funcname should unbind the key (ie - assign_key("", 'c')) */
   if (!*funcname)
@@ -509,13 +503,16 @@ pascal AssignTextmacToKey()
 {
   char keys[10];
   extern   char *capture_buf;
+  KEYSTROKE *ky;
   
   if (KeybdMacroExists())
   {
-    keys[0] = 168;    /* signal to AssignKey() that we're doing a text macro */
-    PromptForKeystrokes(&keys[1]);
-    if (keys[1])
-      AssignKey(strsave(capture_buf), keys);
+    PromptForKeystrokes(keys);
+    if ((ky = FreshKey(keys)) != NULL)
+    {
+      ky->keytype = KEY_TEXTMAC;
+      ky->uaction.textmacro = strsave(capture_buf);
+    }
   }
 }
 

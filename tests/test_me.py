@@ -1459,6 +1459,22 @@ t() {
   l = -1; u = l; insert(itoa(u > 0)); l = u; insert(itoa(l < 0));
   u = -5; insert(itoa(u > 0)); n = u; n = -1; insert(itoa(n < 0));
 }''', A, [], b'1111' + A)
+for code, n in (('strupper(5)', 1), ('strupper()', 1), ('fast_insert(3)', 1), ('unlink()', 1),
+                ('add_hook(1)', 2), ('add_hook(1, 2)', 2), ('get_option(1)', 1),
+                ('display(1, 1, 9, 7, 5)', 5)):
+    macro('wrong argument of ' + code, 't() { ' + code + '; }', A, [' ', 'X'], b'X' + A[1:],
+          'Argument %d of %s must be a string' % (n, code.split('(')[0]))
+macro('odd numbers for C functions', '''t() {
+  display(1000, 1000, 2000, 7, "abc"); display(-5, -5, 2000, 7, "abc");
+  move_cursor(1000, 1000); move_cursor(-9, -9); delete_hook(-3); delete_hook(999);
+  add_hook(-1, "t"); add_hook(999, "t"); isalpha(-1); isalpha(70000); vidsetcursor(1000, -1);
+  remove_window(-1); sleep(-1); set_word_delimiter("_"); insert(strupper("ab"));
+}''', A, [], b'AB' + A)
+macro('assign_key with the code 168', 'u() { insert("u"); }\nt() { insert(itoa('
+      'assign_key("u", 168, \'z\'))); ungetc(\'z\'); ungetc(168); }', A, ['X'],
+      b'1uX' + A[1:])
+macro('assign_key with 168 alone', 'u() { insert("u"); }\nt() { insert(itoa('
+      'assign_key("u", 168))); ungetc(168); }', A, ['X'], b'1uX' + A[1:])
 macro('calls itself without end', 't() { t(); }', A, [' ', 'X'], b'X' + A[1:],
       'nested too deep')
 macro('calls itself in turn without end', 't() { u(1); }\nu(n) { t(); }', A,

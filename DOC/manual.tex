@@ -1857,6 +1857,7 @@ These stop the macro. What it did so far remains, and can be undone.
 \scr{Interpeter stack underflow} & A value was needed and there was none: the function or
   command has no result.\\
 \scr{That operator can only be used on numbers} & It was used on a string; see \texttt{atoi}.\\
+\scr{Argument n of f must be a string} & The C function \texttt{f} was given a number, or too few arguments.\\
 \scr{Only a C function can be given an address} & \texttt{\&x} was given to a built-in function or a command.\\
 \scr{Interpreter stack too deep} & Too many unfinished calculations, usually in recursion.\\
 \scr{Macro calls are nested too deep} & A function calls itself without end.\\
@@ -2233,8 +2234,8 @@ Sets irregular tab stops, like \texttt{set\_tabs}.
 
 \section{C functions}\label{sec:cfuncs}
 
-These names must be written in small letters. ME does not check the number and types of the arguments: \hd{a
-wrong call can crash the editor.} A function which appears here without a type gives a number of no use.
+These names must be written in small letters. An argument which must be a string is checked, and
+\scr{Argument 1 of strupper must be a string} stops the macro. Other wrong arguments are not noticed. A function which appears here without a type gives a number of no use.
 
 \subsection*{Characters and strings}
 \begin{description}[style=nextline,leftmargin=1.6em,itemsep=5pt]
