@@ -46,7 +46,8 @@ static int ip;       /* current focus of interest in the source pattern */
 char   Pattern[MAXPATTERN];           /* internal repr of most recent pattern  */
 char   last_pattern[MAXCHARS]; /* visual representation of last pattern */
 char   last_replacement[MAXCHARS]; /* visual repr of last replacement   */
-int    MatchedCursorPos;
+int    MatchedCursorPos;       /* where the \c matched, or ERR */
+static HANDLE MatchedCursorLine; /*   and in which line          */
 
 HANDLE hEndingLine;
 static char *PatLimit;         /* the compiled pattern must stay below this */
@@ -159,6 +160,12 @@ pascal search(dir)
 
   if ((pos = matchaline(currentline, pos, Pattern, dir)) >= 0) /* found a match  */
   {
+    if (MatchedCursorPos != ERR)   /* the \c may be in a later line          */
+      while (currentline != MatchedCursorLine && currentline != lastline)
+      {
+        currentline = getnext(currentline, (LINENUMBER) 1);
+        currlinenum++;
+      }
     matchprint(pos, NO);           /* move the cursor to the matched column  */
     gen_int_return(pos+1);
   }
@@ -265,6 +272,7 @@ typedef struct
   int    beg[MAXBRACES], end[MAXBRACES];
   HANDLE begline[MAXBRACES], endline[MAXBRACES];
   int    cursor;
+  HANDLE cursorline;
 } GROUPS;
 
 static save_groups(g)
@@ -275,6 +283,7 @@ static save_groups(g)
   memcpy(g->begline, brasline, sizeof(brasline));
   memcpy(g->endline, braeline, sizeof(braeline));
   g->cursor = MatchedCursorPos;
+  g->cursorline = MatchedCursorLine;
 }
 
 static restore_groups(g)
@@ -285,6 +294,7 @@ static restore_groups(g)
   memcpy(brasline, g->begline, sizeof(brasline));
   memcpy(braeline, g->endline, sizeof(braeline));
   MatchedCursorPos = g->cursor;
+  MatchedCursorLine = g->cursorline;
 }
 
 /* clear_groups - forgets what the \(...\) matched, maybe in another line */
@@ -937,6 +947,7 @@ int pascal omatch(lin, i, pat, j)
                 break;
     case SETCURSOR:
                 MatchedCursorPos = i;
+                MatchedCursorLine = hEndingLine;
                 bump = 0;
                 break;
 
@@ -976,7 +987,7 @@ pascal matchprint(pos, flag)
 {
   register WINDOW *w = CurrBuffer->window;
 
-  scr_col = linecol(currentline, (MatchedCursorPos > 0) ? MatchedCursorPos:pos);
+  scr_col = linecol(currentline, (MatchedCursorPos != ERR) ? MatchedCursorPos:pos);
   if (w && w->win_visible)
   {
     (flag) ? print(currentline, scr_row - 1, CurrWindow) : refresh();

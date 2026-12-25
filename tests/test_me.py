@@ -2927,6 +2927,19 @@ for name, body, want in (
     macro('delete buffer while a pick buffer is current, ' + name,
           'int b, c, n;\nt() { b = currbuf(); ' + body + 'setcurrbuf(b); gobof(); insert("Q"); }', A, [], want)
 
+# The \c may be in a later line than the beginning of the match
+for call, line, col in (
+        ('fsearch("two\\\\nth\\\\cree")', 3, 3), ('fsearch("two\\\\nthre\\\\ce")', 3, 5), ('fsearch("two\\\\n\\\\cthree")', 3, 1),
+        ('fsearch("\\\\n\\\\cthree")', 3, 1), ('fsearch("o\\\\nthree\\\\nfo\\\\cu")', 4, 3), ('fsearch("t\\\\cwo\\\\nthree")', 2, 2),
+        ('fsearch("{two\\\\nt\\\\chx|t\\\\cw}")', 2, 2), ('fsearch("\\\\ctwo")', 2, 1), ('fsearch("th\\\\cree")', 3, 3),
+        ('goeof(); rsearch("two\\\\nth\\\\cree")', 3, 3), ('goeof(); rsearch("e\\\\n\\\\cfour")', 4, 1)):
+    macro('search with \\c in the pattern, ' + call,
+          't() { string s; %s; s = sprintf("%%d %%d ", currlinenum(), currcol()); gobof(); insert(s); }' % call,
+          A, [], b'%d %d ' % (line, col) + A)
+edit('key search with \\c in the next line', A, [SEARCH, 'two\\nth\\cree\r', 'X'], A.replace(b'three', b'thXee'))
+edit('key search with \\c, far down', A * 40 + b'six\nseven\n', [SEARCH, 'six\\nse\\cven\r', 'X'],
+     A * 40 + b'six\nseXen\n')
+
 #NEXT
 
 
