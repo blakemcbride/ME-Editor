@@ -153,6 +153,44 @@ pascal DrawAllWindows()
   RESTORE_CURSOR;
 }
 
+/* show_changes - called after each command. Draws the other windows whose */
+/*   text has changed, as they may show the same buffer.                    */
+pascal show_changes()
+{
+  WINDOW *w;
+  HANDLE hFirst;
+  int    drawn = NO, popup = NO;
+
+  if (!CurrWindow || !CurrBuffer || NumWindows < 2)
+    return;
+
+  CurrBuffer->lastlnum = lastlnum;      /* for the status lines */
+  for (w = WindowList;  w;  w = w->next_window)
+  {
+    if (!w->buffer || !w->win_visible)
+      continue;
+    if (IS_CHILD_WIN(w))
+      popup = YES;
+    hFirst = (w->buffer == CurrBuffer) ? firstline : w->buffer->firstline;
+    if (w != CurrWindow && w->shown_changes != w->buffer->changes)
+    {
+      /* Lines which were inserted above the first one are seen too */
+      if (w->top_is_first || w->top == (HANDLE) NULL)
+        w->top = hFirst;
+      DrawOneWindow(w, YES);
+      _Cursor_msg(w);
+      drawn = YES;
+    }
+    w->shown_changes = w->buffer->changes;
+    w->top_is_first  = (w->top == hFirst);
+  }
+
+  if (drawn && popup)                   /* it may have been drawn over */
+    DrawAllWindows();
+  if (drawn)
+    RESTORE_CURSOR;
+}
+
 /* DrawOneWindow - does the repainting of the screen from top to bottom */
 pascal DrawOneWindow(w, must)
   WINDOW *w;

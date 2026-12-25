@@ -2985,7 +2985,43 @@ for name, keys in (('typing', ['x']), ('typing over', [INS, 'x', 'y']), ('a tab'
                    ('a new line behind', [RIGHT, RIGHT, ENTER, 'x']), ('undo', ['x', UNDO])):
     marker_test(name, keys)
 
-#NEXT
+# Another window with the same file shows a change at once. If it did not, redrawing the screen would send the text.
+def same_file_test(name, split, keys, macro='', words='one two three four five QQ'):
+    @test('two windows on one file, ' + name)
+    def _(d):
+        open(d + '/f', 'wb').write(A)
+        open(d + '/T', 'w').write('t() { %s }\ninit() { assign_key("t", "F11"); }\n' % macro)
+        subprocess.run([MACCOMP, 'T'], cwd=d, stdin=subprocess.DEVNULL, capture_output=True, timeout=10)
+        m = Me(['-lT', 'f'], d).keys(*split)
+        m.keys(*keys)
+        m.out = b''
+        m.keys(alt('r'))
+        equal([w for w in words.split() if w in m.text()], [])
+        m.p.kill()
+        m.p.wait()
+
+
+for how, split in ('above', [alt('2'), '\r']), ('beside', [alt('4'), '\r']), ('in the old one', [alt('2'), '\r', '\x0e']):
+    for name, keys, body in (
+            ('typing', ['QQ'], ''), ('a line deleted', [DELLINE], ''), ('lines deleted', [DOWN, DELLINE, DELLINE], ''),
+            ('a new line', [DOWN, ENTER], ''), ('a line above the first', [INSLINE, 'QQ'], ''), ('undo', [DELLINE, UNDO], ''),
+            ('put', [DELLINE, DOWN, alt('u')], ''), ('a macro', ['\x1b[23~'], 'insert("QQ\\n"); goline(4); delline();'),
+            ('a macro in a hidden buffer', ['\x1b[23~'], 'int b, c; b = currbuf(); c = create_buffer("g"); setcurrbuf(c); '
+             'insert("x"); setcurrbuf(b); insert("QQ");')):
+        same_file_test('%s, %s' % (name, how), split, keys, body)
+
+
+@test('two windows on one file, typing is sent to both')
+def _(d):
+    open(d + '/f', 'wb').write(A)
+    m = Me(['f'], d).keys(alt('2'), '\r')
+    m.out = b''
+    m.keys('Q')
+    equal(m.text().count('Q'), 2)
+    m.keys(DOWN, DELLINE, '\x0e', 'Z', EXIT)
+    equal(m.save(), 0)
+    equal(open(d + '/f', 'rb').read(), b'Zne\nthree\nfour\nfive\n')
+
 
 
 def main():

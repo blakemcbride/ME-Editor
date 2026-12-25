@@ -86,7 +86,7 @@ A buffer (`BUFINFO`) is a doubly linked list of `LINE` records. With `VM` define
 
 ### Display
 
-Editing code marks window rows stale with `set_image_bad()` or its wrappers (`MAKE_LINE_BAD`, `MAKE_WINDOW_BAD`, `END_OF_WIN_BAD`), then calls `refresh()`. `screen.c` redraws only the stale rows. Low-level output is in `VIDEO.C`, `STRDISP2.ASM` and loadable `.DRV` drivers (`DISPDRV.C`) on DOS, and in `unix.c` (curses) on Linux.
+Editing code marks window rows stale with `set_image_bad()` or its wrappers (`MAKE_LINE_BAD`, `MAKE_WINDOW_BAD`, `END_OF_WIN_BAD`), then calls `refresh()`. `screen.c` redraws only the stale rows. `show_changes()`, called after each command, redraws the other windows on a buffer whose `changes` count has moved; the undo routines count for text, and code that sets a mark does so itself. Low-level output is in `VIDEO.C`, `STRDISP2.ASM` and loadable `.DRV` drivers (`DISPDRV.C`) on DOS, and in `unix.c` (curses) on Linux.
 
 ### Undo
 

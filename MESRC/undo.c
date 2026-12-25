@@ -309,6 +309,7 @@ UndoInsLines(buffer, linenum, nlines)
   int     nlines;
 {
 #ifdef UNDO
+  buffer->changes++;
   if (UndoEnable && !IsUndoing && nlines > 0)
     UndoNewRecord(buffer, U_INSLINE, linenum, 1, nlines);
 #endif /* UNDO */
@@ -345,6 +346,7 @@ UNDOREC *UndoDelete(buffer, linenum, col, szText, nchars)
 #ifdef UNDO
   UNDOREC *u;
 
+  buffer->changes++;
   if (!UndoEnable || IsUndoing)
     return NULL;
 
@@ -373,6 +375,7 @@ UNDOREC *UndoInsert(buffer, linenum, col, szText, nchars, bInserting)
   int     cmd = (bInserting == U_DELETE) ? U_DELETE : 
                 (bInserting) ? U_INSERT : U_REPLACE;
 
+  buffer->changes++;
   if (!UndoEnable || IsUndoing)
     return NULL;
 
@@ -395,6 +398,7 @@ UndoInsLine(buffer, linenum, col, cmd)
 #ifdef UNDO
   UNDOREC *u;
 
+  buffer->changes++;
   if (!UndoEnable || IsUndoing)
     return;
 
@@ -558,6 +562,7 @@ int pascal DoUndo()
   }
   uindex = end_uindex;
 
+  CurrBuffer->changes++;
   IsUndoing++;
   GlobalCount = 1;       /* the routines which we call here repeat by it */
 

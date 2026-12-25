@@ -443,6 +443,7 @@ extern  int pascal is_on_screen(struct buf *line);
 #endif
 extern  int pascal refresh(void);
 extern  int pascal DrawAllWindows(void);
+extern  int pascal show_changes(void);
 extern  int pascal DrawOneWindow(struct _window *w,int must);
 extern  int pascal set_image_bad(struct _window *w,int row1,int row2);
 extern  int pascal set43(void);

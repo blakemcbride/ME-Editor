@@ -319,6 +319,7 @@ pascal put_marker(rect)
     m->startmark.mked_col  = scr_col;
     m->startmark.linenum   = currlinenum;
     m->nummarks            = 1;
+    CurrBuffer->changes++;           /* for the other windows */
     tty_outc(MARKERCHAR, CurrWindow->color);  RESTORE_CURSOR;
   }
 }

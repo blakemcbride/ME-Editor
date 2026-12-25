@@ -347,6 +347,7 @@ typedef struct _bufinfo
 #endif
   int    buf_id;
   BOOLEAN buf_modified;
+  unsigned long changes;     /* of the text or marks. See show_changes(). */
   char   reference_count;    /* # of windows it occupies */
   LINEMARK linemark;
   MARK   mark;
@@ -402,6 +403,8 @@ typedef struct _window
   LINE    *savecl;         /* These two vars are needed if we are showing the */
 #endif /* VM */
   LINENUMBER savecln;      /* same buffer in multiple windows. See sync_both. */
+  unsigned long shown_changes; /* 'changes' of the buffer when it was drawn */
+  char    top_is_first;    /* the top line was the first one of the buffer */
   char    win_visible;
 #define INVISIBLE  0
 #define VISIBLE    1

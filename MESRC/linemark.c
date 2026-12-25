@@ -60,6 +60,7 @@ pascal markline()
   MEM_DEREF_LINE(pCl, currentline);     /* get a ptr to the currentline */
   pCl->flags ^= LINE_MARKED;            /* toggle the line's marked flag */
   recalc_linemarks();
+  CurrBuffer->changes++;                /* for the other windows */
   print(currentline, scr_row-1, CurrWindow);  /* highlight the line     */
 }
 
@@ -90,6 +91,7 @@ pascal mark_until_cl()
         print(h, row--, CurrWindow);    /* highlight the line */
     }
 
+    CurrBuffer->changes++;
     /* Set the new last line marked */
     recalc_linemarks();
   }
@@ -115,6 +117,7 @@ pascal clear_linemarks()
   }
 
   initlinemark(CurrBuffer);
+  CurrBuffer->changes++;
 
   DrawOneWindow(CurrWindow, NO);
 }

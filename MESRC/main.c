@@ -293,6 +293,7 @@ pascal main_loop()
     CommandDispatch();
     if (IS_STATE(EXITING))
       return;
+    show_changes();             /* The text may be in another window too. */
     fix_cursor();               /* Make sure the cursor's in a good place. */
     Cursor_msg();               /* Update the status line */
   }
