@@ -1052,7 +1052,7 @@ int pascal getpat(pat)
     PatternCase = case_ignored;
     PatternGroups = 0;
     /* See if pattern has metacharacters. If not, we can do a fast match.*/
-    for (s = last_pattern;  *s && !strchr("?+*^$[{|\\:", *s);  s++)  ;
+    for (s = last_pattern;  *s && !strchr("?+*^$[{|\\:\n", *s);  s++)  ;
     if (PatHasMetachars = (*s != '\0' || case_ignored != NO))
     {
 #ifdef NEWGREP

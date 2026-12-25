@@ -2940,6 +2940,15 @@ edit('key search with \\c in the next line', A, [SEARCH, 'two\\nth\\cree\r', 'X'
 edit('key search with \\c, far down', A * 40 + b'six\nseven\n', [SEARCH, 'six\\nse\\cven\r', 'X'],
      A * 40 + b'six\nseXen\n')
 
+# A real line end in a pattern is the same as \n
+for name, body, want in (
+        ('fsearch', 'n = fsearch("two\\nthree"); n = n * 10 + currlinenum();', b'12'),
+        ('rsearch', 'goeof(); n = rsearch("two\\nthree"); n = n * 10 + currlinenum();', b'12'),
+        ('alone', 'n = fsearch("\\n"); n = n * 10 + currlinenum();', b'41'),
+        ('not there', 'n = fsearch("two\\nfour"); n = n * 10 + currlinenum();', b'1'),
+        ('fsubst', 'n = fsubst("two\\nthree", "x", 0);', b'0')):
+    macro('line end in a pattern, ' + name, 't() { int n; %s gobof(); insert(itoa(n)); }' % body, A, [], want + A)
+
 #NEXT
 
 
