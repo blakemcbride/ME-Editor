@@ -2902,6 +2902,21 @@ macro('key codes which no key has',
 macro('index of nothing', 't() { insert(itoa(index("", ""))); insert(itoa(index("ab", ""))); insert(itoa(index("", "a"))); insert(itoa(index("ab", "b"))); }',
       A, [], b'1102' + A)
 
+# A pattern may begin with a line end
+for call, line, col in (
+        ('fsearch("\\\\nthree")', 2, 4), ('fsearch("\\\\n")', 1, 4), ('fsearch("o*\\\\nthree")', 2, 3),
+        ('fsearch("x*\\\\nfour")', 3, 6), ('fsearch("\\\\nthree\\\\nf")', 2, 4),
+        ('goeof(); rsearch("\\\\nthree")', 2, 4), ('goeof(); rsearch("\\\\n")', 4, 5),
+        ('fsearch("\\\\nsix")', 1, 1)):
+    macro('search of a line end first, ' + call,
+          't() { string s; %s; s = sprintf("%%d %%d ", currlinenum(), currcol()); gobof(); insert(s); }' % call,
+          A, [], b'%d %d ' % (line, col) + A)
+edit('key search of a line end first', A, [SEARCH, '\\nthree\r', 'X'], A.replace(b'two', b'twoX'))
+macro('replacing leaves a line end alone', 't() { fsubst("\\\\nthree", "X", 0); goeof(); goeol(); rsubst("\\\\nthree", "X", 0); gobof(); insert("Q"); }', A, [], b'Q' + A)
+
+
+#NEXT
+
 
 def main():
     words = sys.argv[1:]

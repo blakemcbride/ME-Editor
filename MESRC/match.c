@@ -350,7 +350,7 @@ int pascal match_one_line(lin, col, endcol, pat, dir)
   {
     clear_groups();
     if ((result = amatch(lin, col, pat, 0)) >= 0 &&
-        (EolMatched || col == 0))
+        (EolMatched || hEndingLine != hStartLine || col == 0))
     {
       *endcol = result;
       return(col);
@@ -381,12 +381,13 @@ int pascal match_one_line(lin, col, endcol, pat, dir)
 
 #ifdef UNIX
   /* A pattern like 'x*$' also matches the empty text at the end of a line, */
-  /*   and any which can match nothing that in an empty line                */
+  /*   one like '\nx' begins there and goes on in the next line, and any    */
+  /*   which can match nothing matches that in an empty line                */
   if (dir && col >= 0)
   {
     clear_groups();
     if ((result = amatch(lin, col, pat, 0)) >= 0 &&
-        (EolMatched || col == 0))
+        (EolMatched || hEndingLine != hStartLine || col == 0))
     {
       *endcol = result;
       return(col);
