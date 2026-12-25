@@ -278,17 +278,13 @@ pascal get_text(iflag, c)
              CurrWindow->bot_corner.col,
              CurrWindow->color, currtext+lineidx(currentline,CurrWindow->left));
       ClrToEOL--;
-      IsUndoing++;  /* Turn undo recording off so right() won't gen a record */
-      right();      /* Too much cursor movement during InsertString() - MAA */
-      IsUndoing--;
+      next_col();   /* Too much cursor movement during InsertString() - MAA */
     } 
     else 
     {
       if (c == '\t')              /* Insure that a TAB sets the correct col,*/
       {                           /*    especially in a macro.              */
-        IsUndoing++;
-        right();
-        IsUndoing--;
+        next_col();
       }
       else
         scr_col++;                /* Advance the cursor one column. */

@@ -1939,8 +1939,10 @@ describe it in full. What is said here is what matters when a macro calls it.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{up}{}\\\fnsig{int }{down}{}\end{tabular}}]\index{up@\texttt{up}}\index{down@\texttt{down}}
 One line up, down. Result: moved. \texttt{down()} is 0 on the last line, which ends many loops.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{left}{}\\\fnsig{int }{right}{}\end{tabular}}]\index{left@\texttt{left}}\index{right@\texttt{right}}
-One character. At the end of a line they go to the next or previous line. No result can be relied on
-at the start of the first and the end of the last line, so test with \texttt{is\_bol} or \texttt{is\_eol} instead.
+One character. At the start of a line \texttt{left()} goes to the end of the previous one. At the end of a line
+\texttt{right()} goes to the next one if the option \opt{fs} is off; if it is on, the cursor goes on into the free
+space behind the line. On the last line it then stays with \opt{fs} off, and the result is 0. No other result can be
+relied on at the start of the first and the end of the last line, so test with \texttt{is\_bol} or \texttt{is\_eol} instead.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{nextword}{}\\\fnsig{int }{prevword}{}\end{tabular}}]\index{nextword@\texttt{nextword}}\index{prevword@\texttt{prevword}}
 To the start of a word. Result: moved. What a word is can be changed with \texttt{set\_word\_delimiter}.
 \item[{\begin{tabular}[b]{@{}l@{}}\fnsig{int }{nextpara}{}\\\fnsig{int }{prevpara}{}\end{tabular}}]\index{nextpara@\texttt{nextpara}}\index{prevpara@\texttt{prevpara}}

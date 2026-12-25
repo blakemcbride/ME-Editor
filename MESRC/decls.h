@@ -76,6 +76,7 @@ extern  int pascal set_scr_col(COLNUMBER col);
 extern  int pascal up(void);
 extern  int pascal down(void);
 extern  int pascal right(void);
+extern  int pascal next_col(void);
 extern  int pascal left(void);
 extern  int pascal beg_of_line(void);
 extern  int pascal end_of_line(void);

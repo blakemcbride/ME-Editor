@@ -197,29 +197,39 @@ pascal right()
      when we are typing text at the end of a line. Comment this out.
   */
 /*if (infreespace(currentline,scr_col+1))*/
-  if (scr_col > linecol(currentline, pCL->numchars))
-  {
+  if (!GoFreeSpace && scr_col >= linecol(currentline, pCL->numchars))
 #else
-  if (scr_col > pCL->numchars + 1)
-  {
+  if (!GoFreeSpace && scr_col >= pCL->numchars + 1)
 #endif
-    if (!GoFreeSpace)
+  {
+    if (down())                 /* the last line has no next one to go to */
     {
-      down();
       beg_of_line();
+      gen_int_return(YES);
     }
-    else
-    {
-      ++scr_col;
-      gen_int_return(!(currentline == lastline));
-    }
+  }
+#ifdef PALMER
+  else if (scr_col > linecol(currentline, pCL->numchars))
+#else
+  else if (scr_col > pCL->numchars + 1)
+#endif
+  {
+    ++scr_col;
+    gen_int_return(!(currentline == lastline));
   }
   else
   {
-    scr_col = linecol(currentline, lineidx(currentline, scr_col) + 1);
+    next_col();
     gen_int_return(YES);
   }
 
+  RESTORE_CURSOR;
+}
+
+/* next_col - goes behind the character at the cursor, but not to another line */
+pascal next_col()
+{
+  scr_col = linecol(currentline, lineidx(currentline, scr_col) + 1);
   RESTORE_CURSOR;
 }
 

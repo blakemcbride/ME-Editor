@@ -2949,6 +2949,22 @@ for name, body, want in (
         ('fsubst', 'n = fsubst("two\\nthree", "x", 0);', b'0')):
     macro('line end in a pattern, ' + name, 't() { int n; %s gobof(); insert(itoa(n)); }' % body, A, [], want + A)
 
+# Without free space the cursor goes from the end of a line to the next one
+FS0 = 't() { int n; string s; change_option("fs", 0); %s s = sprintf("%%d %%d %%d ", n, currlinenum(), currcol()); gobof(); insert(s); }'
+for name, body, want in (
+        ('at the end of a line', 'goeol(); n = right();', b'1 2 1 '),
+        ('in a line', 'setcol(3); n = right();', b'1 1 4 '),
+        ('at the end of the text', 'goeof(); goeol(); n = right();', b'0 5 5 '),
+        ('to the end of the text', 'while (right() && n < 500) n++;', b'23 5 5 '),
+        ('on an empty line', 'goeol(); insert("\\n\\n"); up(); n = right();', b'1 3 1 ')):
+    macro('right without free space ' + name, FS0 % body, A, [], want + (A if 'empty' not in name else b'one\n\n\n' + A[4:]))
+macro('right with free space', 't() { goeol(); right(); right(); insert("X"); }', A, [], b'one  X' + A[3:])
+for name, keys, want in (
+        ('right key', [END, RIGHT, 'X'], b'one\nXwo' + A[7:]), ('typing', [END, 'abc', DOWN, 'X'], b'oneabc\ntwoX' + A[7:]),
+        ('a tab', [END, '\t', 'a'], b'one\ta' + A[3:]), ('typing over', [END, INS, 'a', 'b'], b'oneab' + A[3:]),
+        ('typing in a line', [INS, 'a', 'b'], b'abone' + A[3:])):
+    macro('without free space, ' + name, 't() { change_option("fs", 0); }', A, keys, want)
+
 #NEXT
 
 
