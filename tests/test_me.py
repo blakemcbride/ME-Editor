@@ -2915,6 +2915,18 @@ edit('key search of a line end first', A, [SEARCH, '\\nthree\r', 'X'], A.replace
 macro('replacing leaves a line end alone', 't() { fsubst("\\\\nthree", "X", 0); goeof(); goeol(); rsubst("\\\\nthree", "X", 0); gobof(); insert("Q"); }', A, [], b'Q' + A)
 
 
+# There must always be a buffer which is not a pick buffer
+for name, body, want in (
+        ('the last file', 'setcurrbuf(-1); insert(itoa(delete_buffer(b))); insert(itoa(delete_buffer(-1))); ', b'Q' + A),
+        ('the last file, pick buffer shown', 'show_buffer(-1); n = delete_buffer(b); n = n * 10 + delete_buffer(-1); '
+         'setcurrbuf(b); insert(itoa(n)); ', b'Q1' + A),
+        ('the last file, only the pick buffer shown', 'n = get_window_id(); show_buffer(-1); remove_window(n); n = delete_buffer(b); '
+         'n = n * 10 + delete_buffer(-1); setcurrbuf(b); insert(itoa(n)); ', b'Q1' + A),
+        ('one of two files', 'c = create_buffer("g"); setcurrbuf(-1); n = delete_buffer(c); n = n * 10 + delete_buffer(b); '
+         'setcurrbuf(b); insert(itoa(n)); ', b'Q10' + A)):
+    macro('delete buffer while a pick buffer is current, ' + name,
+          'int b, c, n;\nt() { b = currbuf(); ' + body + 'setcurrbuf(b); gobof(); insert("Q"); }', A, [], want)
+
 #NEXT
 
 

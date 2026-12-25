@@ -988,8 +988,10 @@ pascal p_delete_buf(arglist)
     return;
   }
 
-  /* The buffer to go to if this one is in the only window */
-  next = (CurrBuffer != b) ? CurrBuffer : next_buffer(b);
+  /* The buffer to go to if this one is in the only window. Not a pick buffer, */
+  /*   which may be the current one: there must always be another buffer.     */
+  next = (CurrBuffer != b && CurrBuffer && CurrBuffer->buf_id > 0) ? CurrBuffer
+                                                                   : next_buffer(b);
   if (next == NULL || next == b)
     next = BufferList;
 
@@ -1000,7 +1002,7 @@ pascal p_delete_buf(arglist)
     unxplode_win();
     for (w = WindowList;  w && (w->buffer != b || ObscureWindow(w, NO));
          w = w->next_window)  ;
-    if (w || next == b)
+    if (w || next == b || next == NULL)
     {
       push(NUMBER, NO, NULL);
       return;
