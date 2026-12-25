@@ -2965,6 +2965,26 @@ for name, keys, want in (
         ('typing in a line', [INS, 'a', 'b'], b'abone' + A[3:])):
     macro('without free space, ' + name, 't() { change_option("fs", 0); }', A, keys, want)
 
+# What was typed must not hide the marker. If it did, redrawing the screen would send it again.
+def marker_test(name, keys):
+    @test('marker stays on the screen, ' + name)
+    def _(d):
+        open(d + '/f', 'wb').write(A)
+        m = Me(['f'], d).keys(DOWN, DOWN, RIGHT, RIGHT, RIGHT, MARK)
+        equal('\u2591' in m.text(), True)
+        m.keys(HOME, *keys)
+        m.out = b''
+        m.keys(alt('r'))
+        equal('\u2591' in m.text(), False)
+        m.p.kill()
+        m.p.wait()
+
+
+for name, keys in (('typing', ['x']), ('typing over', [INS, 'x', 'y']), ('a tab', ['\t']), ('deleting', [DEL]),
+                   ('deleting backwards', ['x', BS]), ('deleting to the end', ['\x0b']), ('a new line', [ENTER]),
+                   ('a new line behind', [RIGHT, RIGHT, ENTER, 'x']), ('undo', ['x', UNDO])):
+    marker_test(name, keys)
+
 #NEXT
 
 

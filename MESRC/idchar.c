@@ -92,7 +92,6 @@ pascal DeleteChar()
   MEM_DEREF_LINE(LINE *pCL, currentline);
   MEM_DEREF(register char *txt, pCL->text);
   register int  pos;
-  extern   char ClrToEOL;
   register count = GlobalCount;
   int      changed = NO;
 
@@ -134,19 +133,10 @@ pascal DeleteChar()
       shift_left(txt, 1, pos);            /* get rid of the char at the */
       pCL->numchars--;                    /*  cursor position           */
 
-      /* Erase the characters on the screen by redrawing the rest of the line */
-      ClrToEOL = YES;
-      strdisp(scr_row-1,
-  #ifdef PALMER
-              CurrWindow->top_corner.col,
-              CurrWindow->bot_corner.col,
-              CurrWindow->color, &txt[lineidx(currentline,CurrWindow->left)]);
-  #else
-                 CurrWindow->top_corner.col + (scr_col-CurrWindow->left),
-                   CurrWindow->bot_corner.col,
-                        CurrWindow->color, &txt[pos]);
-  #endif
-      ClrToEOL = NO;
+      /* Erase the character on the screen by redrawing the line, which may */
+      /*   have the marker                                                  */
+      if (WIN_SHOWS_BUFFER())
+        print(currentline, scr_row-1, CurrWindow);
     }
   }
 
@@ -234,7 +224,8 @@ pascal DeleteToEndOfLine()
   if (len > 0)
   {
     range_del_char(currentline, currlinenum, idx+1, pCL->numchars, NO);
-    EREOL(CurrWindow->color, CurrWindow->bot_corner.col);
+    if (WIN_SHOWS_BUFFER())
+      print(currentline, scr_row-1, CurrWindow);
   }
 }
 

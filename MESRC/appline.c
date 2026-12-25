@@ -203,7 +203,6 @@ pascal get_text(iflag, c)
   int  numchars;
   LINE *pCL;
   char *currtext;
-  extern char ClrToEOL;
   HANDLE hLine;                         /* where we are before the hook */
   BUFINFO *buffer;
   COLNUMBER col;
@@ -272,12 +271,7 @@ pascal get_text(iflag, c)
   {
     if (show_it)                        /* echo the char on the screen */
     { 
-      ClrToEOL++;
-      strdisp(scr_row-1,
-             CurrWindow->top_corner.col,
-             CurrWindow->bot_corner.col,
-             CurrWindow->color, currtext+lineidx(currentline,CurrWindow->left));
-      ClrToEOL--;
+      print(currentline, scr_row-1, CurrWindow);   /* with the marker, if any */
       next_col();   /* Too much cursor movement during InsertString() - MAA */
     } 
     else 
@@ -398,6 +392,7 @@ pascal split_line(old_line)
   if (!ai_flag) beg_of_line();
 
   if (show_it) {
+    MAKE_LINE_BAD(scr_row);     /* the old line may have the marker */
     if (scr_row < CurrWindow->bot_corner.row) scr_row++;
     DRAW_TO_EOW();
     if (!ai_flag) beg_of_line();
